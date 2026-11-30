@@ -583,8 +583,8 @@ Prepare Python 3.11 and the repository environment through [base development set
 Runtime compilation also requires the pinned CEF binary SDK. The existing downloader verifies SHA-256 against `cef_version.toml`. These commands save the archive under root `CEF/Mac/` and extract its top-level contents into the compile entry's default directory. Use only an unprepared directory, without overwriting another SDK in use. The CEF SDK is a large download; confirm its size, available space, and download scope before proceeding.
 
 ```sh
-.venv/bin/python3 nexus_web/build_scripts/fetch_cef.py --platform macos.arm64 --output CEF/Mac/cef-sdk.tar.bz2
-mkdir -p CEF/Mac/cef_macos_arm64
+.venv/bin/python3 nexus_web/build_scripts/fetch_cef.py --platform macos.arm64 --output CEF/Mac/cef-sdk.tar.bz2 &&
+mkdir -p CEF/Mac/cef_macos_arm64 &&
 tar -xjf CEF/Mac/cef-sdk.tar.bz2 --strip-components 1 -C CEF/Mac/cef_macos_arm64
 ```
 
@@ -606,8 +606,10 @@ In Windows PowerShell, download and extract the pinned CEF SDK below. Again, con
 
 ```powershell
 .\.venv\Scripts\python.exe nexus_web/build_scripts/fetch_cef.py --platform windows.x64 --output CEF/Win/cef-sdk.tar.bz2
-New-Item -ItemType Directory -Force CEF/Win/cef_windows_x64 | Out-Null
-tar -xjf CEF/Win/cef-sdk.tar.bz2 --strip-components 1 -C CEF/Win/cef_windows_x64
+if ($?) {
+    New-Item -ItemType Directory -Force -ErrorAction Stop CEF/Win/cef_windows_x64 | Out-Null
+    tar -xjf CEF/Win/cef-sdk.tar.bz2 --strip-components 1 -C CEF/Win/cef_windows_x64
+}
 ```
 
 The SDK root must contain `cmake/FindCEF.cmake`, `Release/libcef.dll`, and `Release/libcef.lib`. The symbol resolver also requires Zig pinned in the [toolchain record](../../nexus_web/native/symbols/blender_pdb_resolver/zig/toolchain.json): download `zig.url`, verify `size` and `sha256`, and extract the complete tree under the repository's root `Zig/` directory into a subdirectory named after the archive without `.zip`, containing `zig.exe` and the complete `lib/` tree. The build entry also verifies the program version, executable hash, and library-tree hash; an arbitrary Zig from `PATH` cannot replace it. Controlled source already includes Zydis/Zycore source and licenses, with no further download needed.

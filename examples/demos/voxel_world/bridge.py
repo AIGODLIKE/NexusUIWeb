@@ -20,7 +20,20 @@ _close_watch_running = False
 
 
 def configure(bridge: DemoWebUIBridgeLike) -> None:
-    bridge.action(_GENERATE_ACTION, _handle_generate)
+    def generate(payload: object, context: object) -> object:
+        def notify(status: str) -> None:
+            try:
+                bridge.event.emit("plugin.voxel_world.generation", {"status": status})
+            except (ReferenceError, RuntimeError):
+                pass  # The demo window may already be closed.
+
+        return {
+            "kind": "voxel_world_generate_ack",
+            "count": _bridge_support.next_action_count(),
+            **actions.schedule_generate(_bridge_support.payload_object(payload), notify),
+        }
+
+    bridge.action(_GENERATE_ACTION, generate)
     bridge.action(_ROAM_ENTER_ACTION, _handle_roam_enter)
     roam.bind_walk_emit(bridge.event.emit)
 
@@ -46,14 +59,31 @@ def abandon_for_file_load() -> None:
     actions.abandon_for_file_load()
 
 
-def _handle_generate(payload: object, context: object) -> object:
-    del context
-    generation = actions.schedule_generate(_bridge_support.payload_object(payload))
-    return {
-        "kind": "voxel_world_generate_ack",
-        "count": _bridge_support.next_action_count(),
-        **generation,
-    }
+def _before_save(_filepath: object) -> None:
+    # An unlinked build can contain referenced meshes and materials. Discard it
+    # before Blender serializes data-blocks; the completed terrain stays intact.
+    roam.pause_for_save()
+    actions.scene_preview.pause()
+    actions.cancel_generation("cancelled_for_save")
+
+
+def _after_save(_filepath: object) -> None:
+    actions.scene_preview.resume()
+    roam.resume_after_save()
+
+
+def set_save_hooks(bpy: object, *, enabled: bool) -> None:
+    handlers = bpy.app.handlers
+    for name, callback in (("save_pre", _before_save), ("save_post", _after_save), ("save_post_fail", _after_save)):
+        callbacks = getattr(handlers, name, None)
+        if callbacks is None:
+            if enabled:
+                raise RuntimeError(f"Blender save handler {name} is unavailable.")
+            continue
+        if enabled and callback not in callbacks:
+            callbacks.append(handlers.persistent(callback))
+        elif not enabled and callback in callbacks:
+            callbacks.remove(callback)
 
 
 def _handle_roam_enter(payload: object, context: object) -> object:
@@ -122,4 +152,4 @@ def _remove_close_watch_timer() -> None:
         pass
 
 
-__all__ = ["abandon_for_file_load", "configure", "on_opened", "unbind"]
+__all__ = ["abandon_for_file_load", "configure", "on_opened", "set_save_hooks", "unbind"]

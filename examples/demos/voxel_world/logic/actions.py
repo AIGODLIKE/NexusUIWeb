@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Final
 
 from ....shared import _blender
@@ -17,6 +17,7 @@ _LIGHTS_KEY: Final = "nexus_web_generated_lights"
 _MATERIALS_KEY: Final = "nexus_web_generated_materials"
 _IMAGES_KEY: Final = "nexus_web_generated_images"
 _WORLD_KEY: Final = "nexus_web_generated_worlds"
+_REGISTRY_KEYS: Final = (_OBJECTS_KEY, _MESHES_KEY, _LIGHTS_KEY, _MATERIALS_KEY, _IMAGES_KEY, _WORLD_KEY)
 _COLLECTION_KEY: Final = "nexus_web_generated_collection"
 _TILE_EDGE: Final = 32
 _ROOT_SCALE: Final = 0.1
@@ -27,19 +28,57 @@ _world: dict[str, object] | None = None
 _removed_cells: set[tuple[int, int, int]] = set()
 _generation_token = 0
 _building = False
-_scene_state: dict[str, object] | None = None
-_world_scene: object | None = None
+_world_target: str | None = None
 _partial_collection: object | None = None
+_generation_notify: Callable[[str], None] | None = None
+
+
+class PreviewSettings:
+    """Keep reversible Blender properties out of saved projects."""
+
+    def __init__(self) -> None:
+        self._active: list[tuple[object, str, object, object]] = []
+        self._paused: list[tuple[object, str, object, object]] = []
+
+    def set(self, target: object, name: str, value: object) -> None:
+        before = getattr(target, name)
+        if before != value:
+            setattr(target, name, value)
+            self._active.append((target, name, before, getattr(target, name)))
+
+    @staticmethod
+    def _reverse(source: list, destination: list) -> None:
+        while source:
+            target, name, restore, expected = source.pop()
+            try:
+                if getattr(target, name) == expected:
+                    setattr(target, name, restore)
+                    destination.append((target, name, expected, restore))
+            except (AttributeError, ReferenceError, RuntimeError, TypeError):
+                continue  # The user may have deleted a data-block or closed a viewport.
+
+    def pause(self) -> None:
+        self._reverse(self._active, self._paused)
+
+    def resume(self) -> None:
+        self._reverse(self._paused, self._active)
+
+    def restore(self) -> None:
+        self.pause()
+        self._paused.clear()
+
+
+scene_preview = PreviewSettings()
 
 
 def last_world() -> dict[str, object] | None:
     """Return the world whose complete scene construction has finished."""
 
     bpy = _blender.load_bpy_module()
-    if _world is None or bpy is None or bpy.context.scene != _world_scene:
+    if _world is None or bpy is None:
         return None
-    collection = _editable_collection(bpy, _world_scene)
-    if collection is None or collection.get(_OBJECTS_KEY, {}).get("root") is None:
+    scene = bpy.context.scene
+    if _terrain_target(scene, _editable_collection(bpy, scene)) != _world_target:
         return None
     return _world
 
@@ -56,37 +95,32 @@ def build_in_progress() -> bool:
     return _building
 
 
-def cancel_generation() -> None:
+def cancel_generation(status: str = "cancelled") -> None:
     """Invalidate the active timer and remove only an incomplete demo build."""
 
-    global _generation_token, _building, _world, _removed_cells, _partial_collection
-    was_building = _building
+    global _generation_token, _building, _partial_collection, _generation_notify
+    if not _building:
+        return
+    notify, _generation_notify = _generation_notify, None
     _generation_token += 1
     _building = False
-    if not was_building:
-        return
-    _world = None
-    _removed_cells = set()
-    bpy = _blender.load_bpy_module()
-    restore_scene_state()
     collection, _partial_collection = _partial_collection, None
-    if bpy is not None and collection is not None:
-        try:
-            if _editable_collection(bpy, _world_scene) == collection:
-                _clear_collection(bpy, collection)
-        except (AttributeError, ReferenceError, RuntimeError, TypeError):
-            pass
+    bpy = _blender.load_bpy_module()
+    if bpy is not None and _is_owned(collection):
+        _discard_collection(bpy, collection)
+    if notify is not None:
+        notify(status)
 
 
 def abandon_for_file_load() -> None:
     """Drop all references owned by the file Blender is about to replace."""
 
-    global _world, _removed_cells, _world_scene
+    global _world, _removed_cells, _world_target
     cancel_generation()
-    restore_scene_state()
+    scene_preview.restore()
     _world = None
     _removed_cells = set()
-    _world_scene = None
+    _world_target = None
 
 
 def _tag(data: object, role: str) -> None:
@@ -161,15 +195,19 @@ def _editable_collection(bpy: object, scene: object) -> object | None:
     return collection
 
 
-def _owned_collection(bpy: object) -> object:
-    scene = bpy.context.scene
-    collection = _editable_collection(bpy, scene)
+def _terrain_target(scene: object, collection: object | None) -> str | None:
     if collection is None:
-        collection = bpy.data.collections.new(_COLLECTION_NAME)
-        _tag(collection, "collection")
-        scene.collection.children.link(collection)
-        scene[_COLLECTION_KEY] = collection
-    return collection
+        return None
+    root = collection.get(_OBJECTS_KEY, {}).get("root")
+    return f"{scene.session_uid}:{collection.session_uid}:{getattr(root, 'session_uid', 0)}"
+
+
+def _discard_collection(bpy: object, collection: object) -> None:
+    registry = _registry(collection)
+    _set_registry(collection, {})
+    _remove_registered(bpy, collection, registry)
+    if not collection.objects and not collection.children and collection.users == 0:
+        bpy.data.collections.remove(collection)
 
 
 def _remember(collection: object, group: str, slot: str, data: object) -> None:
@@ -183,17 +221,20 @@ def _register_object(collection: object, obj: object, slot: str) -> None:
     _remember(collection, _OBJECTS_KEY, slot, obj)
 
 
-def _take_group(collection: object, group: str) -> tuple:
-    if group not in collection:
-        return ()
-    items = tuple(collection[group].values())
-    del collection[group]
-    return items
+def _registry(collection: object) -> dict[str, dict]:
+    return {key: dict(collection[key]) for key in _REGISTRY_KEYS if key in collection}
 
 
-def _clear_collection(bpy: object, collection: object) -> None:
-    generated = _take_group(collection, _OBJECTS_KEY)
-    for obj in generated:
+def _set_registry(collection: object, registry: dict[str, dict]) -> None:
+    for key in _REGISTRY_KEYS:
+        if key in registry:
+            collection[key] = registry[key]
+        elif key in collection:
+            del collection[key]
+
+
+def _remove_registered(bpy: object, collection: object, registry: dict[str, dict]) -> None:
+    for obj in registry.get(_OBJECTS_KEY, {}).values():
         if obj is not None:
             _remove_owned_object(bpy, collection, obj)
     # Release material references before images. Copies can still use either.
@@ -204,9 +245,27 @@ def _clear_collection(bpy: object, collection: object) -> None:
         (_IMAGES_KEY, bpy.data.images),
         (_WORLD_KEY, bpy.data.worlds),
     ):
-        for item in _take_group(collection, group):
+        for item in registry.get(group, {}).values():
             if item is not None and item.users == 0:
                 blocks.remove(item)
+
+
+def _replace_registered(previous: object, candidate: object) -> dict[str, dict]:
+    # Keep the collection itself, its external users and anything the user added.
+    original = _registry(previous)
+    replacement = _registry(candidate)
+    linked = []
+    try:
+        for obj in replacement[_OBJECTS_KEY].values():
+            previous.objects.link(obj)
+            linked.append(obj)
+        _set_registry(previous, replacement)
+    except Exception:
+        _set_registry(previous, original)
+        for obj in reversed(linked):
+            previous.objects.unlink(obj)
+        raise
+    return original
 
 
 def _remove_owned_object(bpy: object, collection: object, obj: object) -> None:
@@ -223,10 +282,6 @@ def _remove_owned_object(bpy: object, collection: object, obj: object) -> None:
     bpy.data.objects.remove(obj, do_unlink=True)
 
 
-def _value_equal(current: object, expected: object) -> bool:
-    return current == expected
-
-
 def _node_by_type(nodes: object, bl_idname: str) -> object | None:
     for node in nodes:
         if getattr(node, "bl_idname", None) == bl_idname:
@@ -241,100 +296,27 @@ def _socket_by_identifier(sockets: object, identifier: str) -> object | None:
     return None
 
 
-def _save_scene_state(bpy: object) -> None:
-    global _scene_state
-    scene = bpy.context.scene
-    render = scene.render
-    viewports: list[tuple[object, object]] = []
-    for window in bpy.context.window_manager.windows:
-        for area in window.screen.areas:
-            if area.type != "VIEW_3D":
-                continue
-            viewports.extend((space, space.shading.type) for space in area.spaces if space.type == "VIEW_3D")
-    foreign_lights = [
-        (obj, bool(obj.hide_viewport), bool(obj.hide_render))
-        for obj in scene.objects
-        if obj.type == "LIGHT" and not _is_owned(obj) and len(obj.users_scene) == 1
-    ]
-    _scene_state = {
-        "scene": scene,
-        "world_before": scene.world,
-        "engine_before": render.engine,
-        "film_before": render.film_transparent,
-        "viewports": viewports,
-        "foreign_lights": foreign_lights,
-        "world_applied": None,
-        "engine_applied": None,
-        "film_applied": None,
-        "viewport_applied": [],
-        "light_applied": [],
-    }
-
-
-def restore_scene_state() -> None:
-    """Restore only settings whose current values still belong to this demo."""
-
-    global _scene_state
-    state = _scene_state
-    if state is None:
-        return
-    _scene_state = None
-    scene = state["scene"]
-    try:
-        if _value_equal(scene.world, state["world_applied"]):
-            scene.world = state["world_before"]
-    except (ReferenceError, RuntimeError, TypeError):
-        pass
-    try:
-        render = scene.render
-        if _value_equal(render.engine, state["engine_applied"]):
-            render.engine = state["engine_before"]
-        if _value_equal(render.film_transparent, state["film_applied"]):
-            render.film_transparent = state["film_before"]
-    except (ReferenceError, RuntimeError, TypeError):
-        pass
-    for space, before, applied in state["viewport_applied"]:
-        try:
-            if _value_equal(space.shading.type, applied):
-                space.shading.type = before
-        except (ReferenceError, RuntimeError, TypeError):
-            continue
-    for light, before_view, before_render, applied_view, applied_render in state["light_applied"]:
-        try:
-            if _value_equal(light.hide_viewport, applied_view):
-                light.hide_viewport = before_view
-            if _value_equal(light.hide_render, applied_render):
-                light.hide_render = before_render
-        except (ReferenceError, RuntimeError, TypeError):
-            continue
-
-
-def enable_eevee(bpy: object) -> None:
-    """Select the available EEVEE engine while retaining the prior value for restoration."""
-
-    scene = bpy.context.scene
-    render = scene.render
+def enable_eevee(render: object, preview: PreviewSettings) -> None:
     candidates = {item.identifier for item in render.bl_rna.properties["engine"].enum_items}
-    engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in candidates else "BLENDER_EEVEE"
-    render.engine = engine
-    if _scene_state is not None:
-        _scene_state["engine_applied"] = engine
+    preview.set(render, "engine", "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in candidates else "BLENDER_EEVEE")
 
 
-def _configure_scene(bpy: object, collection: object) -> None:
-    _save_scene_state(bpy)
-    enable_eevee(bpy)
+def _configure_scene(bpy: object, collection: object, preview: PreviewSettings) -> None:
     scene = bpy.context.scene
-    scene.render.film_transparent = False
-    if _scene_state is not None:
-        _scene_state["film_applied"] = False
-    for space, before in _scene_state["viewports"] if _scene_state is not None else ():
-        space.shading.type = "MATERIAL"
-        _scene_state["viewport_applied"].append((space, before, "MATERIAL"))
-    for light, before_view, before_render in _scene_state["foreign_lights"] if _scene_state is not None else ():
-        light.hide_viewport = True
-        light.hide_render = True
-        _scene_state["light_applied"].append((light, before_view, before_render, True, True))
+    enable_eevee(scene.render, preview)
+    preview.set(scene.render, "film_transparent", False)
+    for window in bpy.context.window_manager.windows:
+        if window.scene != scene:
+            continue
+        for area in window.screen.areas:
+            if area.type == "VIEW_3D":
+                for space in area.spaces:
+                    if space.type == "VIEW_3D":
+                        preview.set(space.shading, "type", "MATERIAL")
+    for light in scene.objects:
+        if light.type == "LIGHT" and not _is_owned(light) and len(light.users_scene) == 1:
+            preview.set(light, "hide_viewport", True)
+            preview.set(light, "hide_render", True)
 
     world = bpy.data.worlds.new("Voxel World Sky")
     _remember(collection, _WORLD_KEY, "sky", world)
@@ -348,12 +330,12 @@ def _configure_scene(bpy: object, collection: object) -> None:
             color.default_value = (0.38, 0.58, 0.92, 1.0)
         if strength is not None:
             strength.default_value = 0.85
-    scene.world = world
-    if _scene_state is not None:
-        _scene_state["world_applied"] = world
+    preview.set(scene, "world", world)
 
 
-def _image_for_texture(bpy: object, collection: object, key: str, texture: tuple[int, int, tuple[float, ...]]) -> object:
+def _image_for_texture(
+    bpy: object, collection: object, key: str, texture: tuple[int, int, tuple[float, ...]]
+) -> object:
     width, height, pixels = texture
     image = bpy.data.images.new(f"Voxel World {key}", width=width, height=height, alpha=True)
     _remember(collection, _IMAGES_KEY, key, image)
@@ -497,6 +479,8 @@ def _removed_terrain_by_column(
     z1: int,
 ) -> dict[tuple[int, int], frozenset[int]]:
     grouped: dict[tuple[int, int], set[int]] = {}
+    if world is not _world:
+        return {}
     for x, y, z in _removed_cells:
         if x0 - 1 <= x <= x1 and z0 - 1 <= z <= z1 and 0 <= y <= _elevation(world, x, z):
             grouped.setdefault((x, z), set()).add(y)
@@ -585,7 +569,7 @@ def _tile_mesh(
     flora = world["flora_cells"]
     for cell in flora:
         x, y, z, kind = cell
-        if not (x0 <= x < x1 and z0 <= z < z1) or (x, y, z) in _removed_cells:
+        if not (x0 <= x < x1 and z0 <= z < z1) or (world is _world and (x, y, z) in _removed_cells):
             continue
         if y <= _elevation(world, x, z):
             continue
@@ -634,6 +618,8 @@ def _replace_tile(
     old_mesh = collection.get(_MESHES_KEY, {}).get(slot)
     vertices, faces, material_ids, material_order = _tile_mesh(world, tile_x, tile_z, materials)
     mesh = bpy.data.meshes.new(f"Voxel World Tile {tile_x}-{tile_z}")
+    if old is None:
+        _remember(collection, _MESHES_KEY, slot, mesh)
     mesh.from_pydata(vertices, [], faces)
     _assign_quad_uvs(mesh)
     mesh.materials.clear()
@@ -646,8 +632,8 @@ def _replace_tile(
     _tag(obj, "terrain_tile")
     obj.parent = root
     _register_object(collection, obj, slot)
-    _remember(collection, _MESHES_KEY, slot, mesh)
     if old is not None:
+        _remember(collection, _MESHES_KEY, slot, mesh)
         _remove_owned_object(bpy, collection, old)
     if old_mesh is not None and old_mesh.users == 0:
         bpy.data.meshes.remove(old_mesh)
@@ -691,105 +677,103 @@ def _tile_tasks(world: dict[str, object]) -> list[tuple[int, int]]:
     return [(x, z) for z in range(count) for x in range(count)]
 
 
-def schedule_generate(payload: dict[str, object]) -> dict[str, object]:
-    """Generate pure data now and defer every Blender mutation to timer stages."""
+def schedule_generate(payload: dict[str, object], notify: Callable[[str], None]) -> dict[str, object]:
+    """Build off-scene and replace only the terrain the user confirmed."""
 
-    global _world, _removed_cells, _generation_token, _building, _world_scene
-    params = _sanitize(payload)
-    world = worldgen.generate_world(params)
-    _safe_roam_exit()
-    previous_world = _world
-    previous_removed = _removed_cells
-    cancel_generation()
+    global _generation_token, _building, _generation_notify
     bpy = _blender.load_bpy_module()
     if bpy is None:
-        return {"status": "unavailable", "size": world["size"], "flora_count": world["flora_count"]}
-    register = getattr(getattr(getattr(bpy, "app", None), "timers", None), "register", None)
-    if not callable(register):
-        return {"status": "timer_unavailable", "size": world["size"], "flora_count": world["flora_count"]}
-    _generation_token += 1
-    token = _generation_token
+        return {"status": "unavailable"}
+    if _building:
+        return {"status": "busy"}
+    scene = bpy.context.scene
+    previous = _editable_collection(bpy, scene)
+    target = _terrain_target(scene, previous)
+    if target is not None:
+        if payload.get("replaceTarget") != target:
+            return {"status": "confirmation_required", "target": target}
+    elif "replaceTarget" in payload:
+        return {"status": "target_changed"}
+
+    world = worldgen.generate_world(_sanitize(payload))
+    _safe_roam_exit()
     texture_tasks = list(textures.build_texture_set(_world_int(world, "seed")).items())
     tile_tasks = _tile_tasks(world)
     materials: dict[str, object] = {}
-    scene = bpy.context.scene
-    collection: object | None = None
-    root: object | None = None
-    stage = "restore"
+    collection = None
+    root = None
+    _generation_token += 1
+    token = _generation_token
     _building = True
+    _generation_notify = notify
 
     def build_next() -> float | None:
-        global _building, _world, _partial_collection
-        nonlocal collection, root, stage
+        global _building, _generation_notify, _partial_collection, _world, _world_target, _removed_cells, scene_preview
+        nonlocal collection, root
         if token != _generation_token:
             return None
         try:
-            if bpy.context.scene != scene:
-                cancel_generation()
+            if bpy.context.scene != scene or _terrain_target(scene, _editable_collection(bpy, scene)) != target:
+                cancel_generation("target_changed")
                 return None
-            if stage == "restore":
-                restore_scene_state()
-                stage = "clear"
-                return 0.01
-            if stage == "clear":
-                collection = _owned_collection(bpy)
-                _clear_collection(bpy, collection)
+            if collection is None:
+                collection = bpy.data.collections.new(_COLLECTION_NAME)
                 _partial_collection = collection
-                stage = "scene"
-                return 0.01
-            if collection is None or _editable_collection(bpy, scene) != collection:
-                cancel_generation()
-                return None
-            if stage == "scene":
-                _configure_scene(bpy, collection)
+                _tag(collection, "collection")
                 root = _new_root(bpy, collection)
-                stage = "materials"
                 return 0.01
-            if stage == "materials":
-                if texture_tasks:
-                    key, texture = texture_tasks.pop(0)
-                    image = _image_for_texture(bpy, collection, key, texture)
-                    materials[key] = _material_for_texture(bpy, collection, key, image)
-                    return 0.01
-                stage = "terrain"
+            if texture_tasks:
+                key, texture = texture_tasks.pop(0)
+                image = _image_for_texture(bpy, collection, key, texture)
+                materials[key] = _material_for_texture(bpy, collection, key, image)
                 return 0.01
-            if stage == "terrain":
-                if root is None:
-                    cancel_generation()
-                    return None
-                if tile_tasks:
-                    tile_x, tile_z = tile_tasks.pop(0)
-                    _replace_tile(bpy, collection, root, world, materials, tile_x, tile_z)
-                    return 0.01
-                stage = "sun"
+            if tile_tasks:
+                tile_x, tile_z = tile_tasks.pop(0)
+                _replace_tile(bpy, collection, root, world, materials, tile_x, tile_z)
                 return 0.01
-            if stage == "sun":
-                if root is None:
-                    cancel_generation()
-                    return None
-                _make_sun(bpy, collection, root)
-                stage = "water"
-                return 0.01
-            if root is not None:
-                _make_water(bpy, collection, root, world, materials["water"])
+            _make_sun(bpy, collection, root)
+            _make_water(bpy, collection, root, world, materials["water"])
+            preview = PreviewSettings()
+            scene_preview.pause()
+            try:
+                _configure_scene(bpy, collection, preview)
+                if previous is None:
+                    scene.collection.children.link(collection)
+                    scene[_COLLECTION_KEY] = collection
+                else:
+                    retired = _replace_registered(previous, collection)
+            except Exception:
+                if scene.collection.children.get(collection.name) == collection:
+                    scene.collection.children.unlink(collection)
+                preview.restore()
+                scene_preview.resume()
+                raise
+            scene_preview = preview
             _world = world
+            _world_target = _terrain_target(scene, collection if previous is None else previous)
+            _removed_cells = set()
             _partial_collection = None
             _building = False
-            return None
-        except (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError):
-            cancel_generation()
+            _generation_notify = None
+        except Exception:
+            cancel_generation("failed")
             return None
 
+        if previous is not None:
+            try:
+                bpy.data.collections.remove(collection)
+                _remove_registered(bpy, previous, retired)
+            except (ReferenceError, RuntimeError, TypeError):
+                notify("cleanup_failed")
+                return None
+        notify("finished")
+        return None
+
     try:
-        register(build_next, first_interval=0.0)
-    except (RuntimeError, TypeError, ValueError):
-        _building = False
-        _world = previous_world
-        _removed_cells = previous_removed
-        return {"status": "timer_registration_failed", "size": world["size"], "flora_count": world["flora_count"]}
-    _world = None
-    _world_scene = scene
-    _removed_cells = set()
+        bpy.app.timers.register(build_next, first_interval=0.0)
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        cancel_generation()
+        return {"status": "timer_registration_failed"}
     return {"status": "scheduled", "size": world["size"], "flora_count": world["flora_count"]}
 
 
@@ -811,12 +795,11 @@ def _rebuild_excavated_tiles(world: dict[str, object], x: int, z: int) -> bool:
     bpy = _blender.load_bpy_module()
     if bpy is None:
         return False
-    if bpy.context.scene != _world_scene or world is not _world:
+    scene = bpy.context.scene
+    collection = _editable_collection(bpy, scene)
+    if world is not _world or collection is None or _terrain_target(scene, collection) != _world_target:
         return False
-    collection = _editable_collection(bpy, _world_scene)
-    root = collection.get(_OBJECTS_KEY, {}).get("root") if collection is not None else None
-    if root is None:
-        return False
+    root = collection[_OBJECTS_KEY]["root"]
     materials = dict(collection.get(_MATERIALS_KEY, {}))
     if not materials or any(material is None for material in materials.values()):
         return False

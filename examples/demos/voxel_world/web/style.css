@@ -25,3 +25,9 @@ input[type="range"] { width:100%; height:4px; appearance:none; border-radius:99p
 .card-footer { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 20px; border-top:1px solid rgba(255,255,255,.08); background:rgba(0,0,0,.1); }.card-footer p { margin:0; max-width:120px; color:#a7a096; font-size:10px; line-height:1.35; }.actions { display:flex; gap:8px; }.actions button { min-height:34px; border-radius:8px; padding:0 10px; font-size:10px; font-weight:700; transition:transform .16s, background .16s; }.actions button:active { transform:translateY(1px); }.secondary-action { border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.04); }.secondary-action:hover { background:rgba(255,255,255,.1); }.primary-action { border:1px solid #f0bd69; background:linear-gradient(135deg,#d18c32,#edae54); color:#201607; box-shadow:0 4px 16px rgba(211,143,45,.19); }.primary-action:hover { background:linear-gradient(135deg,#e4a044,#f4bd68); }
 button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid #f4bf68; outline-offset:2px; }
 @media (max-width: 380px) { .card-header, .card-content, .card-footer { padding-left:15px; padding-right:15px; }.card-footer { align-items:flex-end; }.actions { flex-direction:column-reverse; }.card-footer p { padding-bottom:4px; }.actions button { width:132px; } }
+
+#replace-dialog { width: min(330px, calc(100% - 38px)); box-sizing: border-box; border: 1px solid #5b5348; border-radius: 12px; padding: 18px; color: inherit; background: #252525; }
+#replace-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+#replace-dialog h2 { font-size: 15px; }
+#replace-dialog p { font-size: 12px; line-height: 1.5; }
+#replace-dialog .actions { justify-content: flex-end; }

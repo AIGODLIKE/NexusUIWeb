@@ -9,7 +9,9 @@ import argparse
 import hashlib
 import platform
 import sys
+import tempfile
 from collections.abc import Callable
+from http.client import HTTPException
 from importlib import import_module
 from pathlib import Path
 from typing import cast
@@ -34,7 +36,6 @@ def _platform_key() -> str:
 
 def _download(url: str, target: Path) -> str:
     digest = hashlib.sha256()
-    target.parent.mkdir(parents=True, exist_ok=True)
     with urlopen(url) as response, target.open("wb") as output:
         while True:
             chunk = response.read(1024 * 1024)
@@ -73,9 +74,18 @@ def main(argv: list[str] | None = None) -> int:
         _write(str(exc))
         return 2
 
-    actual_sha = _download(config.download_url, Path(output_path).expanduser())
-    if actual_sha != config.sha256:
-        _write(f"CEF archive sha256 mismatch: expected {config.sha256}, got {actual_sha}.")
+    target = Path(output_path).expanduser()
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=target.parent, prefix=".cef-download-") as directory:
+            candidate = Path(directory) / "archive"
+            actual_sha = _download(config.download_url, candidate)
+            if actual_sha != config.sha256:
+                _write(f"CEF archive sha256 mismatch: expected {config.sha256}, got {actual_sha}.")
+                return 1
+            candidate.replace(target)
+    except (OSError, HTTPException) as exc:
+        _write(f"Could not fetch CEF archive: {exc}")
         return 1
     _write(f"Fetched CEF archive for {platform_key}.")
     return 0

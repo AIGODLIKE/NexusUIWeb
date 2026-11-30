@@ -16,6 +16,7 @@
   const context = canvas.getContext("2d");
   let webuiRef = null;
   let i18nMessages = Object.create(null);
+  let generationUpdates = 0;
   let currentStatus = { key: "status.ready", values: {}, error: false };
 
   function t(key, values = {}, fallback = key) {
@@ -177,12 +178,34 @@
     return bridge.action.call(action, payload, { timeoutMs });
   }
 
+  function confirmReplacement() {
+    const dialog = document.getElementById("replace-dialog");
+    dialog.returnValue = "cancel";
+    return new Promise((resolve) => {
+      dialog.addEventListener("close", () => resolve(dialog.returnValue === "replace"), { once: true });
+      dialog.showModal();
+    });
+  }
+
   async function generate() {
     const button = document.getElementById("generate"); button.disabled = true; setStatusKey("status.submitting");
     try {
-      const result = await bridgeCall("plugin.voxel_world.generate", parameters(), 30000);
+      const settings = parameters();
+      let updatesBeforeRequest = generationUpdates;
+      let result = await bridgeCall("plugin.voxel_world.generate", settings, 30000);
+      if (result?.status === "confirmation_required") {
+        if (!await confirmReplacement()) {
+          setStatusKey("status.kept");
+          return;
+        }
+        updatesBeforeRequest = generationUpdates;
+        result = await bridgeCall("plugin.voxel_world.generate", { ...settings, replaceTarget: result.target }, 30000);
+      }
       if (!result) setStatusKey("status.previewOnly");
-      else if (result.status === "scheduled") setStatusKey("status.started");
+      else if (result.status === "target_changed" || result.status === "confirmation_required") setStatusKey("status.targetChanged");
+      else if (result.status === "busy" || result.status === "scheduled") {
+        if (generationUpdates === updatesBeforeRequest) setStatusKey("status.started");
+      }
       else setStatusKey("status.scheduleFailed", {}, true);
     } catch (error) { setStatusKey("status.startFailed", {}, true); }
     finally { button.disabled = false; }
@@ -229,6 +252,17 @@
           await bridge.ready();
           await bridge.state.subscribe("plugin.i18n", {}, applyI18n);
           if (bridge.event && typeof bridge.event.on === "function") {
+            await bridge.event.on("plugin.voxel_world.generation", ({ status }) => {
+              const messages = {
+                finished: "status.finished", cancelled: "status.cancelled",
+                target_changed: "status.targetChanged", cancelled_for_save: "status.cancelledForSave",
+                failed: "status.buildFailed", cleanup_failed: "status.cleanupFailed",
+              };
+              if (messages[status]) {
+                generationUpdates += 1;
+                setStatusKey(messages[status], {}, status === "failed" || status === "cleanup_failed");
+              }
+            });
             await bridge.event.on("plugin.voxel_world.roam.state", (event) => {
               const phase = event && typeof event.phase === "string" ? event.phase : "idle";
               setRoamVisibility(phase);

@@ -8,6 +8,7 @@ from typing import cast
 
 from ..demos import _bridge as _demo_bridge
 from ..demos.nexus_agent import service as _nexus_agent_service
+from ..demos.voxel_world import bridge as _voxel_bridge
 from ..maintenance.status import _performance, _refresh
 from ..shared import _blender
 
@@ -25,6 +26,7 @@ def install_shutdown_hooks(bpy: object) -> None:
     try:
         _install_exit_pre_handler(bpy)
         _install_load_pre_handler(bpy)
+        _voxel_bridge.set_save_hooks(bpy, enabled=True)
         _install_atexit_handler()
     except (RuntimeError, TypeError, ValueError) as install_error:
         cleanup_errors = _cleanup_shutdown_hooks(bpy)
@@ -47,6 +49,11 @@ def uninstall_shutdown_hooks(bpy: object | None) -> None:
 
 def _cleanup_shutdown_hooks(bpy: object | None) -> tuple[RuntimeError, ...]:
     errors: list[RuntimeError] = []
+    try:
+        if bpy is not None:
+            _voxel_bridge.set_save_hooks(bpy, enabled=False)
+    except RuntimeError as exc:
+        errors.append(exc)
     try:
         _uninstall_load_pre_handler(bpy)
     except RuntimeError as exc:

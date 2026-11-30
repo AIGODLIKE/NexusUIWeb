@@ -114,13 +114,16 @@ def tag_view3d_redraw(bpy: BpyModuleLike) -> bool:
 
 
 def find_largest_view3d_target(bpy: object) -> tuple[object, object, object] | None:
-    """Largest VIEW_3D area across all windows: (window, area, window-region)."""
+    """Return the largest 3D viewport displaying the current scene."""
 
     context = getattr(bpy, "context", None)
+    scene = getattr(context, "scene", None)
     window_manager = getattr(context, "window_manager", None)
     windows = getattr(window_manager, "windows", ())
     best: tuple[float, object, object, object] | None = None
     for window in windows:
+        if getattr(window, "scene", None) != scene:
+            continue
         screen = getattr(window, "screen", None)
         areas = getattr(screen, "areas", ())
         for area in areas:

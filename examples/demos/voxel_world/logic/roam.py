@@ -61,17 +61,7 @@ _session: dict[str, object] | None = None
 class _WalkOperatorState(Protocol):
     """Per-invocation attributes stored on the modal operator instance."""
 
-    saved_clip_start: float
-    saved_view_perspective: str
-    saved_render_scene: object | None
-    saved_render_engine: str | None
-    saved_eevee_raytracing: bool | None
-    saved_exposure: float | None
-    saved_shading_type: str | None
-    applied_render_engine: str | None
-    applied_eevee_raytracing: bool | None
-    applied_exposure: float | None
-    applied_shading_type: str | None
+    preview: _actions.PreviewSettings
     session: dict[str, object]
     timer: object | None
     overlay_handle: _blender.View3DRoamOverlayHandle | None
@@ -81,8 +71,6 @@ class _WalkOperatorState(Protocol):
     pressed: set[str]
     prev_time: float
     last_warp: tuple[int, int] | None
-    saved_show_overlays: bool
-    closed_sidebar: bool
     lmb_held: bool
     dig_cooldown: float
 
@@ -144,24 +132,77 @@ def request_exit(*, restore_scene: bool = False) -> dict[str, object]:
     """Ask the running operator to finish on its next timer beat."""
 
     session = _session
-    if session is None:
-        if restore_scene:
-            _actions.restore_scene_state()
-        return {"phase": _PHASE_IDLE, "status": "not_active"}
     if restore_scene:
-        session["restore_scene_on_exit"] = True
+        preview = active_preview()
+        if preview is not None:
+            preview.restore()
+        _actions.scene_preview.restore()
+    if session is None:
+        return {"phase": _PHASE_IDLE, "status": "not_active"}
     if session.get("phase") != _PHASE_EXITING:
         session["phase"] = _PHASE_EXITING
         _emit_walk_state(_PHASE_EXITING, "requested")
     return {"phase": _PHASE_EXITING, "status": "exit_requested"}
 
 
+def active_preview() -> _actions.PreviewSettings | None:
+    return _session.get("preview") if _session is not None else None
+
+
+def _view_pose(region: object) -> tuple | None:
+    # Blender vectors are live views into RNA; keep independent scalar values.
+    try:
+        return tuple(region.view_location), tuple(region.view_rotation), region.view_distance
+    except (ReferenceError, RuntimeError):
+        return None
+
+
+def _set_view_pose(region: object, pose: tuple) -> None:
+    region.view_location, region.view_rotation, region.view_distance = pose
+
+
+def pause_for_save() -> None:
+    session = _session
+    preview = active_preview()
+    if session is None or preview is None or "running_pose" in session:
+        return
+    region, original = session["entry_view"]
+    running = _view_pose(region)
+    preview.pause()
+    if running is None:
+        return
+    try:
+        _set_view_pose(region, original)
+        session["running_pose"] = running, _view_pose(region)
+    except (ReferenceError, RuntimeError):
+        pass
+
+
+def resume_after_save() -> None:
+    session = _session
+    preview = active_preview()
+    if session is None or preview is None:
+        return
+    region, _original = session["entry_view"]
+    paused = session.pop("running_pose", None)
+    unchanged = paused is not None and paused[1] is not None and _view_pose(region) == paused[1]
+    preview.resume()
+    if unchanged:
+        try:
+            _set_view_pose(region, paused[0])
+        except (ReferenceError, RuntimeError):
+            pass
+
+
 def abandon_for_file_load() -> None:
     """Drop references that cannot survive Blender replacing the current file."""
 
     global _session  # noqa: PLW0603 - the old file's session is no longer usable.
+    preview = active_preview()
+    if preview is not None:
+        preview.restore()
     _session = None
-    _actions.restore_scene_state()
+    _actions.scene_preview.restore()
 
 
 def _emit_walk_state(phase: str, reason: str) -> None:
@@ -178,11 +219,8 @@ def _emit_walk_state(phase: str, reason: str) -> None:
 
 def _abort_enter(reason: str) -> None:
     global _session  # noqa: PLW0603 - dropping the session that failed to start.
-    session = _session
     _session = None
     _emit_walk_state(_PHASE_IDLE, reason)
-    if session is not None and bool(session.get("restore_scene_on_exit")):
-        _actions.restore_scene_state()
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +239,10 @@ def _invoke_walk_operator() -> None:
     if session.get("phase") != _PHASE_ENTERING:
         _abort_enter("enter_cancelled")
         return
-    target = _find_view3d_target(bpy)
+    if _actions.last_world() is not session["source"]:
+        _abort_enter("terrain_changed")
+        return
+    target = _blender.find_largest_view3d_target(bpy)
     if target is None:
         _abort_enter("no_viewport")
         return
@@ -241,12 +282,6 @@ def _yield_web_input_to_blender() -> bool:
     return True
 
 
-def _find_view3d_target(bpy: object) -> tuple[object, object, object] | None:
-    """Largest VIEW_3D area across all windows: (window, area, window-region)."""
-
-    return _blender.find_largest_view3d_target(bpy)
-
-
 # ---------------------------------------------------------------------------
 # Modal operator
 # ---------------------------------------------------------------------------
@@ -262,18 +297,6 @@ def make_operator_class(operator_base: type[object]) -> type[object]:
         "cancel": _operator_cancel,
     }
     return type("NEXUS_WEB_UI_OT_voxel_world_roam", (operator_base,), namespace)
-
-
-def _restore_failed_invoke_view(
-    space: object,
-    region_3d: object,
-    op: _WalkOperatorState,
-) -> None:
-    try:
-        space.clip_start = op.saved_clip_start
-        region_3d.view_perspective = op.saved_view_perspective
-    except (RuntimeError, ReferenceError):
-        return
 
 
 def _operator_invoke(self: object, context: object, event: object) -> set[str]:
@@ -301,13 +324,16 @@ def _operator_invoke(self: object, context: object, event: object) -> set[str]:
     ):
         return {"CANCELLED"}
     op = cast(_WalkOperatorState, self)
-    op.saved_clip_start = float(getattr(space, "clip_start", _CLIP_START))
-    op.saved_view_perspective = str(getattr(region_3d, "view_perspective", "PERSP"))
+    entry_pose = _view_pose(region_3d)
+    if entry_pose is None:
+        return {"CANCELLED"}
+    session["entry_view"] = region_3d, entry_pose
+    op.preview = _actions.PreviewSettings()
     try:
-        space.clip_start = _CLIP_START
-        region_3d.view_perspective = "PERSP"
+        op.preview.set(space, "clip_start", _CLIP_START)
+        op.preview.set(region_3d, "view_perspective", "PERSP")
     except RuntimeError:
-        _restore_failed_invoke_view(space, region_3d, op)
+        op.preview.restore()
         return {"CANCELLED"}
     bpy = _blender.load_bpy_module()
     overlay_handle = (
@@ -321,13 +347,13 @@ def _operator_invoke(self: object, context: object, event: object) -> set[str]:
         )
     )
     if overlay_handle is None:
-        _restore_failed_invoke_view(space, region_3d, op)
+        op.preview.restore()
         return {"CANCELLED"}
     try:
         timer = event_timer_add(_TICK_SECONDS, window=window)
     except (RuntimeError, TypeError):
         _blender.remove_view3d_roam_overlay(overlay_handle)
-        _restore_failed_invoke_view(space, region_3d, op)
+        op.preview.restore()
         return {"CANCELLED"}
     try:
         modal_handler_add(self)
@@ -339,7 +365,7 @@ def _operator_invoke(self: object, context: object, event: object) -> set[str]:
                 event_timer_remove(timer)
             except (RuntimeError, ReferenceError):
                 pass  # the hosting window died during invoke
-        _restore_failed_invoke_view(space, region_3d, op)
+        op.preview.restore()
         return {"CANCELLED"}
     op.timer = timer
     op.overlay_handle = overlay_handle
@@ -350,17 +376,7 @@ def _operator_invoke(self: object, context: object, event: object) -> set[str]:
     op.pressed = set()
     op.prev_time = time.perf_counter()
     op.last_warp = None
-    op.saved_show_overlays = True
-    op.saved_render_scene = None
-    op.saved_render_engine = None
-    op.saved_eevee_raytracing = None
-    op.saved_exposure = None
-    op.saved_shading_type = None
-    op.applied_render_engine = None
-    op.applied_eevee_raytracing = None
-    op.applied_exposure = None
-    op.applied_shading_type = None
-    op.closed_sidebar = False
+    session["preview"] = op.preview
     op.lmb_held = False
     op.dig_cooldown = 0.0
     try:
@@ -396,7 +412,7 @@ def _operator_modal(self: object, context: object, event: object) -> set[str]:
     op = cast(_WalkOperatorState, self)
     session = op.session
     if _session is not session:
-        _finish_operator(op, context, session, reason="session_lost")
+        _finish_operator(op, context, session, reason="session_lost", restore=False)
         return {"CANCELLED"}
     event_type = str(getattr(event, "type", ""))
     event_value = str(getattr(event, "value", ""))
@@ -524,9 +540,7 @@ def _finish_operator(
         pass  # the window is already gone
     if restore:
         _restore_view(op, session)
-    _restore_scene_render_settings(op)
-    if session is not None and bool(session.get("restore_scene_on_exit")):
-        _actions.restore_scene_state()
+    op.preview.restore()
     if owns_session:
         _session = None
         _emit_walk_state(_PHASE_IDLE, reason)
@@ -539,7 +553,6 @@ def _restore_view(op: _WalkOperatorState, session: dict[str, object] | None) -> 
         region_3d = getattr(space, "region_3d", None)
         if region_3d is None:
             return
-        space.clip_start = op.saved_clip_start
         if session is not None:
             # Seamless exit: keep the rendered frame, only move the orbit
             # pivot forward so regular navigation feels normal afterwards.
@@ -553,8 +566,6 @@ def _restore_view(op: _WalkOperatorState, session: dict[str, object] | None) -> 
                 world_z + forward_z * _EXIT_VIEW_DISTANCE,
             )
             region_3d.view_distance = _EXIT_VIEW_DISTANCE
-        region_3d.view_perspective = op.saved_view_perspective
-        _restore_viewport_chrome(op)
         _tag_area_redraw(op.area)
     except (RuntimeError, ReferenceError):
         # The viewport died while roaming (area split or closed); nothing
@@ -738,162 +749,18 @@ def _tag_area_redraw(area: object) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Viewport chrome: EEVEE + raytracing in, overlay and N sidebar out. Every
-# changed setting is restored on exit.
+# Temporary rendering and viewport changes while roaming.
 # ---------------------------------------------------------------------------
 
 
 def _enter_viewport_chrome(op: _WalkOperatorState) -> None:
     bpy = _blender.load_bpy_module()
     if bpy is not None:
-        scene = getattr(getattr(bpy, "context", None), "scene", None)
-        op.saved_render_scene = scene
-        try:
-            render = getattr(scene, "render", None)
-            engine = getattr(render, "engine", None)
-            if isinstance(engine, str):
-                op.saved_render_engine = engine
-            eevee = getattr(scene, "eevee", None)
-            raytracing = getattr(eevee, "use_raytracing", None)
-            if isinstance(raytracing, bool):
-                op.saved_eevee_raytracing = raytracing
-            view_settings = getattr(scene, "view_settings", None)
-            exposure = getattr(view_settings, "exposure", None)
-            if isinstance(exposure, int | float) and not isinstance(exposure, bool):
-                op.saved_exposure = float(exposure)
-                try:
-                    view_settings.exposure = float(exposure) + _ROAM_EXPOSURE_OFFSET
-                except (RuntimeError, TypeError):
-                    pass
-                applied_exposure = getattr(view_settings, "exposure", None)
-                if isinstance(applied_exposure, int | float) and not isinstance(applied_exposure, bool):
-                    op.applied_exposure = float(applied_exposure)
-            _actions.enable_eevee(bpy)
-            applied_engine = getattr(render, "engine", None)
-            if isinstance(applied_engine, str):
-                op.applied_render_engine = applied_engine
-            applied_raytracing = getattr(eevee, "use_raytracing", None)
-            if isinstance(applied_raytracing, bool):
-                op.applied_eevee_raytracing = applied_raytracing
-        except (ReferenceError, RuntimeError, TypeError, AttributeError):
-            pass
-    spaces = getattr(op.area, "spaces", None)
-    space = getattr(spaces, "active", None)
-    shading = getattr(space, "shading", None)
-    if shading is not None:
-        shading_type = getattr(shading, "type", None)
-        if isinstance(shading_type, str):
-            op.saved_shading_type = shading_type
-        try:
-            shading.type = "RENDERED"
-        except (RuntimeError, TypeError):
-            pass  # shading enum rejected; stay in the current mode
-        applied_shading_type = getattr(shading, "type", None)
-        if isinstance(applied_shading_type, str):
-            op.applied_shading_type = applied_shading_type
-    overlay = getattr(space, "overlay", None)
-    if overlay is not None:
-        op.saved_show_overlays = bool(getattr(overlay, "show_overlays", True))
-        try:
-            overlay.show_overlays = False
-        except (RuntimeError, TypeError):
-            pass  # overlay toggle unavailable; gizmos just stay visible
-    op.closed_sidebar = _toggle_sidebar(op, only_close=True)
-
-
-def _restore_viewport_chrome(op: _WalkOperatorState) -> None:
-    spaces = getattr(op.area, "spaces", None)
-    space = getattr(spaces, "active", None)
-    overlay = getattr(space, "overlay", None)
-    if overlay is not None and getattr(overlay, "show_overlays", None) is False:
-        try:
-            overlay.show_overlays = op.saved_show_overlays
-        except (RuntimeError, TypeError):
-            pass
-    shading = getattr(space, "shading", None)
-    if (
-        shading is not None
-        and op.saved_shading_type is not None
-        and getattr(shading, "type", None) == op.applied_shading_type
-    ):
-        try:
-            shading.type = op.saved_shading_type
-        except (RuntimeError, TypeError):
-            pass
-    if op.closed_sidebar:
-        _toggle_sidebar(op, only_close=False)
-
-
-def _restore_scene_render_settings(op: _WalkOperatorState) -> None:
-    scene = op.saved_render_scene
-    try:
-        view_settings = getattr(scene, "view_settings", None)
-        if (
-            view_settings is not None
-            and op.saved_exposure is not None
-            and getattr(view_settings, "exposure", None) == op.applied_exposure
-        ):
-            view_settings.exposure = op.saved_exposure
-    except (ReferenceError, RuntimeError, TypeError, AttributeError):
-        pass
-    try:
-        render = getattr(scene, "render", None)
-        if (
-            render is not None
-            and op.saved_render_engine is not None
-            and getattr(render, "engine", None) == op.applied_render_engine
-        ):
-            render.engine = op.saved_render_engine
-    except (ReferenceError, RuntimeError, TypeError, AttributeError):
-        pass
-    try:
-        eevee = getattr(scene, "eevee", None)
-        if (
-            eevee is not None
-            and op.saved_eevee_raytracing is not None
-            and getattr(eevee, "use_raytracing", None) == op.applied_eevee_raytracing
-        ):
-            eevee.use_raytracing = op.saved_eevee_raytracing
-    except (ReferenceError, RuntimeError, TypeError, AttributeError):
-        pass
-    op.saved_render_scene = None
-    op.saved_render_engine = None
-    op.saved_eevee_raytracing = None
-    op.saved_exposure = None
-
-
-def _toggle_sidebar(op: _WalkOperatorState, *, only_close: bool) -> bool:
-    """Toggle the N sidebar in the walk viewport; report whether it flipped.
-
-    ``only_close`` makes it a no-op when the sidebar is already hidden (its
-    region collapses to ~1px), so we never reopen a sidebar the user had
-    closed themselves.
-    """
-
-    bpy = _blender.load_bpy_module()
-    if bpy is None:
-        return False
-    regions = getattr(op.area, "regions", ())
-    sidebar = next((r for r in regions if getattr(r, "type", None) == "UI"), None)
-    if sidebar is None:
-        return False
-    sidebar_visible = int(getattr(sidebar, "width", 0)) > 1
-    if only_close and not sidebar_visible:
-        return False
-    if not only_close and sidebar_visible:
-        return False  # something already reopened it; leave it alone
-    ops_root = getattr(bpy, "ops", None)
-    screen_ops = getattr(ops_root, "screen", None)
-    # screen.region_toggle flips the visibility of the region in context;
-    # view3d.properties (the old N-key operator) no longer exists in 5.x.
-    toggle = getattr(screen_ops, "region_toggle", None)
-    context = getattr(bpy, "context", None)
-    temp_override = getattr(context, "temp_override", None)
-    if not callable(toggle) or not callable(temp_override):
-        return False
-    try:
-        with temp_override(window=op.window, area=op.area, region=sidebar):
-            toggle()
-    except (RuntimeError, TypeError, AttributeError):
-        return False
-    return True
+        scene = bpy.context.scene
+        view = scene.view_settings
+        op.preview.set(view, "exposure", view.exposure + _ROAM_EXPOSURE_OFFSET)
+        _actions.enable_eevee(scene.render, op.preview)
+    space = op.area.spaces.active
+    op.preview.set(space.shading, "type", "RENDERED")
+    op.preview.set(space.overlay, "show_overlays", False)
+    op.preview.set(space, "show_region_ui", False)

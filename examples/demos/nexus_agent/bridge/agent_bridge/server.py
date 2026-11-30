@@ -9,6 +9,7 @@ import shutil
 import signal
 import socket
 import sys
+import tempfile
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -20,7 +21,7 @@ from urllib.parse import urlsplit
 import aiohttp
 from aiohttp import web
 
-from .credentials import CredentialStoreError, delete_api_key, read_api_key, write_api_key
+from .credentials import CredentialStoreError, delete_api_key, read_api_key, replace_api_key
 from .local_paths import SESSION_TOKEN_ENV, SESSION_TOKEN_HEADER, nexus_agent_local_paths
 
 if TYPE_CHECKING:
@@ -201,6 +202,8 @@ async def handle_config_get(_request: web.Request) -> web.Response:
         return json_error("credential_store_unavailable", str(ex), status=503)
     except ValueError as ex:
         return json_error("invalid_config", str(ex), status=400)
+    except OSError:
+        return json_error("config_read_failed", "Could not read or migrate the saved settings.", status=500)
     return json_response(
         {
             "ok": True,
@@ -221,33 +224,26 @@ async def handle_config_save(request: web.Request) -> web.Response:
         if not config["baseUrl"] or not config["model"]:
             return json_error("config_required", "Enter the service URL and model.", status=400)
         api_key = str(payload.get("apiKey") or "").strip()
-        saved = read_public_agent_config()
-        if not api_key and config["baseUrl"] != saved["baseUrl"]:
-            return json_error("service_key_required", "Enter the key for the new service URL.", status=400)
-        previous_key = read_api_key()
-        if not api_key and not previous_key:
-            return json_error("api_key_required", "API Key is required.", status=400)
-        try:
-            if api_key:
-                write_api_key(api_key)
+        if api_key:
+            with replace_api_key(config["baseUrl"], api_key):
+                write_agent_config(config)
+        else:
+            saved = read_public_agent_config()
+            if config["baseUrl"] != saved["baseUrl"]:
+                return json_error("service_key_required", "Enter the key for the new service URL.", status=400)
+            if not saved["apiKeyConfigured"]:
+                return json_error("api_key_required", "API Key is required.", status=400)
             write_agent_config(config)
-        except (OSError, CredentialStoreError):
-            if api_key:
-                if previous_key:
-                    write_api_key(previous_key)
-                else:
-                    delete_api_key()
-            raise
     except CredentialStoreError as ex:
         return json_error("credential_store_unavailable", str(ex), status=503)
     except ValueError as ex:
         return json_error("invalid_config", str(ex), status=400)
     except OSError:
-        return json_error("config_write_failed", "Could not save settings; the previous key was restored.", status=500)
+        return json_error("config_write_failed", "Could not save the settings.", status=500)
     return json_response(
         {
             "ok": True,
-            "config": public_agent_config(config),
+            "config": {**config, "apiKeyConfigured": True},
             "path": str(get_agent_config_path()),
         }
     )
@@ -268,13 +264,15 @@ async def handle_models(request: web.Request) -> web.Response:
             saved = read_public_agent_config()
             if base_url != saved["baseUrl"]:
                 return json_error("service_key_required", "Enter the key for the new service URL.", status=400)
-            api_key = read_api_key()
+            api_key = read_api_key(base_url)
         if not api_key:
             return json_error("api_key_required", "API Key is required.", status=400)
     except CredentialStoreError as ex:
         return json_error("credential_store_unavailable", str(ex), status=503)
     except ValueError as ex:
         return json_error("invalid_config", str(ex), status=400)
+    except OSError:
+        return json_error("config_read_failed", "Could not read or migrate the saved settings.", status=500)
 
     try:
         async with aiohttp.ClientSession() as http:
@@ -311,11 +309,12 @@ async def handle_models(request: web.Request) -> web.Response:
 async def handle_config_delete(_request: web.Request) -> web.Response:
     path = get_agent_config_path()
     try:
+        path.unlink(missing_ok=True)
         delete_api_key()
     except CredentialStoreError as ex:
         return json_error("credential_store_unavailable", str(ex), status=503)
-    if path.exists():
-        path.unlink()
+    except OSError:
+        return json_error("config_delete_failed", "Could not remove the saved settings.", status=500)
     return json_response(
         {
             "ok": True,
@@ -366,7 +365,7 @@ async def run_chat(payload: dict[str, Any], response: web.StreamResponse) -> Non
                 "请先在设置中保存服务地址、密钥和模型。",
             )
         )
-    api_key = read_api_key()
+    api_key = read_api_key(base_url)
     if not api_key:
         raise ValueError(_locale_text(locale, "Save an API Key in Settings first.", "请先在设置中保存 API Key。"))
 
@@ -738,18 +737,23 @@ def default_agent_config() -> dict[str, str]:
 
 def read_public_agent_config() -> dict[str, Any]:
     path = get_agent_config_path()
-    if not path.is_file():
-        return public_agent_config(default_agent_config())
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (FileNotFoundError, json.JSONDecodeError):
         return public_agent_config(default_agent_config())
 
-    config = normalize_agent_config(raw)
-    legacy_api_key = str(raw.get("apiKey") or "").strip() if isinstance(raw, dict) else ""
-    if legacy_api_key:
-        write_api_key(legacy_api_key)
-    if legacy_api_key or (isinstance(raw, dict) and raw.get("model") != config["model"]):
+    legacy_api_key = raw.get("apiKey") if isinstance(raw, dict) else None
+    try:
+        config = normalize_agent_config(raw)
+    except ValueError:
+        if not isinstance(legacy_api_key, str) or not legacy_api_key.strip():
+            raise
+        # A legacy key with an invalid address has no trusted destination.
+        config = normalize_agent_config({**raw, "baseUrl": ""})
+    if isinstance(legacy_api_key, str) and legacy_api_key.strip():
+        with replace_api_key(config["baseUrl"], legacy_api_key):
+            write_agent_config(config)
+    elif isinstance(raw, dict) and ("apiKey" in raw or raw.get("model") != config["model"]):
         write_agent_config(config)
     return public_agent_config(config)
 
@@ -757,7 +761,7 @@ def read_public_agent_config() -> dict[str, Any]:
 def public_agent_config(config: dict[str, str]) -> dict[str, Any]:
     return {
         **config,
-        "apiKeyConfigured": bool(read_api_key()),
+        "apiKeyConfigured": bool(read_api_key(config["baseUrl"])),
     }
 
 
@@ -766,9 +770,14 @@ def write_agent_config(config: dict[str, str]) -> None:
         raise ValueError("API Key cannot be written to the regular configuration file.")
     path = get_agent_config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(path.suffix + ".tmp")
-    tmp_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp_path.replace(path)
+    tmp = tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False)
+    tmp_path = Path(tmp.name)
+    try:
+        with tmp:
+            tmp.write(json.dumps(config, ensure_ascii=False, indent=2) + "\n")
+        tmp_path.replace(path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 
 def normalize_agent_config(raw: Any) -> dict[str, str]:

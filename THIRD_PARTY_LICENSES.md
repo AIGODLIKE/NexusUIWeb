@@ -12,7 +12,7 @@ authoritative records for the corresponding distributed files. Third-party works
 | Infinite Canvas, Excalidraw, React family, fonts | `examples/demos/infinite_canvas/web/` | `THIRD_PARTY_LICENSES.txt` |
 | Node Studio, React Flow, React family, D3 family | `examples/demos/node_studio/web/` | `THIRD_PARTY_LICENSES.txt` |
 | Nexus Agent, React family, Lucide, Feather | `examples/demos/nexus_agent/web/` | `THIRD_PARTY_LICENSES.txt` |
-| Texture Studio, Three.js r182, Poly Haven Studio Small 09 HDRI | `examples/demos/texture_studio/web/` | `THIRD_PARTY_LICENSES.txt` |
+| Texture Studio, Three.js r182 (includes Mapbox Earcut 3.0.2), Poly Haven Studio Small 09 HDRI | `examples/demos/texture_studio/web/` | `THIRD_PARTY_LICENSES.txt` |
 | Blender Community Badge | Holographic Card and Interaction Lab examples | Official Blender Foundation community badge; see the notice below |
 | Website Blender icons | `website/assets/blender-icons/` | `来源.md`, `COPYING`, and `GPL-license.txt` in that directory; also see `website/THIRD_PARTY_LICENSES.md` |
 | macOS and Windows CEF/Chromium runtime | separately distributed runtime package | The project licenses applicable to the release and its runtime notice, CEF license, and Chromium credits must be carried inside each distributed package; Windows also carries its audited component manifest, Windows notice, and DirectX Shader Compiler license records |

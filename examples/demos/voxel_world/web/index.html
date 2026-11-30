@@ -97,6 +97,16 @@
         </section>
       </main>
 
+      <dialog id="replace-dialog" aria-labelledby="replace-question" aria-describedby="replace-warning" data-nexus-no-drag>
+        <form method="dialog">
+          <h2 id="replace-question" data-i18n="replace.title">Replace the existing terrain?</h2>
+          <p id="replace-warning" data-i18n="replace.warning">This replaces your edits and excavations in the generated terrain.</p>
+          <div class="actions">
+            <button value="cancel" class="secondary-action" autofocus data-i18n="replace.cancel">Keep terrain</button>
+            <button value="replace" class="primary-action" data-i18n="replace.accept">Replace terrain</button>
+          </div>
+        </form>
+      </dialog>
       <footer class="card-footer">
         <p id="status" role="status">Ready to generate a voxel world.</p>
         <div class="actions">
