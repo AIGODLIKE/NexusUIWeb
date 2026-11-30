@@ -1,0 +1,1241 @@
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from nexus_web.cef.helper_state import HelperStateIdentity, write_helper_state
+from nexus_web.identity.paths import WebDataScope, runtime_helper_data_paths_for_scope
+from nexus_web.runtime.availability.package import install as public_install
+from nexus_web.runtime.availability.package import public_runtime
+from nexus_web.runtime.availability.package.file_lock import SystemFileLock
+from nexus_web.runtime.availability.package.install_model import (
+    PublicRuntimeInstallError,
+    read_install_pending_marker,
+)
+from nexus_web.runtime_downloader import install as downloader_install
+from nexus_web.runtime_downloader import model, worker
+from nexus_web.runtime_downloader.controller import (
+    DownloaderError,
+    InstallGate,
+    JobBusyError,
+)
+from nexus_web.runtime_downloader.install import InstallHooks, run_install_stage
+from nexus_web.runtime_downloader.model import JobSource
+from nexus_web.runtime_downloader.package import PackageArtifactInput, prepare_runtime_package
+from nexus_web.runtime_downloader.prepared_package import (
+    PackageError,
+    PackageHooks,
+    PreparedRuntimePackage,
+    read_prepared_package,
+)
+from qa.tests.runtime._runtime_fixtures import (
+    _MACOS_TOP_ROOT,
+    _controller,
+    _FakeHandle,
+    _FakeServices,
+    _macos_zip,
+    _RecordingLauncher,
+    _windows_zip,
+    _write_job,
+)
+from qa.tests.runtime._runtime_fixtures import (
+    _isolated_public_runtime_layout as _layout,
+)
+
+_PACKAGE_VERSION = "0.1.0"
+
+
+def _identity() -> model.RuntimeCompatibilityIdentity:
+    from nexus_web.runtime.availability.package import macos as macos_package
+
+    macos_expected = macos_package.expected_macos_runtime_identity()
+    return model.RuntimeCompatibilityIdentity(
+        platform="macos",
+        arch="arm64",
+        cef_version=macos_expected.cef_version,
+        chromium_version=macos_expected.chromium_version,
+        web_protocol=macos_expected.web_protocol,
+        bridge_abi=macos_expected.bridge_abi,
+    )
+
+
+def _windows_identity() -> model.RuntimeCompatibilityIdentity:
+    from nexus_web.runtime.availability.package import windows as windows_package
+
+    expected = windows_package.expected_windows_runtime_identity()
+    return model.RuntimeCompatibilityIdentity(
+        platform="windows",
+        arch="x64",
+        cef_version=expected.cef_version,
+        chromium_version=expected.chromium_version,
+        web_protocol=expected.web_protocol,
+        bridge_abi=expected.bridge_abi,
+    )
+
+
+def _no_published_hook(platform: str) -> None:
+    del platform
+
+
+def _published_hook_for_test(platform: str) -> None:
+    _no_published_hook(platform)
+
+
+@pytest.fixture
+def skip_codesign(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("nexus_web.runtime_downloader.install._published_package_hook", _published_hook_for_test)
+
+
+class _HooksRecorder:
+    def __init__(self) -> None:
+        self.stages: list[model.WorkStage] = []
+        self.lock_waits = 0
+        self.commit_started = 0
+        self.installed = 0
+        self.marker_present_at_commit: bool | None = None
+        self.layout: public_runtime.PublicRuntimePackageLayout | None = None
+
+    def hooks(self) -> InstallHooks:
+        return InstallHooks(
+            check_control=lambda stage: None,
+            report_stage=self._report_stage,
+            report_lock_wait=self._report_lock_wait,
+            report_commit_started=self._report_commit_started,
+            report_installed=self._report_installed,
+            sleep=lambda seconds: None,
+            monotonic=time.monotonic,
+        )
+
+    def _report_stage(self, stage: model.WorkStage) -> None:
+        self.stages.append(stage)
+
+    def _report_lock_wait(self) -> None:
+        self.lock_waits += 1
+
+    def _report_commit_started(self) -> None:
+        self.commit_started += 1
+        if self.layout is not None:
+            self.marker_present_at_commit = read_install_pending_marker(self.layout) is not None
+
+    def _report_installed(self) -> None:
+        self.installed += 1
+
+
+def _prepared(
+    layout: public_runtime.PublicRuntimePackageLayout,
+    tmp_path: Path,
+    *,
+    job_id: str,
+    sign: bool = True,
+) -> PreparedRuntimePackage:
+    del sign
+    zip_path = _macos_zip(tmp_path / job_id)
+    return prepare_runtime_package(
+        zip_path=zip_path,
+        source=JobSource.LOCAL,
+        layout=layout,
+        job_id=job_id,
+        identity=_identity(),
+        artifact=PackageArtifactInput(),
+        hooks=PackageHooks(check_control=lambda stage: None, report_stage=lambda stage: None),
+    )
+
+
+def _single_version_id(layout: public_runtime.PublicRuntimePackageLayout) -> str:
+    entries = [path.name for path in layout.versions_dir.iterdir()]
+    assert len(entries) == 1
+    return entries[0]
+
+
+def test_install_stage_commits_single_version_with_ordered_commit_started(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    skip_codesign: None,
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    prepared = _prepared(layout, tmp_path, job_id="0123456789abcdef")
+    recorder = _HooksRecorder()
+    recorder.layout = layout
+
+    run_install_stage(
+        layout=layout,
+        prepared=prepared,
+        transaction_id="0123456789abcdef",
+        hooks=recorder.hooks(),
+    )
+
+    assert recorder.commit_started == 1
+    assert recorder.marker_present_at_commit is True
+    assert recorder.installed == 1
+    current = public_runtime.read_current_pointer(layout)
+    assert current.package_id == prepared.package_id
+    assert _single_version_id(layout) == prepared.package_id
+    assert read_install_pending_marker(layout) is None
+    assert public_runtime.resolve_current_runtime_package(layout).status.name == "AVAILABLE"
+
+
+def test_install_stage_blocks_on_usage_lease_then_retries(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    skip_codesign: None,
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    first = _prepared(layout, tmp_path, job_id="0123456789abcdef")
+    run_install_stage(layout=layout, prepared=first, transaction_id="0123456789abcdef", hooks=_HooksRecorder().hooks())
+
+    second = _prepared(layout, tmp_path, job_id="ffeeddccbbaa9988")
+    layout.ready_path(first.package_id).unlink()
+    holder = SystemFileLock(layout.root / "usage" / first.package_id / "0011223344556677.lock")
+    holder.acquire()
+    try:
+        with pytest.raises(PackageError) as excinfo:
+            run_install_stage(
+                layout=layout, prepared=second, transaction_id="ffeeddccbbaa9988", hooks=_HooksRecorder().hooks()
+            )
+        assert excinfo.value.code is model.ErrorCode.IN_USE
+        assert second.staging_path.is_dir()
+        assert public_runtime.read_current_pointer(layout).package_id == first.package_id
+    finally:
+        holder.release()
+
+    run_install_stage(layout=layout, prepared=second, transaction_id="ffeeddccbbaa9988", hooks=_HooksRecorder().hooks())
+    assert public_runtime.read_current_pointer(layout).package_id == second.package_id
+    assert _single_version_id(layout) == second.package_id
+
+
+def test_install_stage_blocks_on_proven_legacy_helper(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    skip_codesign: None,
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    prepared = _prepared(layout, tmp_path, job_id="0123456789abcdef")
+    scope = WebDataScope(runtime_id="runtime.legacy")
+    helper_paths = runtime_helper_data_paths_for_scope(scope)
+    helper_paths.state_dir.mkdir(parents=True, exist_ok=True)
+    token = f"token-{os.getpid()}"
+    process = subprocess.Popen(
+        (sys.executable, "-c", "import time; time.sleep(30)", f"--nexus-web-ui-process-token={token}"),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        write_helper_state(
+            helper_paths,
+            HelperStateIdentity(
+                runtime_id="runtime.legacy",
+                helper_pid=process.pid,
+                helper_process_group=None,
+                host_pid=os.getpid(),
+                executable=Path(sys.executable),
+                process_token=token,
+            ),
+        )
+        with pytest.raises(PackageError) as excinfo:
+            run_install_stage(
+                layout=layout, prepared=prepared, transaction_id="0123456789abcdef", hooks=_HooksRecorder().hooks()
+            )
+        assert excinfo.value.code is model.ErrorCode.IN_USE
+    finally:
+        process.kill()
+        process.wait()
+
+
+def test_install_stage_skips_when_current_became_usable(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    skip_codesign: None,
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    first = _prepared(layout, tmp_path, job_id="0123456789abcdef")
+    run_install_stage(layout=layout, prepared=first, transaction_id="0123456789abcdef", hooks=_HooksRecorder().hooks())
+
+    second = _prepared(layout, tmp_path, job_id="ffeeddccbbaa9988")
+    recorder = _HooksRecorder()
+    run_install_stage(layout=layout, prepared=second, transaction_id="ffeeddccbbaa9988", hooks=recorder.hooks())
+
+    assert recorder.installed == 1
+    assert recorder.commit_started == 0
+    assert not second.staging_path.exists()
+    assert public_runtime.read_current_pointer(layout).package_id == first.package_id
+    assert _single_version_id(layout) == first.package_id
+
+
+def test_install_stage_revalidates_current_changed_before_lock(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    skip_codesign: None,
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    candidate = _prepared(layout, tmp_path, job_id="0123456789abcdef")
+    competing = _prepared(layout, tmp_path, job_id="ffeeddccbbaa9988")
+    recorder = _HooksRecorder()
+    original_acquire = downloader_install._acquire_install_lock
+    publish_competing = True
+
+    def acquire_after_competing_install(
+        target_layout: public_runtime.PublicRuntimePackageLayout,
+        hooks: InstallHooks,
+    ) -> SystemFileLock:
+        nonlocal publish_competing
+        if publish_competing:
+            publish_competing = False
+            competing_lock = original_acquire(target_layout, hooks)
+            try:
+                downloader_install._run_shared_install_transaction(
+                    layout=target_layout,
+                    prepared=competing,
+                    transaction_id="ffeeddccbbaa9988",
+                    hooks=_HooksRecorder().hooks(),
+                )
+            finally:
+                competing_lock.release()
+        return original_acquire(target_layout, hooks)
+
+    monkeypatch.setattr(downloader_install, "_acquire_install_lock", acquire_after_competing_install)
+    run_install_stage(
+        layout=layout,
+        prepared=candidate,
+        transaction_id="0123456789abcdef",
+        hooks=recorder.hooks(),
+    )
+
+    assert recorder.installed == 1
+    assert recorder.commit_started == 0
+    assert not candidate.staging_path.exists()
+    assert public_runtime.read_current_pointer(layout).package_id == competing.package_id
+    assert _single_version_id(layout) == competing.package_id
+
+
+def test_install_stage_resumes_after_crash_between_marker_and_current(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    skip_codesign: None,
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    prepared = _prepared(layout, tmp_path, job_id="0123456789abcdef")
+
+    original_write_current = public_install.write_current_pointer
+
+    def fail_first_current(target_layout: public_runtime.PublicRuntimePackageLayout, package_id: str) -> None:
+        original_write_current(target_layout, package_id)
+        raise OSError("injected current fsync failure")
+
+    monkeypatch.setattr(public_install, "write_current_pointer", fail_first_current)
+    with pytest.raises(PackageError, match="fsync"):
+        run_install_stage(
+            layout=layout, prepared=prepared, transaction_id="0123456789abcdef", hooks=_HooksRecorder().hooks()
+        )
+
+    pending = read_install_pending_marker(layout)
+    assert pending is not None
+    assert pending.phase == "publishing"
+
+    monkeypatch.setattr(public_install, "write_current_pointer", original_write_current)
+    run_install_stage(
+        layout=layout, prepared=prepared, transaction_id="0123456789abcdef", hooks=_HooksRecorder().hooks()
+    )
+
+    assert read_install_pending_marker(layout) is None
+    assert public_runtime.read_current_pointer(layout).package_id == prepared.package_id
+    assert _single_version_id(layout) == prepared.package_id
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="codesign is available only on macOS")
+def test_install_stage_rejects_unsigned_macos_runtime(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from nexus_web.runtime_downloader.install import _verify_macos_codesign
+
+    layout = _layout(monkeypatch, tmp_path)
+    prepared = _prepared(layout, tmp_path, job_id="0123456789abcdef", sign=False)
+
+    with pytest.raises(PackageError) as excinfo:
+        run_install_stage(
+            layout=layout, prepared=prepared, transaction_id="0123456789abcdef", hooks=_HooksRecorder().hooks()
+        )
+
+    assert excinfo.value.code is model.ErrorCode.INSTALL
+    assert "codesign" in str(excinfo.value)
+
+    with pytest.raises(Exception, match="codesign"):
+        _verify_macos_codesign(prepared.staging_path / _MACOS_TOP_ROOT)
+
+
+def test_verify_macos_codesign_requires_nexus_proof_even_for_a_signed_bundle(tmp_path: Path) -> None:
+    from nexus_web.runtime_downloader.install import _verify_macos_codesign
+
+    candidates = (
+        Path("/System/Applications/Calculator.app"),
+        Path("/Applications/Calculator.app"),
+    )
+    system_app = next((path for path in candidates if path.is_dir()), None)
+    if system_app is None:
+        pytest.skip("no signed system app available for the positive codesign check")
+    subprocess.run(("/usr/bin/codesign", "--verify", "--deep", "--strict", str(system_app)), check=True)
+    with pytest.raises(PublicRuntimeInstallError, match="Cannot read macOS build proof"):
+        _verify_macos_codesign(system_app)
+
+
+def test_worker_rejects_request_id_that_does_not_match_job_directory(tmp_path: Path) -> None:
+    request = model.JobRequest(
+        job_id=model.generate_job_id(),
+        created_at_unix_ms=1000,
+        source=JobSource.LOCAL,
+        identity=_windows_identity(),
+        manifest_url=None,
+        local_zip_path=str(tmp_path / "runtime.zip"),
+        supersedes_job_id=None,
+    )
+    different_job_id = model.generate_job_id()
+    paths = model.job_paths_for(tmp_path / "jobs", different_job_id)
+    model.write_job_request(paths.request_path, request)
+    model.write_job_control(paths.control_path, model.JobControl(model.ControlCommand.NONE))
+
+    assert worker.run_worker(paths.job_dir, os.getpid()) == 3
+    assert not paths.state_path.exists()
+
+
+def test_worker_full_local_chain_installs_and_reports_waiting_start(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    zip_path = _windows_zip(tmp_path)
+    monkeypatch.setenv("NEXUS_WEB_UI_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("NEXUS_WEB_UI_DATA_DIR", str(tmp_path / "data"))
+    request = model.JobRequest(
+        job_id=model.generate_job_id(),
+        created_at_unix_ms=1000,
+        source=JobSource.LOCAL,
+        identity=_windows_identity(),
+        manifest_url=None,
+        local_zip_path=str(zip_path),
+        supersedes_job_id=None,
+    )
+    paths = _write_job(tmp_path / "jobs", request)
+    layout = public_install.public_runtime_layout("windows", "x64")
+    env = dict(os.environ)
+
+    first = subprocess.Popen(
+        (sys.executable, str(Path(worker.__file__).resolve()), str(paths.job_dir), str(os.getpid())),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
+    try:
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            if paths.state_path.exists():
+                try:
+                    state = model.read_job_state(paths.state_path)
+                except model.JobFileError:
+                    time.sleep(0.05)
+                    continue
+                if state.status is model.TaskStatus.WAITING and state.stage is model.WorkStage.NONE:
+                    break
+            if first.poll() is not None:
+                raise AssertionError(f"worker exited early: {first.communicate()[1]}")
+            time.sleep(0.05)
+        else:
+            raise AssertionError("worker never reached the prepared waiting state")
+        model.write_job_control(paths.control_path, model.JobControl(model.ControlCommand.INSTALL_ALLOWED))
+        _, stderr = first.communicate(timeout=60)
+        assert first.returncode == 0, stderr
+    finally:
+        if first.poll() is None:
+            first.kill()
+
+    final = model.read_job_state(paths.state_path)
+    assert final.status is model.TaskStatus.WAITING
+    assert final.stage is model.WorkStage.START
+    assert final.commit_started is True
+    current = public_runtime.read_current_pointer(layout)
+    assert current.package_id.startswith("nexus-web-ui-runtime-windows-x64-0.1.0-")
+    assert _single_version_id(layout) == current.package_id
+    assert read_install_pending_marker(layout) is None
+    prepared = read_prepared_package(paths.prepared_path)
+    assert prepared.package_id == current.package_id
+
+
+def _snapshot_state(
+    tmp_path: Path,
+    job_id: str,
+    *,
+    status: model.TaskStatus,
+    stage: model.WorkStage,
+    commit_started: bool = False,
+    sequence: int = 1,
+    error_code: model.ErrorCode | None = None,
+) -> None:
+    paths = model.job_paths_for(tmp_path / "jobs", job_id)
+    state = model.JobState(
+        sequence=sequence,
+        status=status,
+        stage=stage,
+        source=JobSource.ONLINE,
+        artifact_id="a",
+        artifact_url="https://example.test/x.zip",
+        local_zip_path=None,
+        downloaded_bytes=1,
+        total_bytes=1,
+        speed_bytes_per_second=0.0,
+        prepared_dir=str(tmp_path / "staging") if stage is not model.WorkStage.NONE else None,
+        commit_started=commit_started,
+        error_code=error_code,
+        error_message=error_code.value if error_code is not None else None,
+    )
+    model.write_job_state(paths.state_path, state, durable=True)
+
+
+def test_allow_install_gate_decisions(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    launcher = _RecordingLauncher()
+    services = _FakeServices()
+    controller = _controller(tmp_path, launcher, services)
+    job_id = controller._jobs.create(source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json")
+
+    assert controller.allow_install_when_ready(job_id) is InstallGate.WORKER_NOT_READY
+
+    _snapshot_state(tmp_path, job_id, status=model.TaskStatus.WAITING, stage=model.WorkStage.NONE)
+    controller._jobs.start(job_id)
+
+    services.runtime_available = True
+    assert controller.allow_install_when_ready(job_id) is InstallGate.ALLOWED
+    assert services.stopped_helper == 0
+    assert (
+        model.read_job_control(model.job_paths_for(tmp_path / "jobs", job_id).control_path).command
+        is model.ControlCommand.INSTALL_ALLOWED
+    )
+
+    services.runtime_available = False
+    services.sessions_active = True
+    model.write_job_control(
+        model.job_paths_for(tmp_path / "jobs", job_id).control_path, model.JobControl(model.ControlCommand.NONE)
+    )
+    assert controller.allow_install_when_ready(job_id) is InstallGate.WAITING_FOR_SESSIONS
+    assert controller.waiting_for_runtime_release(job_id) is True
+    assert (
+        model.read_job_control(model.job_paths_for(tmp_path / "jobs", job_id).control_path).command
+        is model.ControlCommand.NONE
+    )
+
+    services.sessions_active = False
+    assert controller.allow_install_when_ready(job_id) is InstallGate.ALLOWED
+    assert controller.waiting_for_runtime_release(job_id) is False
+    assert services.stopped_helper == 1
+    assert services.stopped_broker == 1
+    assert (
+        model.read_job_control(model.job_paths_for(tmp_path / "jobs", job_id).control_path).command
+        is model.ControlCommand.INSTALL_ALLOWED
+    )
+
+
+def test_allow_install_restores_broker_when_stop_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    launcher = _RecordingLauncher()
+    services = _FakeServices()
+    services.stop_broker_ok = False
+    controller = _controller(tmp_path, launcher, services)
+    job_id = controller._jobs.create(source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json")
+    _snapshot_state(tmp_path, job_id, status=model.TaskStatus.WAITING, stage=model.WorkStage.NONE)
+    controller._jobs.start(job_id)
+
+    with pytest.raises(DownloaderError, match="frame broker"):
+        controller.allow_install_when_ready(job_id)
+
+    assert services.activated_broker == 1
+    assert (
+        model.read_job_control(model.job_paths_for(tmp_path / "jobs", job_id).control_path).command
+        is model.ControlCommand.NONE
+    )
+
+
+@pytest.mark.parametrize("confirm_start", (False, True))
+def test_finalize_service_start_success_and_retry(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    confirm_start: bool,
+) -> None:
+    from nexus_web.cef import process_control
+
+    layout = _layout(monkeypatch, tmp_path)
+    package_id = "nexus-web-ui-runtime-macos-arm64-current"
+    layout.package_root(package_id).mkdir(parents=True)
+    public_runtime.write_ready_sentinel(layout, package_id)
+    public_runtime.write_current_pointer(layout, package_id)
+    executable = str(layout.package_root(package_id) / "Contents/MacOS/NexusWebUIRuntime")
+    Path(executable).parent.mkdir(parents=True)
+    Path(executable).touch()
+
+    def actual_process(_pid: int) -> str:
+        return executable
+
+    monkeypatch.setattr(process_control, "macos_process_executable", actual_process)
+    launcher = _RecordingLauncher()
+    services = _FakeServices()
+    services.helper_executable = executable
+    controller = _controller(tmp_path, launcher, services)
+    job_id = controller._jobs.create(
+        source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json", confirm_start=confirm_start
+    )
+    controller._adopt_job(job_id)
+    _snapshot_state(
+        tmp_path,
+        job_id,
+        status=model.TaskStatus.WAITING,
+        stage=model.WorkStage.START,
+        commit_started=not confirm_start,
+    )
+    handle = launcher.handle
+    controller._jobs.start(job_id)
+    controller.notify_client_bound()
+    assert controller.panel_state() is not None
+    assert isinstance(handle, _FakeHandle)
+    handle.exit_code = 0
+
+    services.start_helper_ok = False
+    assert controller.finalize_service_start(job_id) is False
+    snapshot = controller._job_snapshot(job_id)
+    assert snapshot.status is model.TaskStatus.ERROR
+    assert snapshot.error_code is model.ErrorCode.START
+    assert model.job_paths_for(tmp_path / "jobs", job_id).job_dir.is_dir()
+
+    services.start_helper_ok = True
+    if confirm_start:
+        assert controller.finalize_service_start(job_id) is False
+    assert controller.finalize_service_start(job_id) is True
+    assert services.invalidated == 2
+    assert services.activated_broker == 2
+    assert services.started_helper == 2
+    assert len(launcher.launches) == 1
+    assert not model.job_paths_for(tmp_path / "jobs", job_id).job_dir.exists()
+    assert controller._job_snapshot(job_id).status is model.TaskStatus.DONE
+    assert controller.active_job_id is None
+    assert controller.panel_state() is None
+    services.blocker_codes = ()
+    assert controller.notify_client_bound() is False
+    assert controller.panel_state() is None
+
+
+@pytest.mark.parametrize("interruption", ("committed", "pending"))
+def test_mac_repair_does_not_complete_an_unmatched_installation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, interruption: str
+) -> None:
+    from nexus_web.cef import process_control
+    from nexus_web.runtime.availability.package.install_model import InstallPendingMarker, write_install_pending_marker
+
+    layout = _layout(monkeypatch, tmp_path)
+    package_id = "nexus-web-ui-runtime-macos-arm64-current"
+    layout.package_root(package_id).mkdir(parents=True)
+    public_runtime.write_ready_sentinel(layout, package_id)
+    public_runtime.write_current_pointer(layout, package_id)
+    services = _FakeServices()
+    executable = str(layout.package_root(package_id) / "Contents/MacOS/NexusWebUIRuntime")
+    Path(executable).parent.mkdir(parents=True)
+    Path(executable).touch()
+    services.helper_executable = executable
+
+    def actual_process(_pid: int) -> str:
+        return executable
+
+    monkeypatch.setattr(process_control, "macos_process_executable", actual_process)
+    controller = _controller(tmp_path, _RecordingLauncher(), services)
+    job = controller._jobs.create(
+        source=JobSource.ONLINE, manifest_url="https://example.test/m.json", confirm_start=True
+    )
+    controller._adopt_job(job)
+    _snapshot_state(
+        tmp_path,
+        job,
+        status=model.TaskStatus.WAITING,
+        stage=model.WorkStage.START,
+        commit_started=interruption == "committed",
+    )
+    if interruption == "pending":
+        write_install_pending_marker(layout, InstallPendingMarker(job, None, package_id, "cleanup"))
+    request = controller._jobs.read_request(job)
+    pending = read_install_pending_marker(layout)
+
+    assert not controller.finalize_service_start(job)
+    assert not controller.finalize_service_start(job)
+    assert controller.active_job_id == job
+    assert controller._job_snapshot(job).error_code is model.ErrorCode.START
+    assert controller._jobs.read_request(job) == request
+    assert public_runtime.read_current_pointer(layout).package_id == package_id
+    assert read_install_pending_marker(layout) == pending
+
+
+def test_windows_started_helper_must_match_current_runtime_path(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setattr(public_runtime, "user_web_runtime_root", lambda: tmp_path / "home")
+    layout = public_install.public_runtime_layout("windows", "x64")
+    package_id = "nexus-web-ui-runtime-windows-x64-test"
+    package_root = layout.package_root(package_id)
+    package_root.mkdir(parents=True)
+    public_runtime.write_ready_sentinel(layout, package_id)
+    public_runtime.write_current_pointer(layout, package_id)
+    services = _FakeServices()
+    services.helper_executable = str(package_root / "NexusWebUIRuntime.exe")
+    controller = _controller(
+        tmp_path,
+        _RecordingLauncher(),
+        services,
+        identity=_windows_identity(),
+    )
+    request = model.JobRequest(
+        job_id=model.generate_job_id(),
+        created_at_unix_ms=1000,
+        source=JobSource.LOCAL,
+        identity=_windows_identity(),
+        manifest_url=None,
+        local_zip_path=str(tmp_path / "runtime.zip"),
+        supersedes_job_id=None,
+    )
+
+    assert controller._install_orchestrator._started_helper_matches_current(request)
+
+    services.helper_executable = str(tmp_path / "old" / "NexusWebUIRuntime.exe")
+    assert not controller._install_orchestrator._started_helper_matches_current(request)
+    services.helper_executable = str(package_root / "NexusWebUIRuntime.exe")
+    services.helper_pid = None
+    assert not controller._install_orchestrator._started_helper_matches_current(request)
+
+
+def test_reconcile_worker_exit_restores_broker_only_before_commit(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    launcher = _RecordingLauncher()
+    services = _FakeServices()
+    controller = _controller(tmp_path, launcher, services)
+    job_id = controller._jobs.create(source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json")
+    _snapshot_state(tmp_path, job_id, status=model.TaskStatus.WAITING, stage=model.WorkStage.NONE)
+    controller._jobs.start(job_id)
+    assert controller.allow_install_when_ready(job_id) is InstallGate.ALLOWED
+    handle = launcher.handle
+    assert isinstance(handle, _FakeHandle)
+    handle.exit_code = 0
+
+    controller.reconcile_worker_exit(job_id)
+    assert services.activated_broker == 1
+
+    services.activated_broker = 0
+    controller2_job = job_id
+    _snapshot_state(
+        tmp_path, controller2_job, status=model.TaskStatus.WAITING, stage=model.WorkStage.START, commit_started=True
+    )
+    controller.reconcile_worker_exit(controller2_job)
+    assert services.activated_broker == 0
+
+
+def test_superseding_precommit_job_restores_broker_and_clears_install_state(tmp_path: Path) -> None:
+    launcher = _RecordingLauncher()
+    services = _FakeServices()
+    controller = _controller(tmp_path, launcher, services)
+    old_job_id = controller._jobs.create(
+        source=model.JobSource.ONLINE,
+        manifest_url="https://example.test/m.json",
+    )
+    controller._adopt_job(old_job_id)
+    old_paths = model.job_paths_for(tmp_path / "jobs", old_job_id)
+    _snapshot_state(tmp_path, old_job_id, status=model.TaskStatus.WAITING, stage=model.WorkStage.NONE)
+    controller._jobs.start(old_job_id)
+    assert controller.allow_install_when_ready(old_job_id) is InstallGate.ALLOWED
+    controller._install_orchestrator._service_failures[old_job_id] = "stale service failure"
+    launcher.handle.exit_code = 0
+    launcher.handle = _FakeHandle()
+
+    assert controller.request_local_install(tmp_path / "runtime.zip") is None
+
+    new_job_id = controller.active_job_id
+    assert new_job_id is not None and new_job_id != old_job_id
+    assert not old_paths.job_dir.exists()
+    new_request = model.read_job_request(model.job_paths_for(tmp_path / "jobs", new_job_id).request_path)
+    assert new_request.supersedes_job_id == old_job_id
+    assert services.activated_broker == 1
+    assert controller._install_orchestrator.service_failure(old_job_id) is None
+    assert old_job_id not in controller._install_orchestrator._install_gates
+    assert old_job_id not in controller._install_orchestrator._broker_stop_ledger
+
+
+def test_retry_does_not_abandon_worker_that_has_not_exited(tmp_path: Path) -> None:
+    launcher = _RecordingLauncher()
+    services = _FakeServices()
+    controller = _controller(tmp_path, launcher, services)
+    job_id = controller._jobs.create(
+        source=model.JobSource.ONLINE,
+        manifest_url="https://example.test/m.json",
+    )
+    controller._adopt_job(job_id)
+    _snapshot_state(tmp_path, job_id, status=model.TaskStatus.WAITING, stage=model.WorkStage.NONE)
+    controller._jobs.start(job_id)
+    assert controller.allow_install_when_ready(job_id) is InstallGate.ALLOWED
+    _snapshot_state(
+        tmp_path,
+        job_id,
+        status=model.TaskStatus.ERROR,
+        stage=model.WorkStage.DOWNLOAD,
+        sequence=2,
+        error_code=model.ErrorCode.NETWORK,
+    )
+
+    with pytest.raises(JobBusyError):
+        controller._retry_active_job()
+    assert services.activated_broker == 0
+
+    launcher.handle.exit_code = 0
+    controller.reconcile_worker_exit(job_id)
+    assert services.activated_broker == 1
+
+
+def test_force_stop_requires_uncommitted_state_and_free_install_lock(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    launcher = _RecordingLauncher()
+    services = _FakeServices()
+    controller = _controller(tmp_path, launcher, services)
+    job_id = controller._jobs.create(source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json")
+    _snapshot_state(tmp_path, job_id, status=model.TaskStatus.RUNNING, stage=model.WorkStage.DOWNLOAD)
+    handle = launcher.handle
+    controller._jobs.start(job_id)
+    assert isinstance(handle, _FakeHandle)
+
+    assert controller._jobs.force_stop(job_id) is True
+    assert handle.killed is True
+
+    handle2 = _FakeHandle(exit_code=None)
+    launcher.handle = handle2
+    controller._jobs.start(job_id)
+    _snapshot_state(
+        tmp_path, job_id, status=model.TaskStatus.RUNNING, stage=model.WorkStage.INSTALL, commit_started=True
+    )
+    assert controller._jobs.force_stop(job_id) is False
+    assert handle2.killed is False
+
+    _snapshot_state(
+        tmp_path, job_id, status=model.TaskStatus.RUNNING, stage=model.WorkStage.INSTALL, commit_started=False
+    )
+    layout = public_install.public_runtime_layout("macos", "arm64")
+    layout.lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with SystemFileLock(layout.lock_path):
+        assert controller._jobs.force_stop(job_id) is False
+    assert handle2.killed is False
+
+    handle2.exit_code = 0
+    worker_lock = SystemFileLock(model.job_paths_for(tmp_path / "jobs", job_id).worker_lock_path)
+    with worker_lock:
+        assert controller._jobs.force_stop(job_id) is False
+    assert handle2.killed is False
+
+    controller_without_handle = _controller(tmp_path, _RecordingLauncher(), _FakeServices())
+    controller_without_handle._adopt_job(job_id)
+    with worker_lock:
+        assert controller_without_handle._jobs.force_stop(job_id) is False
+
+
+def test_published_transaction_recovers_offline_after_original_zip_is_removed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, skip_codesign: None
+) -> None:
+    from nexus_web.runtime.availability.package import versions
+    from nexus_web.runtime_downloader.prepared_package import write_prepared_package
+    from nexus_web.runtime_downloader.transfer import source_key_for_manifest_url
+    from qa.tests.runtime._runtime_fixtures import _artifact_for
+
+    layout = _layout(monkeypatch, tmp_path)
+    zip_path = _macos_zip(tmp_path / "original")
+    manifest_url = "https://packages.test/manifest.json"
+    job_id = "1234567890abcdef"
+    request = model.JobRequest(job_id, 1000, JobSource.ONLINE, _identity(), manifest_url, None, None)
+    paths = _write_job(tmp_path / "jobs", request)
+    artifact = _artifact_for(zip_path)
+    prepared = prepare_runtime_package(
+        zip_path=zip_path,
+        source=JobSource.ONLINE,
+        layout=layout,
+        job_id=job_id,
+        identity=_identity(),
+        artifact=PackageArtifactInput(
+            online_artifact=artifact,
+            zip_sha256=artifact.sha256,
+            manifest_source_key=source_key_for_manifest_url(manifest_url),
+        ),
+        hooks=PackageHooks(check_control=lambda stage: None, report_stage=lambda stage: None),
+    )
+    write_prepared_package(paths.prepared_path, prepared)
+    original_cleanup = versions._remove_runtime_version_directories
+
+    def interrupted(_entries: tuple[Path, ...]) -> tuple[str, ...]:
+        raise PublicRuntimeInstallError("cleanup interrupted")
+
+    monkeypatch.setattr(versions, "_remove_runtime_version_directories", interrupted)
+    with pytest.raises(PackageError, match="cleanup interrupted"):
+        run_install_stage(layout=layout, prepared=prepared, transaction_id=job_id, hooks=_HooksRecorder().hooks())
+    assert read_install_pending_marker(layout) is not None
+    assert not prepared.staging_path.exists()
+    published_origin = (layout.version_dir(prepared.package_id) / "origin.json").read_bytes()
+    zip_path.unlink()
+    monkeypatch.setattr(versions, "_remove_runtime_version_directories", original_cleanup)
+
+    def no_network(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("published recovery must not fetch or extract another package")
+
+    monkeypatch.setattr(worker, "_fetch_and_download", no_network)
+    monkeypatch.setattr(worker, "prepare_runtime_package", no_network)
+
+    def allow_install(**_kwargs: object) -> None:
+        return None
+
+    monkeypatch.setattr(worker, "wait_for_install_allowed", allow_install)
+    assert worker.run_worker(paths.job_dir, os.getpid(), allow_network=False) == 0
+    state = model.read_job_state(paths.state_path)
+    assert state.stage is model.WorkStage.START and state.error_code is None
+    assert read_install_pending_marker(layout) is None
+    assert public_runtime.read_current_pointer(layout).package_id == prepared.package_id
+    assert (layout.version_dir(prepared.package_id) / "origin.json").read_bytes() == published_origin
+    assert not prepared.staging_path.exists()
+
+
+def test_recovery_checks_worker_liveness_before_shared_transaction(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    controller = _controller(tmp_path, _RecordingLauncher(), _FakeServices())
+    job = controller._jobs.create(source=JobSource.LOCAL, local_zip_path=tmp_path / "runtime.zip")
+    paths = model.job_paths_for(tmp_path / "jobs", job)
+    calls: list[None] = []
+    monkeypatch.setattr(controller._install_orchestrator, "recover_pending_update", lambda: calls.append(None))
+    with SystemFileLock(paths.worker_lock_path):
+        controller.prepare_recovery()
+        controller.pump()
+        assert calls == []
+    controller.pump()
+    assert calls == [None]
+
+
+@pytest.mark.parametrize("failure", ("startup", "missing_confirmation"))
+@pytest.mark.parametrize("commit_started", (False, True))
+def test_windows_update_never_completes_the_old_target(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, failure: str, commit_started: bool
+) -> None:
+    layout = public_install.public_runtime_layout("windows", "x64")
+    package_id = "nexus-web-ui-runtime-windows-x64-current"
+    layout.package_root(package_id).mkdir(parents=True)
+    public_runtime.write_ready_sentinel(layout, package_id)
+    public_runtime.write_current_pointer(layout, package_id)
+    identity = _windows_identity()
+    target = model.RuntimeArtifactTarget(
+        artifact_id="new-runtime",
+        platform=identity.platform,
+        arch=identity.arch,
+        cef_version=identity.cef_version,
+        chromium_version=identity.chromium_version,
+        web_protocol=identity.web_protocol,
+        bridge_abi=identity.bridge_abi,
+        runtime_revision=2,
+        nexus_web_ui_version="0.2.0",
+        url="https://example.test/new.zip",
+        size_bytes=1,
+        unpacked_size_bytes=1,
+        sha256="b" * 64,
+    )
+    services = _FakeServices()
+    services.helper_executable = str(layout.package_root(package_id) / "NexusWebUIRuntime.exe")
+    services.start_helper_ok = failure != "startup"
+    launcher = _RecordingLauncher()
+    controller = _controller(tmp_path, launcher, services, identity=identity)
+    job_id = controller._jobs.create(
+        source=model.JobSource.ONLINE,
+        manifest_url="https://example.test/m.json",
+        purpose=model.JobPurpose.COMPATIBLE_UPDATE,
+        target=target,
+    )
+    controller._adopt_job(job_id)
+    _snapshot_state(
+        tmp_path,
+        job_id,
+        status=model.TaskStatus.WAITING,
+        stage=model.WorkStage.START,
+        commit_started=commit_started,
+    )
+
+    def restore_previous(_job_id: str) -> bool:
+        return failure == "startup"
+
+    monkeypatch.setattr(controller._install_orchestrator, "_restore_previous_runtime", restore_previous)
+    assert controller.finalize_service_start(job_id) is False
+    assert model.job_paths_for(tmp_path / "jobs", job_id).request_path.is_file()
+    if failure == "startup":
+        state = model.read_job_state(model.job_paths_for(tmp_path / "jobs", job_id).state_path)
+        assert state.error_code is model.ErrorCode.INSTALL
+        assert state.commit_started is False
+        assert controller._retry_active_job() is True
+        assert len(launcher.launches) == 1
+        _snapshot_state(tmp_path, job_id, status=model.TaskStatus.WAITING, stage=model.WorkStage.NONE)
+        controller._pump_active_job(job_id, controller._job_snapshot(job_id))
+        control = model.read_job_control(model.job_paths_for(tmp_path / "jobs", job_id).control_path)
+        assert control.command is model.ControlCommand.INSTALL_ALLOWED
+
+
+def test_paused_download_does_not_hold_public_transaction(tmp_path: Path) -> None:
+    from nexus_web.runtime.availability.package.ownership import runtime_transaction_lock
+
+    controller = _controller(tmp_path, _RecordingLauncher(), _FakeServices())
+    job = controller._jobs.create(source=JobSource.LOCAL, local_zip_path=tmp_path / "runtime.zip")
+    _snapshot_state(tmp_path, job, status=model.TaskStatus.PAUSED, stage=model.WorkStage.DOWNLOAD)
+    controller.reconcile_worker_exit(job)
+    layout = public_install.public_runtime_layout("macos", "arm64")
+    other = runtime_transaction_lock(layout)
+    try:
+        assert other.acquire(blocking=False)
+    finally:
+        other.release()
+        controller._install_orchestrator.release_transaction()
+
+
+@pytest.mark.parametrize(
+    "phase",
+    (
+        "switched",
+        "rolled_back",
+        "rolled_back_same_archive",
+        "confirmed",
+        "cleaned",
+        "warmed",
+        "active_session",
+        "other_user",
+    ),
+)
+@pytest.mark.parametrize("platform_name", ("macos", "windows"))
+def test_update_recovery_reconciles_the_persisted_job(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, phase: str, platform_name: str
+) -> None:
+    from nexus_web.runtime_downloader import compatible_update as updates
+    from qa.tests.runtime._runtime_fixtures import _write_macos_app, _write_windows_runtime
+
+    _layout(monkeypatch, tmp_path)
+    identity = _identity() if platform_name == "macos" else _windows_identity()
+    layout = public_install.public_runtime_layout(identity.platform, identity.arch)
+    target = model.RuntimeArtifactTarget(
+        artifact_id="new-runtime",
+        platform=identity.platform,
+        arch=identity.arch,
+        cef_version=identity.cef_version,
+        chromium_version=identity.chromium_version,
+        web_protocol=identity.web_protocol,
+        bridge_abi=identity.bridge_abi,
+        runtime_revision=2,
+        nexus_web_ui_version="0.2.0",
+        url="https://example.test/new.zip",
+        size_bytes=1,
+        unpacked_size_bytes=1,
+        sha256="b" * 64,
+    )
+    before = _controller(tmp_path, _RecordingLauncher(), identity=identity)
+    job = before._jobs.create(
+        source=JobSource.ONLINE,
+        manifest_url="https://example.test/m.json",
+        purpose=model.JobPurpose.COMPATIBLE_UPDATE,
+        target=target,
+    )
+    original, candidate = (
+        f"nexus-web-ui-runtime-{identity.platform}-{identity.arch}-{name}" for name in ("original", "candidate")
+    )
+    from nexus_web.runtime_downloader.prepared_package import write_prepared_package
+
+    write_prepared_package(
+        model.job_paths_for(tmp_path / "jobs", job).prepared_path,
+        PreparedRuntimePackage(
+            candidate,
+            layout.staging_path(job),
+            identity,
+            "0.2.0",
+            "0.2.0",
+            1,
+            target.sha256,
+            JobSource.ONLINE,
+            target.artifact_id,
+            target.url,
+            "test-source",
+            target.runtime_revision,
+        ),
+    )
+    for package in (original, candidate):
+        if platform_name == "macos":
+            _write_macos_app(layout.package_root(package))
+        else:
+            _write_windows_runtime(layout.package_root(package))
+        public_runtime.write_ready_sentinel(layout, package)
+    saved = updates.rollback_transaction_path(layout, job) / original
+    saved.parent.mkdir(parents=True)
+    layout.version_dir(original).rename(saved)
+    public_runtime.write_current_pointer(layout, candidate)
+    updates._write_marker(
+        layout,
+        updates.CompatibleUpdateMarker(job, original, candidate, "confirmed" if phase == "confirmed" else "switched"),
+    )
+    _snapshot_state(tmp_path, job, status=model.TaskStatus.WAITING, stage=model.WorkStage.START, commit_started=True)
+    if phase in {"cleaned", "rolled_back_same_archive"}:
+        from nexus_web.runtime.availability.package.origin import (
+            RuntimeOriginArtifact,
+            RuntimeOriginIdentity,
+            RuntimeOriginSource,
+            new_runtime_origin,
+            write_runtime_origin,
+        )
+
+        if phase == "rolled_back_same_archive":
+            assert updates.recover_pending_compatible_update(layout).value == "rolled_back"
+        write_runtime_origin(
+            layout,
+            new_runtime_origin(
+                package_id=original if phase == "rolled_back_same_archive" else candidate,
+                identity=RuntimeOriginIdentity(
+                    platform=identity.platform,
+                    arch=identity.arch,
+                    cef_version=identity.cef_version,
+                    chromium_version=identity.chromium_version,
+                    web_protocol=identity.web_protocol,
+                    bridge_abi=identity.bridge_abi,
+                ),
+                source=RuntimeOriginSource.ONLINE_ZIP,
+                artifact=RuntimeOriginArtifact(target.artifact_id, target.url, "test-source", target.sha256, 2),
+            ),
+        )
+        if phase == "cleaned":
+            assert updates.confirm_compatible_update(layout, transaction_id=job, expected_target=target)
+    elif phase == "rolled_back":
+        assert updates.recover_pending_compatible_update(layout).value == "rolled_back"
+
+    launcher = _RecordingLauncher()
+    services = _FakeServices()
+    executable = "Contents/MacOS/NexusWebUIRuntime" if platform_name == "macos" else "NexusWebUIRuntime.exe"
+    services.helper_executable = str(layout.package_root(candidate) / executable)
+    if phase == "warmed":
+        from nexus_web.runtime.availability.package.usage import acquire_runtime_package_usage
+
+        lease = acquire_runtime_package_usage(
+            layout=layout,
+            package_root=layout.package_root(candidate),
+            lease_token="warmup",
+            blender_pid=os.getpid(),
+            process_token=None,
+            runtime_id="warmup",
+        )
+        assert lease is not None
+        monkeypatch.setattr(services, "stop_helper", lease.release)
+    restarted = _controller(tmp_path, launcher, services, identity=identity)
+    restarted.prepare_recovery()
+    if phase in {"active_session", "other_user"}:
+        services.sessions_active = phase == "active_session"
+        services.runtime_in_use = phase == "other_user"
+        restarted.pump()
+        assert restarted.active_job_id is None and restarted._recovery.has_work
+        assert updates.compatible_update_pending(layout)
+        assert public_runtime.read_current_pointer(layout).package_id == candidate
+        assert services.stopped_helper == (0 if phase == "active_session" else 1)
+        services.sessions_active = services.runtime_in_use = False
+    restarted.pump()
+    if phase in {"confirmed", "cleaned"}:
+        assert restarted.active_job_id is None
+        assert restarted._jobs.snapshot(job).status is model.TaskStatus.DONE
+        assert public_runtime.read_current_pointer(layout).package_id == candidate
+        restarted.pump()
+        assert not restarted._recovery.has_work
+        assert not launcher.launches
+    else:
+        assert restarted.active_job_id == job
+        snapshot = restarted._job_snapshot(job)
+        assert snapshot.error_code is model.ErrorCode.INSTALL and not snapshot.commit_started
+        assert public_runtime.read_current_pointer(layout).package_id == original
+        assert restarted._jobs.read_request(job).target == target
+        assert restarted._retry_active_job()
+        assert len(launcher.launches) == 1
+    assert not services.reported_errors
+    assert not updates.compatible_update_pending(layout)
+    assert not (layout.root / "rollback").exists()
+
+
+@pytest.mark.parametrize("interruption", ("cleaned", "origin_changed", "pending"))
+def test_macos_local_recovery_after_confirmation_preserves_original_source(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, interruption: str
+) -> None:
+    from dataclasses import replace
+
+    from nexus_web.cef import process_control
+    from nexus_web.runtime.availability.package.install_model import InstallPendingMarker, write_install_pending_marker
+    from nexus_web.runtime.availability.package.origin import read_runtime_origin, write_runtime_origin
+    from nexus_web.runtime_downloader.prepared_package import write_prepared_package
+
+    layout = _layout(monkeypatch, tmp_path)
+    before = _controller(tmp_path, _RecordingLauncher(), identity=_identity())
+    job = before._jobs.create(source=JobSource.LOCAL, local_zip_path=tmp_path / "removed.zip", confirm_start=True)
+    prepared = _prepared(layout, tmp_path, job_id=job)
+    paths = model.job_paths_for(tmp_path / "jobs", job)
+    write_prepared_package(paths.prepared_path, prepared)
+    hooks = downloader_install._public_install_hooks(layout=layout, prepared=prepared, hooks=_HooksRecorder().hooks())
+    with SystemFileLock(layout.lock_path):
+        public_install.publish_prepared_runtime_package(
+            layout=layout,
+            staging_path=prepared.staging_path,
+            install_id=job,
+            package_id=prepared.package_id,
+            prepare_version_metadata=hooks.prepare_version_metadata,
+        )
+        public_runtime.write_current_pointer(layout, prepared.package_id)
+    if interruption == "origin_changed":
+        origin = read_runtime_origin(layout, prepared.package_id)
+        write_runtime_origin(layout, replace(origin, zip_sha256="0" * 64))
+    elif interruption == "pending":
+        write_install_pending_marker(layout, InstallPendingMarker(job, None, prepared.package_id, "cleanup"))
+    _snapshot_state(tmp_path, job, status=model.TaskStatus.WAITING, stage=model.WorkStage.START, commit_started=True)
+    services = _FakeServices()
+    services.helper_executable = str(layout.package_root(prepared.package_id) / "Contents/MacOS/NexusWebUIRuntime")
+
+    def process_executable(_pid: int) -> str | None:
+        return services.helper_executable
+
+    monkeypatch.setattr(process_control, "macos_process_executable", process_executable)
+    launcher = _RecordingLauncher()
+    restarted = _controller(tmp_path, launcher, services, identity=_identity())
+    restarted.prepare_recovery()
+    restarted.pump()
+    restarted.pump()
+    assert not launcher.launches
+    assert public_runtime.read_current_pointer(layout).package_id == prepared.package_id
+    if interruption == "cleaned":
+        assert restarted.active_job_id is None
+        assert restarted._jobs.snapshot(job).status is model.TaskStatus.DONE
+        assert services.started_helper == 0
+    else:
+        assert restarted.active_job_id == job
+        assert restarted._job_snapshot(job).error_code is model.ErrorCode.INSTALL
+        assert services.started_helper == 0
+    assert not services.reported_errors
+
+
+def test_recovery_install_keeps_the_in_use_error_category(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    prepared = _prepared(layout, tmp_path, job_id="5656565656565656")
+
+    def occupied(**_kwargs: object) -> None:
+        raise PublicRuntimeInstallError("runtime is in use", reason="in_use")
+
+    monkeypatch.setattr(downloader_install, "install_public_runtime_package", occupied)
+    with pytest.raises(PackageError) as failure:
+        run_install_stage(
+            layout=layout, prepared=prepared, transaction_id="5656565656565656", hooks=_HooksRecorder().hooks()
+        )
+    assert failure.value.code is model.ErrorCode.IN_USE

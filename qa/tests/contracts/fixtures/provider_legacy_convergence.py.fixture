@@ -1,0 +1,42 @@
+# Source: 27668d583b7958a763ab360c8e826341ecb4b147:nexus_web/provider/convergence.py
+# Function bodies unchanged; imports and host dependencies supplied by the test loader.
+_TICK_INTERVAL_SECONDS: Final = 0.05
+_STABLE_TICKS_REQUIRED: Final = 2
+_MAX_TICKS: Final = 8
+
+
+def _tick(state: dict[str, object]) -> float | None:
+    try:
+        registry = provider_registry._registry()
+        revision = required_int(registry, "registry_revision")
+        observed = state.get("observed_revision")
+        state["elapsed_ticks"] = _state_count(state, "elapsed_ticks") + 1
+        if observed == revision:
+            state["stable_ticks"] = _state_count(state, "stable_ticks") + 1
+        else:
+            state["observed_revision"] = revision
+            state["stable_ticks"] = 0
+        if (
+            _state_count(state, "stable_ticks") < _STABLE_TICKS_REQUIRED
+            and _state_count(state, "elapsed_ticks") < _MAX_TICKS
+        ):
+            return _TICK_INTERVAL_SECONDS
+        converge(reason="cold_start_stable")
+        _drain_callbacks(state)
+    except (RuntimeError, ValueError, TypeError) as exc:
+        report_exception(
+            "ProviderConvergence",
+            exc,
+            "Nexus Web provider cold-start convergence failed.",
+            throttle_key="ProviderConvergence:tick",
+        )
+        cast(dict[str, list[Callable[[], None]]], state["callbacks"]).clear()
+    state["timer_callback"] = None
+    _reset_observation(state)
+    return None
+
+
+def converge(*, reason: str = "cold_start") -> ProviderRecoverySnapshot:
+    """Elect the best compatible candidate and publish the bind decision."""
+
+    return provider_registry._converge_registry(reason=reason)

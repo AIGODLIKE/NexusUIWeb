@@ -1,0 +1,68 @@
+Texture Studio - Third-Party Notices
+
+============================================================
+
+Three.js r182
+
+Source:
+https://github.com/mrdoob/three.js/tree/r182
+
+Vendored file SHA-256 values:
+
+e799ebbaf72cdb6ca2c68750c281627ff2bc56b0ed26d34e082e5b899d84202a  examples/jsm/controls/OrbitControls.js
+df8d7b41b9a8c193ce4534586496218b89687f3ed754021d1f2e04a9c4da325f  examples/jsm/loaders/HDRLoader.js
+6c08f9c441040a61a188ad7711078da4df48f8c5ac3b3725dd6f10ac9ff81162  examples/jsm/loaders/RGBELoader.js
+283be43b2229e15f46dac84cd19354ede5f06cac7ffb185e765cfcfb2c1eec90  three.core.js
+d835eab0b3bca3fdfd51e2ce7d06911f4a089b08db73cc3cd70fe5e3005a623f  three.module.js
+
+Repository differences from upstream r182:
+
+- OrbitControls.js changes the package import from `three` to the adjacent
+  local `three.module.js` file for offline loading and corrects the vertical
+  cursor coordinate passed to mouse dolly zoom.
+- HDRLoader.js makes the same local import change and removes two final blank
+  lines. It also corrects long header line offsets and rejects truncated pixel data
+  and RLE packets that cross channel boundaries. It checks the minimum
+  compressed scanline size before allocating pixels.
+- RGBELoader.js, three.core.js, and three.module.js are byte-identical to the
+  corresponding upstream r182 files.
+
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Studio Small 09 HDRI
+
+Distributed file: public/hdr/studio_small_09_1k.hdr
+Asset: Studio Small 09, 1K HDR download
+Author: Sergej Majboroda
+Source page: https://polyhaven.com/a/studio_small_09
+Download source:
+https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr
+License: CC0 1.0 Universal
+Poly Haven license policy: https://polyhaven.com/license
+CC0 legal code: https://creativecommons.org/publicdomain/zero/1.0/legalcode
+SHA-256: e7cfda5f4e98e623db12b8bfd0184e048488e4855d9c83e2751fb44a32e80c45
+Retrieved: 2026-08-12
+
+Poly Haven states that its assets are released under CC0. Attribution is not
+required; the author and source are recorded here for provenance and future
+verification. This CC0 asset is not relicensed under the project GPL.

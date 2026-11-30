@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="718" height="1000" viewBox="0 0 718 1000" role="img" aria-labelledby="title desc">
+  <title id="title">Blender Nexus holo card</title>
+  <desc id="desc">A full-art holographic card frame for the Blender community badge.</desc>
+  <defs>
+    <linearGradient id="outerFoil" x1="46" x2="676" y1="18" y2="982" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff3a4"/>
+      <stop offset=".12" stop-color="#ff8737"/>
+      <stop offset=".26" stop-color="#2de1ff"/>
+      <stop offset=".43" stop-color="#315dff"/>
+      <stop offset=".61" stop-color="#f757d4"/>
+      <stop offset=".78" stop-color="#ffb13d"/>
+      <stop offset="1" stop-color="#fff8d5"/>
+    </linearGradient>
+    <linearGradient id="deepSpace" x1="150" x2="604" y1="72" y2="930" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#243746"/>
+      <stop offset=".22" stop-color="#102033"/>
+      <stop offset=".46" stop-color="#0b1122"/>
+      <stop offset=".69" stop-color="#1c1326"/>
+      <stop offset=".88" stop-color="#2f190d"/>
+      <stop offset="1" stop-color="#0c101b"/>
+    </linearGradient>
+    <linearGradient id="glassTop" x1="92" x2="634" y1="96" y2="176" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".9"/>
+      <stop offset=".37" stop-color="#efffff" stop-opacity=".82"/>
+      <stop offset=".7" stop-color="#ffe78b" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".88"/>
+    </linearGradient>
+    <linearGradient id="skillOne" x1="120" x2="602" y1="710" y2="790" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff8d8" stop-opacity=".96"/>
+      <stop offset=".48" stop-color="#f1ffff" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#aeeaff" stop-opacity=".8"/>
+    </linearGradient>
+    <linearGradient id="skillTwo" x1="122" x2="612" y1="805" y2="902" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff6d4"/>
+      <stop offset=".28" stop-color="#ffc46f"/>
+      <stop offset=".62" stop-color="#ff7c32"/>
+      <stop offset="1" stop-color="#fff0a6"/>
+    </linearGradient>
+    <linearGradient id="energyA" x1="71" x2="665" y1="250" y2="660" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".0"/>
+      <stop offset=".18" stop-color="#26dcff" stop-opacity=".88"/>
+      <stop offset=".44" stop-color="#ffe66d" stop-opacity=".72"/>
+      <stop offset=".72" stop-color="#ff4aa7" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".0"/>
+    </linearGradient>
+    <linearGradient id="energyB" x1="629" x2="80" y1="222" y2="806" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset=".22" stop-color="#ff8b2f" stop-opacity=".72"/>
+      <stop offset=".5" stop-color="#fff5a4" stop-opacity=".74"/>
+      <stop offset=".77" stop-color="#37e9ff" stop-opacity=".74"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="badgeAura" cx="50%" cy="43%" r="44%">
+      <stop offset="0" stop-color="#fff9ce" stop-opacity=".86"/>
+      <stop offset=".16" stop-color="#ff9f32" stop-opacity=".58"/>
+      <stop offset=".36" stop-color="#31daff" stop-opacity=".38"/>
+      <stop offset=".58" stop-color="#765bff" stop-opacity=".24"/>
+      <stop offset=".82" stop-color="#ff4da7" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blueCore" cx="52%" cy="46%" r="50%">
+      <stop offset="0" stop-color="#eaffff" stop-opacity=".34"/>
+      <stop offset=".25" stop-color="#4ce1ff" stop-opacity=".22"/>
+      <stop offset=".56" stop-color="#2448ff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="microHatch" width="26" height="26" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+      <path d="M0 5H26M0 17H26" stroke="#ffffff" stroke-opacity=".1" stroke-width="2"/>
+    </pattern>
+    <pattern id="tinyCircuit" width="76" height="76" patternUnits="userSpaceOnUse">
+      <path d="M0 38H28M38 0V28M76 38H48M38 76V48" stroke="#ffffff" stroke-opacity=".06" stroke-width="2"/>
+      <circle cx="38" cy="38" r="3" fill="#ffb14a" fill-opacity=".16"/>
+    </pattern>
+    <filter id="cardShadow" x="-24%" y="-24%" width="148%" height="148%">
+      <feDropShadow dx="0" dy="26" stdDeviation="22" flood-color="#000000" flood-opacity=".48"/>
+      <feDropShadow dx="0" dy="0" stdDeviation="2" flood-color="#ffffff" flood-opacity=".25"/>
+    </filter>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="textLift">
+      <feDropShadow dx="0" dy="2" stdDeviation="1.2" flood-color="#000000" flood-opacity=".35"/>
+    </filter>
+  </defs>
+
+  <rect width="718" height="1000" rx="36" fill="#050811"/>
+  <rect x="16" y="16" width="686" height="968" rx="32" fill="url(#outerFoil)"/>
+  <rect x="28" y="28" width="662" height="944" rx="28" fill="#07101d"/>
+  <rect x="45" y="45" width="628" height="910" rx="23" fill="url(#deepSpace)"/>
+  <rect x="45" y="45" width="628" height="910" rx="23" fill="url(#microHatch)" opacity=".82"/>
+  <rect x="45" y="45" width="628" height="910" rx="23" fill="url(#tinyCircuit)"/>
+
+  <g opacity=".72">
+    <path d="M72 260C163 142 291 98 476 118C553 126 607 143 657 170" fill="none" stroke="url(#energyA)" stroke-width="17" stroke-linecap="round" filter="url(#glow)"/>
+    <path d="M54 603C161 504 269 464 391 479C504 493 594 547 670 654" fill="none" stroke="url(#energyB)" stroke-width="15" stroke-linecap="round" filter="url(#glow)"/>
+    <path d="M91 787C217 642 374 604 642 641" fill="none" stroke="#2fd9ff" stroke-opacity=".58" stroke-width="7" stroke-linecap="round"/>
+    <path d="M103 820C242 690 391 662 617 720" fill="none" stroke="#ffcf58" stroke-opacity=".55" stroke-width="5" stroke-linecap="round"/>
+    <path d="M640 224C537 291 473 354 410 483C356 593 272 671 113 714" fill="none" stroke="#ff5eac" stroke-opacity=".4" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <rect x="67" y="67" width="584" height="866" rx="18" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="3"/>
+  <rect x="78" y="78" width="562" height="844" rx="14" fill="none" stroke="#111827" stroke-opacity=".68" stroke-width="4"/>
+
+  <g filter="url(#textLift)">
+    <path d="M96 100H622L642 151L618 184H105L82 151Z" fill="url(#glassTop)" opacity=".94"/>
+    <path d="M113 151H604" stroke="#172030" stroke-opacity=".2" stroke-width="3"/>
+    <text x="128" y="148" fill="#101a27" font-family="Inter, Arial, sans-serif" font-size="38" font-weight="900" letter-spacing=".7">BLENDER COMMUNITY</text>
+    <text x="126" y="176" fill="#25364a" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="900" letter-spacing="1.8">NEXUS UI WEB TEST</text>
+    <text x="520" y="176" fill="#101a27" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="900">HP</text>
+    <text x="562" y="176" fill="#101a27" font-family="Inter, Arial, sans-serif" font-size="34" font-weight="900">320</text>
+    <circle cx="620" cy="133" r="28" fill="#1d6bff"/>
+    <circle cx="620" cy="133" r="19" fill="#ff8b2f"/>
+    <circle cx="612" cy="125" r="6" fill="#fff6d8"/>
+  </g>
+
+  <g opacity=".95">
+    <ellipse cx="359" cy="430" rx="220" ry="245" fill="url(#badgeAura)"/>
+    <ellipse cx="359" cy="438" rx="270" ry="296" fill="url(#blueCore)"/>
+    <path d="M118 410C188 306 268 256 359 256C450 256 530 306 600 410" fill="none" stroke="#ffffff" stroke-opacity=".2" stroke-width="5" stroke-linecap="round"/>
+    <path d="M129 521C214 589 289 619 359 619C429 619 504 589 589 521" fill="none" stroke="#ffffff" stroke-opacity=".22" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <path d="M124 322L152 350L124 378L96 350Z" fill="#fff164"/>
+    <path d="M617 336L642 361L617 386L592 361Z" fill="#4bf2c4"/>
+    <path d="M113 560L139 586L113 612L87 586Z" fill="#55c4ff"/>
+    <path d="M612 570L640 598L612 626L584 598Z" fill="#ff79b6"/>
+    <circle cx="134" cy="235" r="7" fill="#ffffff" opacity=".52"/>
+    <circle cx="581" cy="255" r="6" fill="#49e6cb" opacity=".54"/>
+    <circle cx="170" cy="684" r="6" fill="#ffcf58" opacity=".58"/>
+    <circle cx="574" cy="675" r="6" fill="#ff78b7" opacity=".5"/>
+    <circle cx="356" cy="241" r="3" fill="#ffffff" opacity=".6"/>
+    <circle cx="407" cy="642" r="4" fill="#69dfff" opacity=".54"/>
+  </g>
+
+  <g filter="url(#textLift)">
+    <path d="M92 710H626L608 785H109Z" fill="url(#skillOne)" opacity=".94"/>
+    <path d="M119 738H505" stroke="#111827" stroke-opacity=".18" stroke-width="3"/>
+    <text x="122" y="756" fill="#101823" font-family="Inter, Arial, sans-serif" font-size="27" font-weight="900">Viewport Bind</text>
+    <text x="542" y="757" fill="#101823" font-family="Inter, Arial, sans-serif" font-size="31" font-weight="900">120</text>
+    <text x="122" y="781" fill="#263749" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="800">Transparent host layer converts cursor motion into prism tilt.</text>
+
+    <path d="M111 808H609L632 886H92Z" fill="url(#skillTwo)" opacity=".96"/>
+    <path d="M122 837H498" stroke="#3a1e0b" stroke-opacity=".2" stroke-width="3"/>
+    <text x="122" y="855" fill="#130f0a" font-family="Inter, Arial, sans-serif" font-size="28" font-weight="900">Shader Foil Burst</text>
+    <text x="542" y="856" fill="#130f0a" font-family="Inter, Arial, sans-serif" font-size="31" font-weight="900">240</text>
+    <text x="122" y="880" fill="#2d1a0b" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="850">Badge aura, holo bands, and Web module lighting move together.</text>
+  </g>
+
+  <g opacity=".95" filter="url(#textLift)">
+    <path d="M90 905H627L615 930H102Z" fill="#0a1020" opacity=".88"/>
+    <circle cx="121" cy="917" r="9" fill="#ff8b2f"/>
+    <text x="138" y="923" fill="#f7f1e6" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="900">CORE</text>
+    <circle cx="213" cy="917" r="9" fill="#31d6ff"/>
+    <text x="230" y="923" fill="#f7f1e6" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="900">WEB</text>
+    <circle cx="305" cy="917" r="9" fill="#fff164"/>
+    <text x="322" y="923" fill="#f7f1e6" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="900">GPU</text>
+    <text x="455" y="923" fill="#f7f1e6" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="900">NEXUSUI TEST CARD</text>
+  </g>
+
+  <rect x="16" y="16" width="686" height="968" rx="32" fill="none" stroke="#ffffff" stroke-opacity=".6" stroke-width="4"/>
+  <rect x="45" y="45" width="628" height="910" rx="23" fill="none" stroke="#000000" stroke-opacity=".38" stroke-width="4"/>
+</svg>

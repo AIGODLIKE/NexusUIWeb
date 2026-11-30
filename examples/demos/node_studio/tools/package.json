@@ -1,0 +1,21 @@
+{
+  "name": "node-studio-example",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/build-file-preview.mjs",
+    "build:file": "node scripts/build-file-preview.mjs"
+  },
+  "dependencies": {
+    "@xyflow/react": "12.11.2",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "5.2.0",
+    "esbuild": "0.25.12",
+    "vite": "7.3.6"
+  }
+}

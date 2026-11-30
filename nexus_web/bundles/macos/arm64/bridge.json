@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "status": "ready",
+  "platform": "macos",
+  "arch": "arm64",
+  "bridge_filename": "libnexus_web_bridge_macos_arm64.dylib",
+  "bridge_abi": 6,
+  "sha256": "c6072168fcedb1e2dcbf16766c67512275aa52b1cc58d1da7db73efd3c45d13a"
+}

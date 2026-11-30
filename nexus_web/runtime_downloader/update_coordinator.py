@@ -1,0 +1,363 @@
+"""Main-process coordination for compatible runtime update checks."""
+
+from __future__ import annotations
+
+import os
+import shutil
+from dataclasses import replace
+from pathlib import Path
+
+from ..runtime.availability.package.file_lock import SystemFileLock
+from ..runtime.availability.package.install import public_runtime_layout
+from ..runtime.availability.package.install_model import read_install_pending_marker
+from ..runtime.availability.package.metadata import read_runtime_release, release_version_key
+from ..runtime.availability.package.origin import (
+    RuntimeOriginError,
+    RuntimeOriginSource,
+    RuntimePackageOrigin,
+    read_runtime_origin,
+    write_runtime_origin,
+)
+from ..runtime.availability.package.public_runtime import read_current_pointer
+from .compatible_update import compatible_update_pending
+from .controller_contracts import RuntimeServiceGateway
+from .job_runtime import WorkerHandle, WorkerLauncher
+from .model import RuntimeArtifactTarget, RuntimeCompatibilityIdentity, generate_job_id
+from .transfer import source_key_for_manifest_url
+from .update_check import (
+    UpdateCheckRequest,
+    UpdateCheckResult,
+    build_check_argv,
+    check_request_path,
+    check_result_path,
+    make_check_request,
+    read_check_result,
+    write_check_request,
+)
+from .update_model import compatibility_identity
+
+
+class UpdateCoordinator:
+    """Own update-check workers, one-process suppression, and the offered target."""
+
+    def __init__(
+        self,
+        *,
+        cache_root: Path,
+        identity: RuntimeCompatibilityIdentity,
+        python_launch: tuple[str, ...],
+        launcher: WorkerLauncher,
+        services: RuntimeServiceGateway,
+    ) -> None:
+        self._check_root = cache_root / "update_checks"
+        self._identity = identity
+        self._python_launch = python_launch
+        self._launcher = launcher
+        self._services = services
+        self._check_handle: WorkerHandle | None = None
+        self._check_dir: Path | None = None
+        self._check_request: UpdateCheckRequest | None = None
+        self._checked_keys: set[tuple[RuntimeCompatibilityIdentity, str]] = set()
+        self._dismissed_keys: set[tuple[RuntimeCompatibilityIdentity, str]] = set()
+        self._target: RuntimeArtifactTarget | None = None
+        self._target_key: tuple[RuntimeCompatibilityIdentity, str] | None = None
+        self.version_unknown = False
+        self.current_version: str | None = None
+
+    @property
+    def target(self) -> RuntimeArtifactTarget | None:
+        return self._target
+
+    @property
+    def has_active_work(self) -> bool:
+        return self._check_handle is not None or self._target is not None
+
+    def target_matches_manifest(self, manifest_url: str) -> bool:
+        return self._target_key == (self._identity, source_key_for_manifest_url(manifest_url))
+
+    def clear_offer(self) -> None:
+        self._target = None
+        self._target_key = None
+        self.version_unknown = False
+
+    def dismiss(self) -> None:
+        if self._target_key is not None:
+            self._dismissed_keys.add(self._target_key)
+        self.clear_offer()
+
+    def restart_for_changed_target(
+        self,
+        *,
+        identity: RuntimeCompatibilityIdentity,
+        manifest_url: str | None,
+        binding_observed: bool,
+        active_job_id: str | None,
+    ) -> None:
+        if manifest_url is not None:
+            self._checked_keys.discard((identity, source_key_for_manifest_url(manifest_url)))
+        self.start_if_ready(binding_observed=binding_observed, active_job_id=active_job_id)
+
+    def pump(self, *, binding_observed: bool, active_job_id: str | None) -> bool:
+        handle = self._check_handle
+        if handle is None:
+            return self.start_if_ready(binding_observed=binding_observed, active_job_id=active_job_id)
+        if handle.poll() is None:
+            return False
+        request = self._check_request
+        check_dir = self._check_dir
+        self._reset_check()
+        if request is None or check_dir is None:
+            return False
+        offered = False
+        try:
+            result = read_check_result(check_result_path(check_dir))
+            if self._result_is_current(request, result):
+                if result.target is not None:
+                    offered = self.accept_target(result.target, key=(result.identity, result.source_key))
+                elif result.error is not None:
+                    self._services.report_error(f"runtime compatible update check skipped: {result.error}")
+        except (OSError, ValueError, RuntimeError) as exc:
+            self._services.report_error(f"runtime compatible update check failed: {exc}")
+        finally:
+            shutil.rmtree(check_dir, ignore_errors=True)
+        return offered
+
+    def start_if_ready(self, *, binding_observed: bool, active_job_id: str | None) -> bool:
+        check_dir: Path | None = None
+        try:
+            if not self._may_start(binding_observed=binding_observed, active_job_id=active_job_id):
+                return False
+            manifest_url = self._services.manifest_url()
+            if manifest_url is None:
+                return False
+            key = (self._identity, source_key_for_manifest_url(manifest_url))
+            if key in self._checked_keys or key in self._dismissed_keys:
+                return False
+            self._checked_keys.add(key)
+            owner_id, service_epoch = self._services.provider_generation()
+            request = make_check_request(
+                owner_id=owner_id,
+                service_epoch=service_epoch,
+                identity=self._identity,
+                manifest_url=manifest_url,
+            )
+            check_dir = self._check_root / generate_job_id()
+            write_check_request(check_request_path(check_dir), request)
+            self._check_handle = self._launcher.launch(
+                build_check_argv(
+                    python_launch=self._python_launch,
+                    check_dir=check_dir,
+                    parent_pid=os.getpid(),
+                ),
+                job_dir=check_dir,
+                stderr_path=check_dir / "worker.stderr.log",
+            )
+            self._check_request = request
+            self._check_dir = check_dir
+            return True
+        except (OSError, ValueError, RuntimeError) as exc:
+            self._reset_check()
+            if check_dir is not None:
+                shutil.rmtree(check_dir, ignore_errors=True)
+            self._services.report_error(f"runtime compatible update check could not start: {exc}")
+            return False
+
+    def accept_target(
+        self,
+        target: RuntimeArtifactTarget,
+        *,
+        key: tuple[RuntimeCompatibilityIdentity, str],
+    ) -> bool:
+        if compatibility_identity(target) != self._identity:
+            return False
+        self.current_version = self._current_release_version()
+        if self.current_version is not None:
+            if target.runtime_release_version is None or release_version_key(
+                target.runtime_release_version
+            ) <= release_version_key(self.current_version):
+                return False
+        origin = self._current_origin()
+        if origin is None or origin.source is not RuntimeOriginSource.ONLINE_ZIP:
+            if origin is not None and origin.zip_sha256 == target.sha256:
+                return False
+            return self._offer_target(
+                target, key=key, version_unknown=self.current_version is None or target.runtime_release_version is None
+            )
+        current_revision = origin.runtime_revision
+        if current_revision is None:
+            self._services.report_error(
+                "runtime compatible update skipped because the current release revision is unavailable"
+            )
+            return False
+        if origin.zip_sha256 == target.sha256:
+            return self._accept_same_artifact(
+                origin,
+                target,
+                current_revision=current_revision,
+                manifest_source_key=key[1],
+            )
+        return self._accept_changed_artifact(origin, target, current_revision=current_revision, key=key)
+
+    def _accept_same_artifact(
+        self,
+        origin: RuntimePackageOrigin,
+        target: RuntimeArtifactTarget,
+        *,
+        current_revision: int,
+        manifest_source_key: str,
+    ) -> bool:
+        if origin.artifact_id != target.artifact_id or origin.artifact_url != target.url:
+            self._services.report_error("runtime manifest changed immutable artifact metadata without changing SHA-256")
+            return False
+        if target.runtime_revision < current_revision:
+            self._services.report_error("runtime manifest attempted to roll back the current release revision")
+        elif target.runtime_revision > current_revision:
+            if current_revision == 0 and target.runtime_revision == 1:
+                self._promote_current_origin(origin, target, manifest_source_key=manifest_source_key)
+            else:
+                self._services.report_error(
+                    "runtime manifest advanced the release revision without changing the artifact"
+                )
+        return False
+
+    def _accept_changed_artifact(
+        self,
+        origin: RuntimePackageOrigin,
+        target: RuntimeArtifactTarget,
+        *,
+        current_revision: int,
+        key: tuple[RuntimeCompatibilityIdentity, str],
+    ) -> bool:
+        if origin.artifact_id == target.artifact_id or origin.artifact_url == target.url:
+            self._services.report_error(
+                "runtime manifest reused an immutable artifact identity with a different SHA-256"
+            )
+            return False
+        if target.runtime_revision < current_revision:
+            self._services.report_error("runtime manifest attempted to roll back the current release revision")
+            return False
+        if target.runtime_revision == current_revision:
+            self._services.report_error("runtime manifest reused a release revision for a different artifact")
+            return False
+        return self._offer_target(
+            target, key=key, version_unknown=self.current_version is None or target.runtime_release_version is None
+        )
+
+    def _offer_target(
+        self,
+        target: RuntimeArtifactTarget,
+        *,
+        key: tuple[RuntimeCompatibilityIdentity, str],
+        version_unknown: bool,
+    ) -> bool:
+        self._target = target
+        self._target_key = key
+        self.version_unknown = version_unknown
+        return True
+
+    def _promote_current_origin(
+        self,
+        origin: RuntimePackageOrigin,
+        target: RuntimeArtifactTarget,
+        *,
+        manifest_source_key: str,
+    ) -> None:
+        layout = public_runtime_layout(self._identity.platform, self._identity.arch)
+        lock = SystemFileLock(layout.lock_path)
+        try:
+            if not lock.acquire(blocking=False):
+                return
+            if read_current_pointer(layout).package_id != origin.package_id:
+                return
+            current = read_runtime_origin(layout, origin.package_id)
+            if (
+                current.source is not RuntimeOriginSource.ONLINE_ZIP
+                or not self._origin_matches_identity(current)
+                or current.artifact_id != target.artifact_id
+                or current.artifact_url != target.url
+                or current.zip_sha256 != target.sha256
+                or current.runtime_revision != 0
+                or target.runtime_revision != 1
+            ):
+                return
+            write_runtime_origin(
+                layout,
+                replace(
+                    current,
+                    manifest_source_key=manifest_source_key,
+                    runtime_revision=target.runtime_revision,
+                ),
+            )
+        except (OSError, ValueError, RuntimeOriginError) as exc:
+            self._services.report_error(f"runtime release revision promotion failed: {exc}")
+        finally:
+            lock.release()
+
+    def stop(self) -> None:
+        handle = self._check_handle
+        check_dir = self._check_dir
+        if handle is not None and handle.poll() is None:
+            handle.kill()
+            handle.wait(timeout_seconds=2.0)
+        self._reset_check()
+        if check_dir is not None:
+            shutil.rmtree(check_dir, ignore_errors=True)
+
+    def _may_start(self, *, binding_observed: bool, active_job_id: str | None) -> bool:
+        online = self._services.online_state()
+        return (
+            binding_observed
+            and active_job_id is None
+            and self._target is None
+            and self._services.has_active_plugin_bindings()
+            and self._services.public_runtime_available()
+            and online.allowed
+            and not self._install_recovery_pending()
+        )
+
+    def _result_is_current(self, request: UpdateCheckRequest, result: UpdateCheckResult) -> bool:
+        current_url = self._services.manifest_url()
+        current_generation = self._services.provider_generation()
+        return (
+            result.owner_id == request.owner_id
+            and result.service_epoch == request.service_epoch
+            and result.identity == request.identity == self._identity
+            and result.manifest_url == request.manifest_url == current_url
+            and result.source_key == request.source_key
+            and current_generation == (request.owner_id, request.service_epoch)
+        )
+
+    def _current_origin(self) -> RuntimePackageOrigin | None:
+        layout = public_runtime_layout(self._identity.platform, self._identity.arch)
+        try:
+            package_id = read_current_pointer(layout).package_id
+            origin = read_runtime_origin(layout, package_id)
+        except (OSError, ValueError, RuntimeOriginError):
+            return None
+        return origin if self._origin_matches_identity(origin) else None
+
+    def _current_release_version(self) -> str | None:
+        layout = public_runtime_layout(self._identity.platform, self._identity.arch)
+        try:
+            package_id = read_current_pointer(layout).package_id
+            return read_runtime_release(layout.package_root(package_id), self._identity.platform)
+        except (OSError, ValueError):
+            return None
+
+    def _origin_matches_identity(self, origin: RuntimePackageOrigin) -> bool:
+        return compatibility_identity(origin) == self._identity
+
+    def _install_recovery_pending(self) -> bool:
+        layout = public_runtime_layout(self._identity.platform, self._identity.arch)
+        try:
+            return read_install_pending_marker(layout) is not None or compatible_update_pending(layout)
+        except (OSError, ValueError, RuntimeError):
+            return True
+
+    def _reset_check(self) -> None:
+        self._check_handle = None
+        self._check_request = None
+        self._check_dir = None
+
+
+__all__ = ["UpdateCoordinator"]

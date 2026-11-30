@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="nexus-web-window-transparent" content="true">
+    <title>Nexus UI Web · Texture Studio</title>
+    <link rel="icon" href="data:,">
+
+    <link rel="stylesheet" href="styles.css?v=2.0.27">
+    <link rel="stylesheet" href="styles-uv.css?v=2.0.27">
+</head>
+
+<body>
+    <div class="app-container" data-nexus-window data-nexus-hit="rounded">
+        <header class="demo-titlebar" data-nexus-drag>
+            <div class="demo-title">
+                <span class="demo-title-main" data-i18n="header.title">Texture Studio</span>
+                <span class="demo-title-sub" data-i18n="header.subtitle">Generate material maps from a Blender image and write selected results back to the current node tree</span>
+            </div>
+            <button class="window-close-button" id="windowCloseBtn" type="button" aria-label="Close window" data-i18n-aria-label="window.close" data-nexus-no-drag>×</button>
+        </header>
+
+        <!-- Main Content Grid -->
+        <main class="app-main">
+
+            <!-- Center Column: 3D Viewport -->
+            <section class="viewport-center">
+	                <div class="viewport-container">
+	                    <canvas id="previewCanvas"></canvas>
+	                    <div class="renderer-diagnostics" id="rendererDiagnostics" hidden></div>
+
+	                    <div class="texture-preview-overlay" id="texturePreviewOverlay" style="display: none;">
+	                        <div class="texture-preview-header">
+	                            <div class="texture-preview-copy">
+                                <span class="texture-preview-title" id="texturePreviewTitle" data-i18n="preview.title">Texture Preview</span>
+                                <span class="texture-preview-hint" data-i18n="preview.hint">Wheel to zoom · Left/Middle drag to pan · Double-click to reset · Esc to close</span>
+	                            </div>
+                            <button class="texture-preview-close" id="texturePreviewClose" aria-label="Close" data-i18n-aria-label="common.close">×</button>
+	                        </div>
+	                        <div class="texture-preview-stage" id="texturePreviewStage">
+	                            <canvas id="texturePreviewCanvas"></canvas>
+	                        </div>
+	                    </div>
+	
+	                    <!-- Map Tuning Bar -->
+                    <div class="map-tuning-bar">
+                        <button class="btn-tune" data-target="diffuse" data-i18n="map.diffuse">Diffuse</button>
+                        <button class="btn-tune" data-target="height" data-i18n="map.height">Height</button>
+                        <button class="btn-tune" data-target="normal" data-i18n="map.normal">Normal</button>
+                        <button class="btn-tune" data-target="metallic" data-i18n="map.metallic">Metallic</button>
+                        <button class="btn-tune" data-target="roughness" data-i18n="map.roughness">Roughness</button>
+                        <button class="btn-tune" data-target="ao">AO</button>
+                        <button class="btn-tune" data-target="edge" data-i18n="map.edge">Edge</button>
+                    </div>
+
+                    <!-- Map Tuning Popup -->
+                    <div class="tuning-popup" id="tuningPopup" style="display: none;">
+                        <div class="tuning-header">
+                            <h4 id="tuningTitle">Settings</h4>
+                            <button class="btn-close-tiny" id="closeTuningBtn">×</button>
+                        </div>
+                        <div class="tuning-body" id="tuningControls">
+                            <!-- Sliders will be injected here -->
+                        </div>
+                    </div>
+
+                    <!-- Viewport Overlays -->
+                    <div class="viewport-controls-overlay">
+                        <div class="control-group">
+                            <label data-i18n="model.label">Model</label>
+                            <div class="mesh-control" role="group" aria-label="Model" data-i18n-aria-label="model.aria">
+                                <button class="mesh-option" type="button" data-mesh="sphere" aria-pressed="false" data-i18n="model.sphere">Sphere</button>
+                                <button class="mesh-option active" type="button" data-mesh="cube" aria-pressed="true" data-i18n="model.cube">Cube</button>
+                                <button class="mesh-option" type="button" data-mesh="plane" aria-pressed="false" data-i18n="model.plane">Plane</button>
+                                <button class="mesh-option" type="button" data-mesh="cylinder" aria-pressed="false" data-i18n="model.cylinder">Cylinder</button>
+                                <button class="btn-active-mesh" id="activeMeshBtn" type="button" aria-pressed="false" data-i18n="model.active">Active Object</button>
+                            </div>
+                        </div>
+                        <div class="control-group">
+                            <label>HDR</label>
+                            <div class="hdr-blur-inputs">
+                                <input type="range" id="hdrBlur" min="0" max="1" step="0.01" value="0"
+                                    aria-label="HDR environment blur" data-i18n-aria-label="hdr.blur">
+                                <input type="number" id="hdrBlurInput" class="value-input" value="0.00" step="0.01"
+                                    min="0" max="1">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Toast (Moved inside viewport for correct centering) -->
+                    <div class="toast" id="toast"></div>
+                </div>
+            </section>
+
+            <!-- Right Column: Maps Grid -->
+            <aside class="sidebar-right">
+                <div class="panel source-panel">
+                    <div class="panel-header">
+                        <h3 data-i18n="source.title">Input Source</h3>
+                    </div>
+                    <div class="source-area" id="sourceArea">
+                        <div class="source-placeholder">
+                            <span class="icon">📁</span>
+                            <p data-i18n="source.waiting">Waiting for Blender input</p>
+                        </div>
+                        <div class="source-preview" id="previewContainer" style="display: none;">
+                            <img id="sourcePreview" src="" alt="Source image" data-i18n-alt="source.alt">
+                        </div>
+                    </div>
+                    <div class="source-stats">
+                        <div class="stat-row">
+                            <span data-i18n="source.size">Size</span>
+                            <span id="processSize" class="mono">-</span>
+                        </div>
+                        <div class="stat-row">
+                            <span data-i18n="source.time">Time</span>
+                            <span id="processTime" class="mono">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="maps-section-header">
+                    <h3 data-i18n="outputs.title">Output Maps</h3>
+                </div>
+                <div class="maps-grid-container">
+                    <!-- Height -->
+                    <div class="map-card compact" data-map-type="height">
+                        <div class="map-header">
+                            <h4 data-i18n="output.height">Height Map</h4>
+                            <div class="map-tools">
+                                <button class="btn-tiny" data-action="download" aria-label="Write back to Blender" data-i18n-aria-label="save.aria">💾</button>
+                            </div>
+                        </div>
+                        <div class="map-body">
+                            <canvas class="map-canvas" data-canvas="height"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Normal -->
+                    <div class="map-card compact" data-map-type="normal">
+                        <div class="map-header">
+                            <h4 data-i18n="output.normal">Normal Map</h4>
+                            <div class="map-tools">
+                                <button class="btn-tiny" data-action="download" aria-label="Write back to Blender" data-i18n-aria-label="save.aria">💾</button>
+                            </div>
+                        </div>
+                        <div class="map-body">
+                            <canvas class="map-canvas" data-canvas="normal"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Diffuse -->
+                    <div class="map-card compact" data-map-type="diffuse">
+                        <div class="map-header">
+                            <h4 data-i18n="output.diffuse">Diffuse Map</h4>
+                            <div class="map-tools">
+                                <button class="btn-tiny" data-action="download" aria-label="Write back to Blender" data-i18n-aria-label="save.aria">💾</button>
+                            </div>
+                        </div>
+                        <div class="map-body">
+                            <canvas class="map-canvas" data-canvas="diffuse"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Metallic -->
+                    <div class="map-card compact" data-map-type="metallic">
+                        <div class="map-header">
+                            <h4 data-i18n="output.metallic">Metallic Map</h4>
+                            <div class="map-tools">
+                                <button class="btn-tiny" data-action="download" aria-label="Write back to Blender" data-i18n-aria-label="save.aria">💾</button>
+                            </div>
+                        </div>
+                        <div class="map-body">
+                            <canvas class="map-canvas" data-canvas="metallic"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Roughness -->
+                    <div class="map-card compact" data-map-type="roughness">
+                        <div class="map-header">
+                            <h4 data-i18n="output.roughness">Roughness Map</h4>
+                            <div class="map-tools">
+                                <button class="btn-tiny" data-action="download" aria-label="Write back to Blender" data-i18n-aria-label="save.aria">💾</button>
+                            </div>
+                        </div>
+                        <div class="map-body">
+                            <canvas class="map-canvas" data-canvas="roughness"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- AO -->
+                    <div class="map-card compact" data-map-type="ao">
+                        <div class="map-header">
+                            <h4 data-i18n="output.ao">Ambient Occlusion</h4>
+                            <div class="map-tools">
+                                <button class="btn-tiny" data-action="download" aria-label="Write back to Blender" data-i18n-aria-label="save.aria">💾</button>
+                            </div>
+                        </div>
+                        <div class="map-body">
+                            <canvas class="map-canvas" data-canvas="ao"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Edge -->
+                    <div class="map-card compact" data-map-type="edge">
+                        <div class="map-header">
+                            <h4 data-i18n="output.edge">Edge Detection</h4>
+                            <div class="map-tools">
+                                <button class="btn-tiny" data-action="download" aria-label="Write back to Blender" data-i18n-aria-label="save.aria">💾</button>
+                            </div>
+                        </div>
+                        <div class="map-body">
+                            <canvas class="map-canvas" data-canvas="edge"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Combined -->
+                    <div class="map-card compact" data-map-type="combined">
+                        <div class="map-header">
+                            <h4 data-i18n="output.combined">Combined Map ORM</h4>
+                            <div class="map-tools">
+                                <button class="btn-tiny" data-action="download" aria-label="Write back to Blender" data-i18n-aria-label="save.aria">💾</button>
+                            </div>
+                        </div>
+                        <div class="map-body">
+                            <canvas class="map-canvas" data-canvas="combined"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+            </aside>
+        </main>
+
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay" style="display: none;">
+        <div class="loading-spinner"></div>
+        <p id="loadingText" data-i18n="loading.processing">Processing…</p>
+    </div>
+
+
+
+    <!-- Scripts -->
+    <script src="js/utils.js?v=2.0.17"></script>
+    <script src="js/shaders.js?v=2.0.15"></script>
+    <script src="js/imageProcessor.js?v=2.0.15"></script>
+    <script src="js/renderer3d.bundle.js?v=2.0.24"></script>
+    <script src="js/app.js?v=2.0.27"></script>
+    <script src="vendor/nexus-resource-kit.js?v=2.0.15"></script>
+    <script src="js/nexusBridge.js?v=2.0.22"></script>
+</body>
+
+</html>

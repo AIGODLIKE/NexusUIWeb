@@ -1,0 +1,5 @@
+body { font: 15px system-ui; color: #eee; background: #20242b; padding: 20px; }
+h1 { font-size: 22px; }
+button { padding: 8px 14px; margin: 0 8px 12px 0; }
+video { width: 46%; margin-right: 2%; background: #000; }
+pre { white-space: pre-wrap; }

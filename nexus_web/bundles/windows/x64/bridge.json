@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "status": "ready",
+  "platform": "windows",
+  "arch": "x64",
+  "bridge_filename": "nexus_web_bridge_windows_x64.dll",
+  "bridge_abi": 10,
+  "sha256": "7dce0c36fabfcdfeeece541366018e9f0602a94f05a31a84576a5e719e31ddff"
+}

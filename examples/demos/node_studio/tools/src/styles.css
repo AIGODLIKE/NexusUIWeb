@@ -1,0 +1,322 @@
+:root {
+  --nx-bg: #171a1f;
+  --nx-panel: #20242c;
+  --nx-border: #3a414d;
+  --nx-border-2: #4a5464;
+  --nx-text: #e6e9ef;
+  --nx-muted: #98a2b2;
+  --nx-accent: #6ea8fe;
+  --nx-sel: #f0a030;
+  --nx-wire: #8b93a3;
+  --nx-window-radius: 12px;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+body {
+  background: transparent;
+  color: var(--nx-text);
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- layout ---------- */
+.nx-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  border-radius: var(--nx-window-radius);
+  background: var(--nx-bg);
+}
+.nx-topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 46px;
+  padding: 0 14px;
+  background: var(--nx-panel);
+  border-bottom: 1px solid var(--nx-border);
+  flex: none;
+  user-select: none;
+}
+.nx-brand {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+}
+.nx-brand span {
+  color: var(--nx-accent);
+}
+.nx-tools {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.nx-tools button {
+  background: #2b313b;
+  color: var(--nx-text);
+  border: 1px solid var(--nx-border);
+  border-radius: 7px;
+  padding: 6px 11px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.nx-tools button:hover {
+  background: #343b47;
+  border-color: var(--nx-border-2);
+}
+.nx-tip {
+  min-width: 0;
+  margin-left: auto;
+  color: var(--nx-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nx-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.nx-app.is-grabbing,
+.nx-app.is-grabbing * {
+  cursor: move !important;
+}
+.react-flow {
+  background: var(--nx-bg);
+}
+
+/* ---------- node: Houdini flat bar + right-side label ---------- */
+.react-flow__node-houdini {
+  background: transparent;
+  border: none;
+}
+.nx-node {
+  position: relative;
+  width: 150px;
+}
+.nx-bar {
+  position: relative;
+  height: 34px;
+  border-radius: 9px;
+  background: linear-gradient(#3b414a, #2c313a);
+  border: 1px solid #474f5b;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+/* ridged vertical lines like a Houdini node */
+.nx-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 6px, rgba(0, 0, 0, 0.16) 6px 7px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+.nx-node.is-sel .nx-bar {
+  border-color: var(--nx-sel);
+  box-shadow: 0 0 0 1.5px var(--nx-sel), 0 5px 14px rgba(0, 0, 0, 0.5);
+}
+.nx-ic {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.nx-label {
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.nx-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #e2e6ec;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.nx-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.nx-status svg {
+  display: block;
+}
+
+/* ---------- connector dots ---------- */
+.react-flow__handle.nx-port {
+  width: 10px;
+  height: 10px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 50%;
+  border: 1px solid #12151a;
+}
+.react-flow__handle.nx-port:hover {
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
+}
+
+/* ---------- edges ---------- */
+.react-flow__edge .react-flow__edge-path {
+  stroke: var(--nx-wire);
+  stroke-width: 2;
+}
+.react-flow__connection-path {
+  stroke: var(--nx-accent);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.nx-edge-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #20242c;
+  border: 1.5px solid var(--nx-wire);
+  pointer-events: all;
+  cursor: pointer;
+  transition: box-shadow 0.15s, border-color 0.15s, background 0.15s;
+}
+.nx-edge-dot:hover {
+  border-color: var(--nx-sel);
+  background: var(--nx-sel);
+  box-shadow: 0 0 0 3px rgba(240, 160, 48, 0.25);
+}
+
+/* ---------- reroute dot ---------- */
+.react-flow__node-reroute {
+  background: transparent;
+  border: none;
+}
+.nx-reroute {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #20242c;
+  border: 1.5px solid var(--nx-wire);
+}
+.nx-reroute.is-sel {
+  border-color: var(--nx-sel);
+  box-shadow: 0 0 0 1px var(--nx-sel);
+}
+.react-flow__node-reroute .react-flow__handle {
+  width: 14px;
+  height: 14px;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+  border: none;
+}
+
+/* ---------- add-node menu ---------- */
+.nx-menu {
+  position: fixed;
+  z-index: 50;
+  width: 232px;
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  background: var(--nx-panel);
+  border: 1px solid var(--nx-border);
+  border-radius: 9px;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+.nx-menu-search {
+  margin: 8px;
+  padding: 7px 9px;
+  background: #171a1f;
+  border: 1px solid var(--nx-border);
+  border-radius: 6px;
+  color: var(--nx-text);
+  font-size: 12.5px;
+  outline: none;
+}
+.nx-menu-search:focus {
+  border-color: var(--nx-accent);
+}
+.nx-menu-list {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 6px 8px;
+}
+.nx-menu-cat {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  padding: 9px 6px 3px;
+  opacity: 0.9;
+}
+.nx-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 7px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--nx-text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.nx-menu-item:hover {
+  background: #2f3641;
+}
+.nx-menu-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex: none;
+}
+.nx-menu-empty {
+  padding: 16px;
+  text-align: center;
+  color: var(--nx-muted);
+  font-size: 12px;
+}
+
+/* ---------- minimap / controls ---------- */
+.react-flow__minimap {
+  background: var(--nx-panel);
+  border: 1px solid var(--nx-border);
+  border-radius: 8px;
+}
+.react-flow__controls {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+.react-flow__attribution {
+  --xy-attribution-background-color: rgba(32, 36, 44, 0.78);
+  border-radius: 0 0 0 5px;
+}
+.react-flow__attribution a {
+  color: #8993a2;
+}
+
+/* Blender-style selection: keep the per-node highlight, drop React Flow's
+   group bounding box that otherwise lingers after a box-select. */
+.react-flow__nodesselection,
+.react-flow__nodesselection-rect {
+  display: none;
+}

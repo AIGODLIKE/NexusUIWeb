@@ -1,0 +1,24 @@
+<!--
+  Derived Blender toolbar icon. Original artwork: Blender Authors / Blender Foundation.
+  SPDX-License-Identifier: GPL-2.0-or-later
+  Source: Blender 5.2.0, datafiles/icons/ops.transform.resize.dat.
+  Preserved original: ops.transform.resize.dat
+  Original data SHA-256: c0b3db9821368c5177c0fc7e723001f1dca0568949ec53833451cb41414bebc8
+  Editable upstream source:
+  https://projects.blender.org/blender/blender/src/commit/baf26f9a6b9b131c8cba94f9089d010b0f4b3536/release/datafiles/icons_blend/toolbar.blend
+  Blender revision: baf26f9a6b9b131c8cba94f9089d010b0f4b3536
+
+  Modified by ACGGIT for Nexus UI Web: converted DAT triangles and RGBA
+  colors to SVG, inverted Y coordinates, and added matching 0.3-unit
+  strokes with round joins to hide browser triangle seams.
+  Original conversion date: not recorded. This drawing already existed
+  on 2026-09-16 in source snapshot cc4ec3713456cf5fd0190441b0ec6ea9e1a8be54;
+  that date is an existence bound, not the exact conversion date.
+  2026-10-27: ACGGIT added this source, modification and date notice only.
+  The existing SVG drawing data is unchanged by this notice revision.
+
+  Preserve COPYING, GPL-license.txt and the source record (来源.md)
+  supplied with these assets. The source record explains Git LFS retrieval
+  of the editable upstream file and preserves the applicable license.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 255 255"><polygon points="61,61 185,70 194,61" fill="#b3b3b3" fill-opacity="1.000000" stroke="#b3b3b3" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="140,194 185,185 140,185" fill="#b3b3b3" fill-opacity="1.000000" stroke="#b3b3b3" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="194,61 185,185 194,194" fill="#b3b3b3" fill-opacity="1.000000" stroke="#b3b3b3" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="61,115 70,70 61,61" fill="#b3b3b3" fill-opacity="1.000000" stroke="#b3b3b3" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="61,61 70,70 185,70" fill="#b3b3b3" fill-opacity="1.000000" stroke="#b3b3b3" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="140,194 194,194 185,185" fill="#b3b3b3" fill-opacity="1.000000" stroke="#b3b3b3" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="194,61 185,70 185,185" fill="#b3b3b3" fill-opacity="1.000000" stroke="#b3b3b3" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="61,115 70,115 70,70" fill="#b3b3b3" fill-opacity="1.000000" stroke="#b3b3b3" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="56,199 128,127 56,127" fill="#e5e5e5" fill-opacity="1.000000" stroke="#e5e5e5" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="56,199 128,199 128,127" fill="#e5e5e5" fill-opacity="1.000000" stroke="#e5e5e5" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="175,80 152,97 158,103" fill="#e5e5e5" fill-opacity="1.000000" stroke="#e5e5e5" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="158,103 131,118 137,124" fill="#e5e5e5" fill-opacity="1.000000" stroke="#e5e5e5" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="158,103 167,112 175,80" fill="#e5e5e5" fill-opacity="1.000000" stroke="#e5e5e5" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="175,80 143,88 152,97" fill="#e5e5e5" fill-opacity="1.000000" stroke="#e5e5e5" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/><polygon points="158,103 152,97 131,118" fill="#e5e5e5" fill-opacity="1.000000" stroke="#e5e5e5" stroke-opacity="1.000000" stroke-width=".3" stroke-linejoin="round"/></svg>

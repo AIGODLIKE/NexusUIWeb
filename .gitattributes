@@ -1,0 +1,17 @@
+# Deterministic generator inputs and outputs must keep LF newlines on every platform.
+/COPYING text eol=lf
+/nexus_web/** text=auto eol=lf
+/nexus_web/**/*.dylib -text
+/nexus_web/**/*.dll -text
+/nexus_web/**/*.exe -text
+/qa/fixtures/*.cpp text eol=lf
+/blender_manifest.toml text eol=lf
+/skill/nexus-ui-web/assets/plugin-template/blender_manifest.toml text eol=lf
+/nexus_web/build_scripts/macos/templates/** text eol=lf
+/nexus_web/build_scripts/windows/templates/** text eol=lf
+/nexus_web/cef/helper_src/webui_js/** text eol=lf
+/nexus_web/cef/helper_src/webui_sdk_script.generated.inc text eol=lf
+/nexus_web/websdk/** text eol=lf
+/nexus_web/runtime/input/ime/probe.js text eol=lf
+/nexus_web/runtime/input/ime/probe.py text eol=lf
+/website/** text=auto eol=lf

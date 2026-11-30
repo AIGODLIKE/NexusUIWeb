@@ -1,0 +1,192 @@
+/* Startup layer for the Nexus Agent demo — mirrors the app shell's floating
+ * card (radius / border / shadow / gradient) so the bridge-ready swap from
+ * startup screen to chat UI reads as one continuous surface. Hand-owned in
+ * this repo together with index.html; the desktop build never emits it. */
+
+.agent-startup {
+  display: grid;
+  width: min(100%, 480px);
+  height: 100%;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  color: #f2efe4;
+  background: linear-gradient(168deg, #14140f 0%, #0e0e0b 52%, #11110c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  /* Must finish fading inside the 14px transparent gutter; see app shell. */
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.3),
+    0 1px 3px rgba(0, 0, 0, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  animation: startup-in 0.38s cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+
+.startup-header {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: grab;
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.startup-header:active {
+  cursor: grabbing;
+}
+
+.startup-mark {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: #15170d;
+  background: linear-gradient(180deg, #e6fa90 0%, #cde75f 100%);
+  border-radius: 11px;
+  box-shadow:
+    0 6px 18px rgba(216, 239, 120, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.startup-header strong,
+.startup-header span {
+  display: block;
+}
+
+.startup-header strong {
+  color: #f4f1e8;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+
+.startup-header span {
+  margin-top: 4px;
+  color: #938d80;
+  font-size: 12px;
+}
+
+.startup-body {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  overflow-y: auto;
+}
+
+.startup-help {
+  max-width: 320px;
+  color: #a9a296;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: left;
+}
+
+.startup-help summary {
+  cursor: pointer;
+}
+
+.startup-body .startup-help p {
+  margin: 10px 0;
+}
+
+.startup-help a {
+  color: #d8ef78;
+}
+
+.startup-body p {
+  max-width: 280px;
+  margin: 0;
+  color: #a9a296;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.startup-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid rgba(255, 255, 255, 0.1);
+  border-top-color: #d8ef78;
+  border-radius: 50%;
+  animation: startup-spin 0.85s linear infinite;
+  box-shadow: 0 0 22px rgba(216, 239, 120, 0.12);
+}
+
+.agent-startup.is-error .startup-spinner,
+.agent-startup.is-action .startup-spinner {
+  display: none;
+}
+
+#startup-retry {
+  min-height: 40px;
+  padding: 0 18px;
+  color: #15170d;
+  cursor: pointer;
+  background: linear-gradient(180deg, #e6fa90 0%, #cde75f 100%);
+  border: 1px solid #d3ea6d;
+  border-radius: 11px;
+  font-weight: 800;
+  box-shadow:
+    0 6px 16px rgba(216, 239, 120, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transition:
+    filter 0.16s ease,
+    transform 0.12s ease;
+}
+
+#startup-retry:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+#startup-retry:active {
+  transform: translateY(0) scale(0.98);
+}
+
+#startup-retry:focus-visible {
+  outline: 2px solid #f2ffe0;
+  outline-offset: 3px;
+}
+
+#startup-retry:disabled {
+  cursor: default;
+  filter: grayscale(0.45);
+  transform: none;
+}
+
+@keyframes startup-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes startup-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-startup,
+  .startup-spinner {
+    animation: none;
+  }
+
+  #startup-retry {
+    transition: none;
+  }
+}

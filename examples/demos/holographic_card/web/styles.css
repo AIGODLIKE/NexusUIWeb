@@ -1,0 +1,271 @@
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  --card-aspect: 0.718;
+  --card-radius: 4.55% / 3.5%;
+}
+
+html,
+body {
+  width: 100%;
+  min-width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  background: transparent;
+}
+
+main {
+  display: flex;
+  width: 100%;
+  min-width: 100%;
+  height: 100%;
+  min-height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 56px;
+}
+
+.card {
+  width: min(calc(100% - 80px), 430px);
+  aspect-ratio: var(--card-aspect);
+  border-radius: var(--card-radius);
+  perspective: 720px;
+  touch-action: none;
+}
+
+.card__rotator {
+  --tilt-left-right: 0deg;
+  --tilt-up-down: 0deg;
+  --pointer-x: 50%;
+  --pointer-y: 50%;
+  --pointer-from-center: 0;
+  --effect-intensity: 0.18;
+  --background-x: 50%;
+  --background-y: 50%;
+  --sparkle-x: 0px;
+  --sparkle-y: 0px;
+  --space: 6%;
+  --angle: 133deg;
+  --imgsize: 64% 32%;
+
+  display: grid;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  transform: rotateY(var(--tilt-left-right)) rotateX(var(--tilt-up-down));
+  transform-origin: center;
+  box-shadow:
+    0 28px 56px rgba(0, 0, 0, 0.46),
+    0 8px 18px rgba(0, 0, 0, 0.34),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+  transition: box-shadow 180ms ease;
+  will-change: transform;
+}
+
+.card__front,
+.card__front > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.card__front {
+  display: grid;
+  overflow: hidden;
+  background: #1f2430;
+  isolation: isolate;
+}
+
+.card__art,
+.card__badge {
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.card__art {
+  object-fit: cover;
+}
+
+.card__badge {
+  z-index: 1;
+  place-self: center;
+  width: 53%;
+  height: auto;
+  border-radius: 18%;
+  object-fit: contain;
+  filter:
+    drop-shadow(0 34px 26px rgba(0, 0, 0, 0.42))
+    drop-shadow(0 0 24px rgba(255, 139, 48, 0.62))
+    drop-shadow(0 0 56px rgba(46, 208, 255, 0.36));
+  transform: translateY(-7.5%);
+}
+
+.card__shine {
+  z-index: 2;
+  display: grid;
+  background-image:
+    radial-gradient(
+      farthest-corner circle at var(--pointer-x) var(--pointer-y),
+      hsla(189, 76%, 77%, 0.72) 0%,
+      hsla(147, 59%, 77%, 0.58) 22%,
+      hsla(283, 65%, 69%, 0.54) 46%,
+      hsla(355, 56%, 72%, 0.48) 70%,
+      transparent 100%
+    ),
+    repeating-linear-gradient(
+      -33deg,
+      hsl(2, 70%, 47%) calc(var(--space) * 1),
+      hsl(228, 60%, 64%) calc(var(--space) * 2),
+      hsl(176, 55%, 39%) calc(var(--space) * 3),
+      hsl(123, 68%, 35%) calc(var(--space) * 4),
+      hsl(283, 75%, 57%) calc(var(--space) * 5),
+      hsl(2, 70%, 47%) calc(var(--space) * 6)
+    ),
+    repeating-linear-gradient(
+      var(--angle),
+      hsla(227, 53%, 12%, 0.52) 0%,
+      hsl(180, 10%, 58%) 2.5%,
+      hsl(83, 50%, 38%) 5%,
+      hsl(180, 10%, 58%) 7.5%,
+      hsla(227, 53%, 12%, 0.52) 10%,
+      hsla(227, 53%, 12%, 0.52) 15%
+    );
+  background-size: 200% 200%, 1100% 1100%, 620% 620%;
+  background-position:
+    var(--pointer-x) var(--pointer-y),
+    var(--background-x) var(--background-y),
+    var(--background-x) var(--background-y);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.22 + (var(--effect-intensity) * 0.82));
+  filter: brightness(calc((var(--pointer-from-center) * 0.42) + 0.58))
+    contrast(2.08) saturate(1.18);
+  animation: foil-scan 2600ms linear infinite;
+}
+
+.card__shine::after {
+  --sunpillar-1: hsl(2, 100%, 73%);
+  --sunpillar-2: hsl(53, 100%, 69%);
+  --sunpillar-3: hsl(93, 100%, 69%);
+  --sunpillar-4: hsl(176, 100%, 76%);
+  --sunpillar-5: hsl(228, 100%, 74%);
+  --sunpillar-6: hsl(283, 100%, 73%);
+
+  grid-area: 1 / 1;
+  content: "";
+  border-radius: inherit;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      var(--sunpillar-6) calc(var(--space) * 1),
+      var(--sunpillar-1) calc(var(--space) * 2),
+      var(--sunpillar-2) calc(var(--space) * 3),
+      var(--sunpillar-3) calc(var(--space) * 4),
+      var(--sunpillar-4) calc(var(--space) * 5),
+      var(--sunpillar-5) calc(var(--space) * 6),
+      var(--sunpillar-6) calc(var(--space) * 7)
+    ),
+    repeating-linear-gradient(
+      var(--angle),
+      #0e152e 0%,
+      hsl(180, 10%, 60%) 3.8%,
+      hsl(180, 29%, 66%) 4.5%,
+      hsl(180, 10%, 60%) 5.2%,
+      #0e152e 10%,
+      #0e152e 12%
+    );
+  background-blend-mode: hue, normal;
+  background-size: 200% 700%, 300% 100%;
+  background-position:
+    0% var(--background-y),
+    var(--background-x) var(--background-y);
+  mix-blend-mode: lighten;
+  opacity: calc(
+    (0.22 * var(--effect-intensity)) +
+      var(--effect-intensity) * var(--pointer-from-center) * 0.58
+  );
+}
+
+.card__sparkles {
+  z-index: 3;
+  background-image:
+    radial-gradient(circle at 18% 17%, rgba(255, 255, 255, 0.9) 0 1px, transparent 2px),
+    radial-gradient(circle at 68% 18%, rgba(91, 214, 255, 0.82) 0 1px, transparent 2px),
+    radial-gradient(circle at 31% 58%, rgba(255, 191, 77, 0.86) 0 1px, transparent 2px),
+    radial-gradient(circle at 82% 63%, rgba(255, 118, 196, 0.78) 0 1px, transparent 2px),
+    radial-gradient(circle at 55% 39%, rgba(255, 255, 255, 0.74) 0 1px, transparent 2px),
+    radial-gradient(circle at 43% 77%, rgba(255, 255, 255, 0.66) 0 1px, transparent 2px),
+    radial-gradient(circle at 89% 30%, rgba(255, 210, 101, 0.72) 0 1px, transparent 2px);
+  mix-blend-mode: screen;
+  opacity: calc(0.16 + (var(--effect-intensity) * 0.42));
+  transform: translate3d(var(--sparkle-x), var(--sparkle-y), 0);
+  animation: sparkle-pulse 1400ms steps(2, end) infinite;
+}
+
+.card__glare {
+  z-index: 4;
+  background-image: radial-gradient(
+    farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsla(0, 0%, 100%, 0.88) 0%,
+    hsla(0, 0%, 100%, 0.22) 22%,
+    hsl(0, 0%, 0%) 120%
+  );
+  mix-blend-mode: hard-light;
+  opacity: calc(
+    (0.14 * var(--effect-intensity)) +
+      var(--effect-intensity) * var(--pointer-from-center) * 0.78
+  );
+}
+
+@keyframes foil-scan {
+  from {
+    filter: hue-rotate(0deg) brightness(calc((var(--pointer-from-center) * 0.42) + 0.58))
+      contrast(2.08) saturate(1.18);
+  }
+  to {
+    filter: hue-rotate(18deg) brightness(calc((var(--pointer-from-center) * 0.42) + 0.58))
+      contrast(2.08) saturate(1.18);
+  }
+}
+
+@keyframes sparkle-pulse {
+  0%,
+  100% {
+    opacity: calc(0.12 + (var(--effect-intensity) * 0.38));
+  }
+  50% {
+    opacity: calc(0.28 + (var(--effect-intensity) * 0.56));
+  }
+}
+
+@media (max-width: 880px) {
+  main {
+    padding: 40px;
+  }
+
+  .card {
+    width: min(calc(100% - 56px), 410px);
+  }
+}
+
+@media (max-height: 640px) and (min-width: 881px) {
+  main {
+    padding: 28px;
+  }
+
+  .card {
+    width: min(calc(100% - 48px), 360px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card__shine,
+  .card__sparkles {
+    animation: none;
+  }
+}

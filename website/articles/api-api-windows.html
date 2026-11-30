@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="../index.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Find size, position, target-region, and page declarations. A declaration does not open a window."
+    />
+    <meta property="og:title" content="Window and page declarations · Nexus UI Web" />
+    <meta
+      property="og:description"
+      content="Find size, position, target-region, and page declarations. A declaration does not open a window."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <title>Window and page declarations · Nexus UI Web</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <script src="locales/en.js?v=4786d25bffa8d45e"></script>
+    <script src="shared/i18n.js?v=35a2b39a4a8588e2"></script>
+    <script src="shared/theme.js?v=2a200db5ee334c32"></script>
+    <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
+    <link rel="stylesheet" href="shared/site.css?v=f5e603117dfb64b3" />
+    <link rel="stylesheet" href="shared/document.css?v=2350014315fe390b" />
+    <link rel="stylesheet" href="pages/home/home.css?v=47c1ff7c8500a3a0" />
+    <link rel="stylesheet" href="pages/ai/ai.css?v=0cf7dc18c1affe83" />
+    <link rel="stylesheet" href="demos/blender/lab.css?v=e8bfc8c652457863" />
+    <link
+      rel="stylesheet"
+      href="demos/blender/floating.css?v=215a65d338ae5591"
+    />
+    <script src="content/product.js?v=c3d8543af8a3a685" defer></script>
+    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
+    <script src="pages/ai/ai.js?v=a6bc45ac576b3320" defer></script>
+    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script
+      src="content/generated/starter-sources.js?v=cc07a1aeafab1d28"
+      defer
+    ></script>
+    <script
+      src="content/generated/api-sources.js?v=74d1aa6b84cce912"
+      defer
+    ></script>
+    <script src="shared/document.js?v=2354688533131e70" defer></script>
+    <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
+    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
+    <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
+    <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
+    <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
+    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script
+      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      defer
+    ></script>
+    <script src="content/faq/open.js?v=7c98ea03a1864cfe" defer></script>
+    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
+    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
+    <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
+    <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
+    <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
+    <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
+    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
+    <script
+      src="content/guides/architecture.js?v=16e48e1f3adea8c5"
+      defer
+    ></script>
+    <script src="content/guides/security.js?v=76d4cefe6d056104" defer></script>
+    <script src="content/guides/license.js?v=4f8e060aae988802" defer></script>
+    <script src="content/guides/overview.js?v=0522604b58c39ed9" defer></script>
+    <script
+      src="content/guides/requirements.js?v=88e9aaee21f6e711"
+      defer
+    ></script>
+    <script src="content/guides/obtain.js?v=c45e662c6e7b40f4" defer></script>
+    <script src="content/guides/runtime.js?v=60acaa5f5a1860af" defer></script>
+    <script
+      src="content/guides/first-addon.js?v=7f2fd273512e2812"
+      defer
+    ></script>
+    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
+    <script
+      defer
+      src="content/guides/entry-points.js?v=a8420bdca8d6b410"
+    ></script>
+    <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
+    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script
+      defer
+      src="content/guides/transparent.js?v=f7ef7c5272188b14"
+    ></script>
+    <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
+    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script
+      defer
+      src="content/guides/action-state.js?v=5a939c095cea0adf"
+    ></script>
+    <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
+    <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
+    <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
+    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script
+      defer
+      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+    ></script>
+    <script
+      defer
+      src="content/guides/file-export.js?v=0239acfcd60a8ed4"
+    ></script>
+    <script defer src="content/guides/frontend.js?v=aaae7375240275a9"></script>
+    <script
+      defer
+      src="content/guides/page-resources.js?v=b0c532fdfa6739e7"
+    ></script>
+    <script defer src="content/guides/preview.js?v=c17ecde954e195a2"></script>
+    <script defer src="content/guides/develop.js?v=a4d6bc62efc7add8"></script>
+    <script
+      defer
+      src="content/guides/compatibility.js?v=dab56b3b4ba9def4"
+    ></script>
+    <script defer src="content/guides/package.js?v=bcb9e18c7d510767"></script>
+    <script src="shared/search.js?v=ef454037240f246a" defer></script>
+    <script src="demos/blender/renderer.js?v=8bc9c23b21c3c399" defer></script>
+    <script src="demos/blender/floating.js?v=3fc9e10ad24161a5" defer></script>
+    <script src="demos/blender/layout.js?v=4e31297031537782" defer></script>
+    <script
+      src="demos/blender/viewport-controls.js?v=e9ad888fb7bbdbe4"
+      defer
+    ></script>
+    <script src="demos/blender/lab.js?v=a6fbfa77443414ba" defer></script>
+    <script
+      src="pages/home/hero-animation.js?v=4101abb084f79d21"
+      defer
+    ></script>
+    <script src="pages/home/home.js?v=9392c13e1e6ddce0" defer></script>
+    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
+    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
+    <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
+    <script src="app.js?v=1a510e45a8f589d5" defer></script>
+  </head>
+  <body data-route="/api/api-windows" data-page="article">
+    <a class="skip" href="articles/api-api-windows.html#main" data-site-zh="跳到正文">Skip to content</a>
+    <div id="copy-status" class="sr-only" role="status"></div>
+    <dialog id="support-dialog" aria-labelledby="support-title">
+      <div class="support-card">
+        <form method="dialog">
+          <button class="support-close" aria-label="Close " data-site-zh-aria-label="关闭" autofocus>×</button>
+        </form>
+        <div class="support-mark" aria-hidden="true">♥︎</div>
+        <h2 id="support-title" data-site-zh="赞助 Blender">Support Blender</h2>
+        <div class="support-message">
+          <p lang="zh-CN" translate="no">虽然我们也在面临生存的挑战，但我们希望你能将这份慷慨捐赠给Blender官方。</p>
+          <p lang="en" translate="no">Although we ourselves are also struggling to survive, we hope you can donate this generous contribution to the official Blender (Foundation).</p>
+        </div>
+        <a class="support-link" href="https://fund.blender.org/donate-once/" target="_blank" rel="noopener">
+          <span data-site-zh="前往 Blender 官方捐赠页">Donate to the Blender Foundation</span><span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </dialog>
+    <aside class="site-sidebar" id="site-sidebar" aria-label="Site navigation" data-site-zh-aria-label="网站目录">
+      <div class="sidebar-head">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        ><button
+          id="close-menu"
+          class="mobile-only icon-button"
+          aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+         data-site-zh="
+          关闭
+        ">
+          Close
+        </button>
+      </div>
+      <div class="directory-search">
+        <label for="directory-query" data-site-zh="搜索文档">Search docs</label><input
+          id="directory-query"
+          type="search"
+          aria-label="Search docs" data-site-zh-aria-label="搜索文档"
+          placeholder="Search articles, APIs, problems…" data-site-zh-placeholder="搜索正文、接口、问题…"
+          autocomplete="off"
+          aria-controls="search-results"
+          maxlength="160"
+        />
+        <div id="search-status" class="sr-only" role="status"></div>
+      </div>
+      <div class="sidebar-scroll" id="sidebar-scroll">
+        <div id="search-results" hidden></div>
+        <div id="browse-tree">
+          <nav aria-label="Main navigation" data-site-zh-aria-label="主导航" id="site-navigation"></nav>
+          <div id="topic-tree"></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <a href="#/map" data-site-zh="全部目录 ↗">All topics ↗</a>
+        <button type="button" class="language-switch" data-language-switch data-site-zh="
+          中文
+        ">
+          中文
+        </button>
+        <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+          <button
+            class="theme-toggle"
+            type="button"
+            role="switch"
+            aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+            aria-checked="false"
+            data-theme-toggle
+          >
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              /></svg
+            ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+              /></svg
+            ><span class="theme-thumb" aria-hidden="true"></span></button
+          ><button
+            class="theme-auto"
+            type="button"
+            aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+            aria-pressed="true"
+            data-theme-auto
+            title="Use system theme" data-site-zh-title="跟随系统主题"
+           data-site-zh="
+            自动
+          ">
+            Auto
+          </button>
+        </div>
+      </div>
+    </aside>
+    <button
+      class="menu-backdrop"
+      id="menu-backdrop"
+      aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+      hidden
+      tabindex="-1"
+    ></button>
+    <div class="page-shell" id="page-shell">
+      <header class="home-header" id="home-header" hidden>
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        >
+        <nav aria-label="Home navigation" data-site-zh-aria-label="首页导航">
+          <a class="nav-start" href="#/home?at=web-to-blender" data-site-zh="迁入 Web 界面">Bring your Web UI</a>
+          <a href="#/home?at=experience" data-site-zh="交互演示">Interactive demos</a>
+          <a href="#/guide" data-site-zh="使用指南">User guide</a>
+          <a href="#/api" data-site-zh="接口参考">API reference</a>
+          <a href="#/faq" data-site-zh="常见问题">FAQ</a>
+          <a class="home-search" href="#/guide?search=1" data-site-zh="搜索文档">Search docs</a>
+        </nav>
+        <div class="home-controls">
+          <button type="button" class="language-switch" data-language-switch data-site-zh="
+            中文
+          ">
+            中文
+          </button>
+          <button type="button" id="ai-content-switch" class="ai-switch" role="switch"
+            aria-label="Show AI content" data-site-zh-aria-label="显示 AI 内容" aria-checked="false" title="Open the AI guide" data-site-zh-title="查看 AI 导览">
+            <span class="ai-mark" aria-hidden="true">AI</span>
+          </button>
+          <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+            <button
+              class="theme-toggle"
+              type="button"
+              role="switch"
+              aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+              aria-checked="false"
+              data-theme-toggle
+            >
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path
+                  d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                /></svg
+              ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                /></svg
+              ><span class="theme-thumb" aria-hidden="true"></span></button
+            ><button
+              class="theme-auto"
+              type="button"
+              aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+              aria-pressed="true"
+              data-theme-auto
+              title="Use system theme" data-site-zh-title="跟随系统主题"
+             data-site-zh="
+              自动
+            ">
+              Auto
+            </button>
+          </div>
+        </div>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <header class="review-bar">
+        <button
+          id="open-menu"
+          class="mobile-only icon-button"
+          aria-expanded="false"
+          aria-controls="site-sidebar"
+         data-site-zh="
+          ☰ 目录">
+          ☰ Contents</button><button
+          type="button"
+          class="language-switch mobile-only"
+          data-language-switch
+         data-site-zh="
+          中文">
+          中文</button><strong id="review-section" data-site-zh="中文文档">Documentation</strong><span data-site-zh="使用文档">Documentation</span>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
+      <div class="workspace">
+        <main id="main" tabindex="-1"><div class="wrap doc-layout reading-sample"><article>
+      <div class="crumb"><a href="articles/index.html#api">API reference</a><span>/</span>Python API</div>
+      <div class="article-meta"><span class="sample-badge">API reference</span><span>Applies to  0.2.3</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
+      <h1 id="article-title">Window and page declarations</h1><p class="article-lead">Find size, position, target-region, and page declarations. A declaration does not open a window.</p>
+       <section class="article-section">
+        <h2 id="overview" aria-label="Declaration and opening are separate steps">Declaration and opening are separate steps<a class="chapter-link" href="articles/api-api-windows.html#overview" aria-label="Declaration and opening are separate steps section link">#</a></h2>
+        <p>
+          <code>web</code>
+           creates page, size, and position declarations without opening a window. The bound client's
+          <code>plugin.open_window</code>
+           requests display. Check declarations first, then open results. For the full introduction, see <a href="articles/guide-windows.html">Window position, size, and visibility</a>.
+        </p>
+        <figure class="code-block"><figcaption><span>Declare a local tool window</span><div><span class="code-language">python</span><button type="button" data-copy="sample-code-1" aria-label="Copy Declare a local tool window">Copy </button></div></figcaption><pre tabindex="0" aria-label="Declare a local tool window"><code id="sample-code-1"><span class="syntax-keyword">from</span> .nexus_web <span class="syntax-keyword">import</span> web
+
+spec = web.window(
+    web.local_app(<span class="syntax-string">&quot;web/index.html&quot;</span>),
+    size=web.window_size((<span class="syntax-number">640</span>, <span class="syntax-number">420</span>), minimum=(<span class="syntax-number">360</span>, <span class="syntax-number">260</span>)),
+    title=<span class="syntax-string">&quot;我的工具&quot;</span>,
+    placement=web.window_placement(<span class="syntax-string">&quot;top_right&quot;</span>, margin=(<span class="syntax-number">24</span>, <span class="syntax-number">24</span>)),
+    transparent=<span class="syntax-keyword">True</span>,
+)</code></pre></figure>
+        <p>
+          Displayed types describe exact argument/result structures, not a recommendation to import internal modules. Prefer web declaration functions rather than copying implementations from internal type paths.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="sources" aria-label="Page sources: local, development server, and remote">Page sources: local, development server, and remote<a class="chapter-link" href="articles/api-api-windows.html#sources" aria-label="Page sources: local, development server, and remote section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>local_app</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-2" aria-label="Copy local_app">Copy </button></div></figcaption><pre tabindex="0" aria-label="local_app"><code id="sample-code-2">def local_app(path: &#39;str&#39;, *, root: &#39;Path | str | None&#39; = None, auto_reload: &#39;bool&#39; = False) -&gt; &#39;WebLocalApp&#39;</code></pre></figure>
+        <p>
+          <code>path</code>  is an entry path relative to the resource root, such as web/index.html. root defaults to None. If omitted, it uses the client resource root supplied to bind(..., root=...). Either the page or the binding must supply a resource root; opening fails if both omit it. Returns WebLocalApp; trusted local pages can use the bridge. Resources must respect local boundaries. See <a href="articles/guide-page-resources.html">Local resources and page restrictions</a>.
+        </p>
+        <p>
+          <code>auto_reload=False</code> Disabled by default. True watches the resource root during development and reloads the whole page after writes settle. This is not module hot replacement and has no fixed latency guarantee. It resets page memory, input, and scroll state. Point built frontends at runnable output.
+        </p>
+        <figure class="code-block"><figcaption><span>dev_server</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-3" aria-label="Copy dev_server">Copy </button></div></figcaption><pre tabindex="0" aria-label="dev_server"><code id="sample-code-3">def dev_server(url: &#39;str&#39;) -&gt; &#39;WebDevServerApp&#39;</code></pre></figure>
+        <p>
+          Accepts loopback HTTP/HTTPS URLs and returns WebDevServerApp without starting a server. These pages receive neither Python communication nor acquireNexusWebUI. Use for visual development, not action/state acceptance.
+        </p>
+        <figure class="code-block"><figcaption><span>remote_page</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-4" aria-label="Copy remote_page">Copy </button></div></figcaption><pre tabindex="0" aria-label="remote_page"><code id="sample-code-4">def remote_page(url: &#39;str&#39;) -&gt; &#39;WebRemotePageApp&#39;</code></pre></figure>
+        <p>
+          Accepts only HTTPS and returns WebRemotePageApp without a bridge. Remote pages and public browser navigation are frozen. This documents existing boundaries, not remote bridging or Blender control integration.
+        </p>
+        <details><summary>View all return-type fields</summary><figure class="code-block"><figcaption><span>WebLocalApp</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-5" aria-label="Copy WebLocalApp">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebLocalApp"><code id="sample-code-5">class WebLocalApp (dataclass frozen slots):
+  __init__(path: &#39;str&#39;, root: &#39;Path | str | None&#39; = None, auto_reload: &#39;bool&#39; = False) -&gt; None
+  path: str
+  root: Path | str | None = None
+  auto_reload: bool = False</code></pre></figure><figure class="code-block"><figcaption><span>WebDevServerApp</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-6" aria-label="Copy WebDevServerApp">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebDevServerApp"><code id="sample-code-6">class WebDevServerApp (dataclass frozen slots):
+  __init__(url: &#39;str&#39;) -&gt; None
+  url: str</code></pre></figure><figure class="code-block"><figcaption><span>WebRemotePageApp</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-7" aria-label="Copy WebRemotePageApp">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebRemotePageApp"><code id="sample-code-7">class WebRemotePageApp (dataclass frozen slots):
+  __init__(url: &#39;str&#39;) -&gt; None
+  url: str</code></pre></figure><figure class="code-block"><figcaption><span>WebWindowApp</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-8" aria-label="Copy WebWindowApp">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowApp"><code id="sample-code-8">WebWindowApp = nexus_web.contracts.source.WebLocalApp | nexus_web.contracts.source.WebDevServerApp | nexus_web.contracts.source.WebRemotePageApp</code></pre></figure></details>
+      </section>
+      <section class="article-section">
+        <h2 id="size" aria-label="window_size: dimensions and constraints">window_size: dimensions and constraints<a class="chapter-link" href="articles/api-api-windows.html#size" aria-label="window_size: dimensions and constraints section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>window_size</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-9" aria-label="Copy window_size">Copy </button></div></figcaption><pre tabindex="0" aria-label="window_size"><code id="sample-code-9">def window_size(initial: &#39;tuple[int, int]&#39;, *, minimum: &#39;tuple[int, int] | None&#39; = None, maximum: &#39;tuple[int, int] | None&#39; = None, resizable: &#39;bool&#39; = False, auto_fit: &#39;bool&#39; = False) -&gt; &#39;WebWindowSize&#39;</code></pre></figure>
+        <p>
+          initial is required as positive integer (width, height), each at most 4096. minimum and maximum share that cap, default to None, and must be consistent with the initial size and each other. resizable defaults to False; only explicit True enables gestures on all edges and corners. Returns WebWindowSize.
+        </p>
+        <p>
+          Resize handles cover the entire rectangle, including transparent margins. Bounds constrain the viewport; equal bounds lock an axis. The framework changes available space in the same page without reloading or scaling the whole page. The page owns text and button sizes and responsive layout. Reopening plans dimensions again from the declaration. Old embedded copies remain non-resizable; authors must upgrade and opt in.
+        </p>
+        <p>
+          auto_fit defaults to False. Explicit True fits the viewport to available space before first visibility and after settled editor, sidebar, or display-scale changes. It is independent of resizable and does not scale page text. For desired size, recovery, bounds, and overflow limits, see <a href="articles/guide-windows.html#auto-fit">Fit the viewport to editor space</a>.
+        </p>
+        <details><summary>View all return-type fields</summary><figure class="code-block"><figcaption><span>WebWindowSize</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-10" aria-label="Copy WebWindowSize">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowSize"><code id="sample-code-10">class WebWindowSize (dataclass frozen slots):
+  __init__(initial: &#39;tuple[int, int]&#39;, minimum: &#39;tuple[int, int] | None&#39; = None, maximum: &#39;tuple[int, int] | None&#39; = None, resizable: &#39;bool&#39; = False, auto_fit: &#39;bool&#39; = False) -&gt; None
+  initial: tuple[int, int]
+  minimum: tuple[int, int] | None = None
+  maximum: tuple[int, int] | None = None
+  resizable: bool = False
+  auto_fit: bool = False</code></pre></figure></details>
+      </section>
+      <section class="article-section">
+        <h2 id="placement" aria-label="Initial position: anchors and exact coordinates">Initial position: anchors and exact coordinates<a class="chapter-link" href="articles/api-api-windows.html#placement" aria-label="Initial position: anchors and exact coordinates section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>window_placement</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-11" aria-label="Copy window_placement">Copy </button></div></figcaption><pre tabindex="0" aria-label="window_placement"><code id="sample-code-11">def window_placement(placement: &#39;str&#39;, *, margin: &#39;int | float | tuple[int | float, int | float]&#39; = 0, offset: &#39;tuple[int | float, int | float]&#39; = (0, 0), padding: &#39;int | float&#39; = 8, overflow: &#39;WebWindowOverflowMode&#39; = &#39;shift&#39;, stick: &#39;bool&#39; = False) -&gt; &#39;WebWindowPlacement&#39;</code></pre></figure>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Window position parameters"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Defaults and meaning</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>placement</td>
+                <td>
+                  Required: top_left, top, top_right, left, center, right, bottom_left, bottom, or bottom_right, corresponding to nine anchors.
+                </td>
+              </tr>
+              <tr>
+                <td>margin</td>
+                <td>
+                  0; nonnegative space from the relevant edges. A scalar applies to both axes; (x,y) is also accepted.
+                </td>
+              </tr>
+              <tr>
+                <td>offset</td>
+                <td>(0,0); finite per-axis offsets from the anchored position.</td>
+              </tr>
+              <tr>
+                <td>padding</td>
+                <td>8; nonnegative safety padding in host UI units for shift overflow correction.</td>
+              </tr>
+              <tr>
+                <td>overflow</td>
+                <td>shift moves out-of-bounds positions back into the region; none preserves them.</td>
+              </tr>
+              <tr>
+                <td>stick</td>
+                <td>
+                  False; must be boolean. Currently stored without a promise of continuous edge sticking or automatic reflow.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <figure class="code-block"><figcaption><span>window_position</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-12" aria-label="Copy window_position">Copy </button></div></figcaption><pre tabindex="0" aria-label="window_position"><code id="sample-code-12">def window_position(x: &#39;int | float&#39;, y: &#39;int | float&#39;, *, padding: &#39;int | float&#39; = 8, overflow: &#39;WebWindowOverflowMode&#39; = &#39;shift&#39;, stick: &#39;bool&#39; = False) -&gt; &#39;WebWindowPlacement&#39;</code></pre></figure>
+        <p>
+          x/y are local coordinates in the host editor content region, not global screen or CSS coordinates. padding, overflow, and stick have the same meaning above. Both functions return WebWindowPlacement.
+        </p>
+        <p>
+          Placement applies only on opening; dragging preserves manual position. Region changes may vertically adjust the header for reachability without recentering or scaling content. overflow='none' preserves out-of-bounds behavior. Without an explicit target or usable region rectangle, placement is not resolved; arbitrary background contexts are not normal opening environments.
+        </p>
+        <details><summary>View all return-type fields</summary><figure class="code-block"><figcaption><span>WebWindowPlacement</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-13" aria-label="Copy WebWindowPlacement">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowPlacement"><code id="sample-code-13">class WebWindowPlacement (dataclass frozen slots):
+  __init__(mode: &#39;WebWindowPlacementMode&#39;, placement: &#39;WebWindowPlacementName | None&#39; = None, position: &#39;tuple[float, float] | None&#39; = None, container: &#39;WebWindowPlacementContainer&#39; = &#39;area&#39;, margin: &#39;tuple[float, float]&#39; = (0.0, 0.0), offset: &#39;tuple[float, float]&#39; = (0.0, 0.0), padding: &#39;float&#39; = 8.0, overflow: &#39;WebWindowOverflowMode&#39; = &#39;shift&#39;, stick: &#39;bool&#39; = False) -&gt; None
+  mode: WebWindowPlacementMode
+  placement: WebWindowPlacementName | None = None
+  position: tuple[float, float] | None = None
+  container: WebWindowPlacementContainer = &#39;area&#39;
+  margin: tuple[float, float] = (0.0, 0.0)
+  offset: tuple[float, float] = (0.0, 0.0)
+  padding: float = 8.0
+  overflow: WebWindowOverflowMode = &#39;shift&#39;
+  stick: bool = False</code></pre></figure></details>
+      </section>
+      <section class="article-section">
+        <h2 id="spec" aria-label="window: combine declarations">window: combine declarations<a class="chapter-link" href="articles/api-api-windows.html#spec" aria-label="window: combine declarations section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>window</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-14" aria-label="Copy window">Copy </button></div></figcaption><pre tabindex="0" aria-label="window"><code id="sample-code-14">def window(app: &#39;WebWindowApp&#39;, *, size: &#39;WebWindowSize&#39;, title: &#39;str | None&#39; = None, placement: &#39;WebWindowPlacement | None&#39; = None, browser_state: &#39;WebBrowserStateSpec | None&#39; = None, transparent: &#39;bool | None&#39; = None, external_files: &#39;WebExternalFilesSpec | None&#39; = None, resource_io: &#39;WebResourceIOSpec | None&#39; = None, debug_label: &#39;str | None&#39; = None) -&gt; &#39;WebWindowSpec&#39;</code></pre></figure>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Window declaration parameters"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>app, size</td>
+                <td>
+                  Required values from page-source and window_size functions, not a URL string with an arbitrary dictionary.
+                </td>
+              </tr>
+              <tr>
+                <td>title</td>
+                <td>Optional title, default None.</td>
+              </tr>
+              <tr>
+                <td>placement</td>
+                <td>Optional placement, default None. Supply it for an explicit initial position.</td>
+              </tr>
+              <tr>
+                <td>browser_state</td>
+                <td>Optional browser storage scope, defaulting to plugin scope; see below.</td>
+              </tr>
+              <tr>
+                <td>transparent</td>
+                <td>
+                  Defaults to None, allowing the local page hint to decide. Explicit True/False takes precedence. Visual transparency and click-through are separate; also configure <a href="articles/guide-transparent.html">Page interaction markers</a>.
+                </td>
+              </tr>
+              <tr>
+                <td>external_files, resource_io</td>
+                <td>
+                  Default None, mutually exclusive, and only for local-page user file interaction. These are declarations, not file paths. See <a href="articles/guide-file-import.html">File import</a> and <a href="articles/guide-file-export.html">File export</a>; for tools, see <a href="articles/api-api-page-files.html">Page file-tool reference</a>.
+                </td>
+              </tr>
+              <tr>
+                <td>debug_label</td>
+                <td>Optional diagnostic label, default None. Does not determine window keys or add-on identity.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Returns WebWindowSpec. Invalid pages, dimensions, placement, or conflicting file policies fail. Fix declarations before opening; ignoring exceptions does not yield a partially valid window.
+        </p>
+        <details><summary>View all return-type fields</summary><figure class="code-block"><figcaption><span>WebWindowSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-15" aria-label="Copy WebWindowSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowSpec"><code id="sample-code-15">class WebWindowSpec (dataclass frozen slots):
+  __init__(app: &#39;WebWindowApp&#39;, size: &#39;WebWindowSize&#39;, title: &#39;str | None&#39; = None, placement: &#39;WebWindowPlacement | None&#39; = None, browser_state: &#39;WebBrowserStateSpec | None&#39; = None, transparent: &#39;bool | None&#39; = None, external_files: &#39;WebExternalFilesSpec | None&#39; = None, resource_io: &#39;WebResourceIOSpec | None&#39; = None, debug_label: &#39;str | None&#39; = None) -&gt; None
+  app: WebWindowApp
+  size: WebWindowSize
+  title: str | None = None
+  placement: WebWindowPlacement | None = None
+  browser_state: WebBrowserStateSpec | None = None
+  transparent: bool | None = None
+  external_files: WebExternalFilesSpec | None = None
+  resource_io: WebResourceIOSpec | None = None
+  debug_label: str | None = None</code></pre></figure></details>
+      </section>
+      <section class="article-section">
+        <h2 id="storage" aria-label="browser_state: browser-profile reuse scope">browser_state: browser-profile reuse scope<a class="chapter-link" href="articles/api-api-windows.html#storage" aria-label="browser_state: browser-profile reuse scope section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>browser_state</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-16" aria-label="Copy browser_state">Copy </button></div></figcaption><pre tabindex="0" aria-label="browser_state"><code id="sample-code-16">def browser_state(kind: &#39;WebBrowserStateKind&#39; = &#39;plugin&#39;, name: &#39;str | None&#39; = None) -&gt; &#39;WebBrowserStateSpec&#39;</code></pre></figure>
+        <p>
+          Returns WebBrowserStateSpec. kind defaults to plugin and controls browser-profile and cache reuse. Cookies and localStorage still follow browser domain and origin rules; this does not expand resource, action or page-access permissions.
+        </p>
+        <ul class="check-list">
+          <li><code>plugin</code>: Windows of one add-on reuse a browser profile; this is the default.</li>
+          <li><code>client</code>: separate per client.</li>
+          <li>
+            <code>window</code
+            >: separate per real window instance, useful for multi-region isolation.
+          </li>
+          <li>
+            <code>ephemeral</code>: temporary browser state, not persistent named storage.
+          </li>
+          <li>
+            <code>named</code>: an explicit named scope within one add-on, requiring nonempty name. Other kinds reject name.
+          </li>
+        </ul>
+        <p>A local page’s default origin includes its real window identity. Closing and reopening the same window can reuse its origin and storage; different windows do not share localStorage merely because they use the same directory. Pass cross-window data through public business-state APIs or other suitable APIs; selecting the same browser-profile scope does not provide that sharing.</p>
+        <details><summary>View all return-type fields</summary><figure class="code-block"><figcaption><span>WebBrowserStateSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-17" aria-label="Copy WebBrowserStateSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBrowserStateSpec"><code id="sample-code-17">class WebBrowserStateSpec (dataclass frozen slots):
+  __init__(kind: &#39;WebBrowserStateKind&#39; = &#39;plugin&#39;, name: &#39;str | None&#39; = None) -&gt; None
+  kind: WebBrowserStateKind = &#39;plugin&#39;
+  name: str | None = None</code></pre></figure></details>
+      </section>
+      <section class="article-section">
+        <h2 id="target" aria-label="area_target: choose editor regions">area_target: choose editor regions<a class="chapter-link" href="articles/api-api-windows.html#target" aria-label="area_target: choose editor regions section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>area_target</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-18" aria-label="Copy area_target">Copy </button></div></figcaption><pre tabindex="0" aria-label="area_target"><code id="sample-code-18">def area_target(scope: &#39;WebAreaScope&#39; = &#39;current&#39;, *, area_type: &#39;str | None&#39; = None, space_type: &#39;str | None&#39; = None, tree_type: &#39;str | None&#39; = None, existing: &#39;WebExistingPolicy&#39; = &#39;error&#39;) -&gt; &#39;WebAreaTarget&#39;</code></pre></figure>
+        <p>
+          Returns WebAreaTarget for open_window's target, not the window declaration. scope defaults to current for the context region; same_type matches visible, bindable regions of the same type across windows in this Blender process.
+        </p>
+        <p>
+          area_type, space_type, and tree_type default to None. For same_type, omitted filters are inferred from the current region. Omitting tree_type in the shader editor does not match all node trees. There is no special value to explicitly disable one inferred filter.
+        </p>
+        <p>
+          existing defaults to error on conflicts. reuse reuses a surviving instance only for the same client, logical key, and region. With target, keep replace_existing False and use existing rather than combining strategies.
+        </p>
+        <details><summary>View all return-type fields</summary><figure class="code-block"><figcaption><span>WebAreaTarget</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-19" aria-label="Copy WebAreaTarget">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebAreaTarget"><code id="sample-code-19">class WebAreaTarget (dataclass frozen slots):
+  __init__(scope: &#39;WebAreaScope&#39; = &#39;current&#39;, area_type: &#39;str | None&#39; = None, space_type: &#39;str | None&#39; = None, tree_type: &#39;str | None&#39; = None, existing: &#39;WebExistingPolicy&#39; = &#39;error&#39;) -&gt; None
+  scope: WebAreaScope = &#39;current&#39;
+  area_type: str | None = None
+  space_type: str | None = None
+  tree_type: str | None = None
+  existing: WebExistingPolicy = &#39;error&#39;</code></pre></figure></details>
+      </section>
+      <section class="article-section">
+        <h2 id="open" aria-label="open_window: open and inspect results">open_window: open and inspect results<a class="chapter-link" href="articles/api-api-windows.html#open" aria-label="open_window: open and inspect results section link">#</a></h2>
+        <p>
+          <code
+            >plugin.open_window(window_key, spec, *, target=None,
+            replace_existing=False)</code
+          >
+          Returns WebWindowOpenResult. window_key must be stable and nonempty. Without target, an existing key fails by default. replace_existing=True replaces only this client's window and is not a toggle.
+        </p>
+        <figure class="code-block"><figcaption><span>Place inside an existing operator&#39;s execute; plugin and spec are already prepared</span><div><span class="code-language">python</span><button type="button" data-copy="sample-code-20" aria-label="Copy Place inside an existing operator&#39;s execute; plugin and spec are already prepared">Copy </button></div></figcaption><pre tabindex="0" aria-label="Place inside an existing operator&#39;s execute; plugin and spec are already prepared"><code id="sample-code-20">result = plugin.open_window(<span class="syntax-string">&quot;main&quot;</span>, spec)
+<span class="syntax-keyword">if</span> not result.ok:
+    self.report({<span class="syntax-string">&quot;ERROR&quot;</span>}, result.message or <span class="syntax-string">&quot;窗口未能打开&quot;</span>)
+    <span class="syntax-keyword">if</span> result.hint:
+        self.report({<span class="syntax-string">&quot;WARNING&quot;</span>}, result.hint)
+    <span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;CANCELLED&quot;</span>}
+<span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;FINISHED&quot;</span>}</code></pre></figure>
+        <p>
+          Success means required host entry points were activated; verify actual page scripts and application state separately. Failed multi-instance preflight opens none. Failure after successful preflight can leave already opened instances, so overall failure does not imply no windows exist.
+        </p>
+        <details><summary>View all return-type fields</summary><figure class="code-block"><figcaption><span>WebWindowOpenResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-21" aria-label="Copy WebWindowOpenResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowOpenResult"><code id="sample-code-21">class WebWindowOpenResult (dataclass frozen slots):
+  __init__(ok: &#39;bool&#39;, window_key: &#39;str&#39;, state: &#39;WebWindowState | None&#39;, error: &#39;WebErrorKind | None&#39; = None, message: &#39;str&#39; = &#39;&#39;, hint: &#39;str | None&#39; = None, logical_window_key: &#39;str | None&#39; = None, instances: &#39;tuple[WebWindowInstance, ...]&#39; = ()) -&gt; None
+  ok: bool
+  window_key: str
+  state: WebWindowState | None
+  error: WebErrorKind | None = None
+  message: str = &#39;&#39;
+  hint: str | None = None
+  logical_window_key: str | None = None
+  instances: tuple[WebWindowInstance, ...] = ()</code></pre></figure><figure class="code-block"><figcaption><span>WebWindowInstance</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-22" aria-label="Copy WebWindowInstance">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowInstance"><code id="sample-code-22">class WebWindowInstance (dataclass frozen slots):
+  __init__(ok: &#39;bool&#39;, logical_window_key: &#39;str&#39;, window_key: &#39;str&#39;, state: &#39;WebWindowState | None&#39;, target_index: &#39;int&#39;, target: &#39;WebAreaSummary | None&#39;, action: &#39;WebWindowInstanceAction | None&#39; = None, error: &#39;WebErrorKind | None&#39; = None, message: &#39;str&#39; = &#39;&#39;) -&gt; None
+  ok: bool
+  logical_window_key: str
+  window_key: str
+  state: WebWindowState | None
+  target_index: int
+  target: WebAreaSummary | None
+  action: WebWindowInstanceAction | None = None
+  error: WebErrorKind | None = None
+  message: str = &#39;&#39;</code></pre></figure><figure class="code-block"><figcaption><span>WebAreaSummary</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-23" aria-label="Copy WebAreaSummary">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebAreaSummary"><code id="sample-code-23">class WebAreaSummary (dataclass frozen slots):
+  __init__(area_type: &#39;str | None&#39;, space_type: &#39;str | None&#39;, tree_type: &#39;str | None&#39;, is_current: &#39;bool&#39; = False) -&gt; None
+  area_type: str | None
+  space_type: str | None
+  tree_type: str | None
+  is_current: bool = False</code></pre></figure></details>
+        <ul class="check-list">
+          <li>
+            <code>ok</code>: true only if all instances succeed; do not inspect only the primary state.
+          </li>
+          <li>
+            <code>window_key / state</code>: real key and state of the primary instance; <code
+              >logical_window_key</code
+            >
+             is the logical group key.
+          </li>
+          <li>
+            <code>error / message / hint</code
+            >: failure category, overall message, and optional hint. For multiple instances, error uses the first available instance error category, while message describes the overall result. Check each instances entry’s message for its specific failure reason.
+          </li>
+          <li>
+            <code>instances</code>: per-instance ok, real key, state, target_index, and target summary. action may be opened, reused, or None. Inspect each result; state is not guaranteed on every item.
+          </li>
+          <li>
+            <code>target</code> The target summary includes area/space/tree types and is_current, not a Blender region object.
+          </li>
+        </ul>
+        <p>
+          Use returned real keys for multi-instance records. Do not construct them or assume restart stability. For complete toggle behavior, read <a href="articles/guide-entry-points.html">Choose how users open the interface</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="close" aria-label="close_window and close_windows">close_window and close_windows<a class="chapter-link" href="articles/api-api-windows.html#close" aria-label="close_window and close_windows section link">#</a></h2>
+        <p>
+          <code>plugin.close_window(window_key, *, reason="window_close")</code>
+           closes one real window; <code
+            >plugin.close_windows(logical_window_key, *,
+            reason="window_close")</code
+          >
+           closes the client's logical group. reason is a string normally left at its default. Both return WebWindowCloseResult.
+        </p>
+        <details><summary>View all return-type fields</summary><figure class="code-block"><figcaption><span>WebWindowCloseResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-24" aria-label="Copy WebWindowCloseResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowCloseResult"><code id="sample-code-24">class WebWindowCloseResult (dataclass frozen slots):
+  __init__(ok: &#39;bool&#39;, window_key: &#39;str&#39;, closed: &#39;bool&#39;, error: &#39;WebErrorKind | None&#39; = None, message: &#39;str&#39; = &#39;&#39;, hint: &#39;str | None&#39; = None, logical_window_key: &#39;str | None&#39; = None, instances: &#39;tuple[WebWindowCloseInstance, ...]&#39; = ()) -&gt; None
+  ok: bool
+  window_key: str
+  closed: bool
+  error: WebErrorKind | None = None
+  message: str = &#39;&#39;
+  hint: str | None = None
+  logical_window_key: str | None = None
+  instances: tuple[WebWindowCloseInstance, ...] = ()</code></pre></figure><figure class="code-block"><figcaption><span>WebWindowCloseInstance</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-25" aria-label="Copy WebWindowCloseInstance">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowCloseInstance"><code id="sample-code-25">class WebWindowCloseInstance (dataclass frozen slots):
+  __init__(ok: &#39;bool&#39;, logical_window_key: &#39;str&#39;, window_key: &#39;str&#39;, closed: &#39;bool&#39;, error: &#39;WebErrorKind | None&#39; = None, message: &#39;str&#39; = &#39;&#39;, hint: &#39;str | None&#39; = None) -&gt; None
+  ok: bool
+  logical_window_key: str
+  window_key: str
+  closed: bool
+  error: WebErrorKind | None = None
+  message: str = &#39;&#39;
+  hint: str | None = None</code></pre></figure></details>
+        <p>
+          Check ok before closed. <code>ok=True, closed=False</code>
+           may mean no registered window exists to close; <code>ok=False</code>
+           means closing failed. Do not treat it as not open and create another window. For groups, inspect each instance's ok, closed, error, message, and hint to catch partial failures.
+        </p>
+        <p>
+          Client ownership limits window keys. close_window neither interprets a group key as close-all nor closes other clients' windows. Closing does not dispose the whole client; disabling still requires <a href="articles/api-api-entry.html">Client cleanup</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="image-drag" aria-label="Add-on image dragging">Add-on image dragging<a class="chapter-link" href="articles/api-api-windows.html#image-drag" aria-label="Add-on image dragging section link">#</a></h2>
+        <p>
+          plugin.begin_drag(window_key, preview=..., mode="release") starts an image drag from a real window owned by this client. preview is a WebDragPreview; its local image is copied at the start. size and offset use CSS pixels, and opacity ranges from 0 to 1.
+        </p>
+        <details><summary>View all return-type fields</summary><figure class="code-block"><figcaption><span>WebDragPreview</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-26" aria-label="Copy WebDragPreview">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebDragPreview"><code id="sample-code-26">class WebDragPreview (dataclass frozen slots):
+  __init__(path: &#39;Path | str&#39;, size: &#39;tuple[float, float]&#39; = (180.0, 180.0), opacity: &#39;float&#39; = 0.65, offset: &#39;tuple[float, float]&#39; = (18.0, -18.0)) -&gt; None
+  path: Path | str
+  size: tuple[float, float] = (180.0, 180.0)
+  opacity: float = 0.65
+  offset: tuple[float, float] = (18.0, -18.0)</code></pre></figure><figure class="code-block"><figcaption><span>WebDragState</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-27" aria-label="Copy WebDragState">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebDragState"><code id="sample-code-27">class WebDragState (dataclass frozen slots):
+  __init__(drag_id: &#39;str&#39;, phase: &quot;Literal[&#39;dragging&#39;, &#39;dropped&#39;, &#39;cancelled&#39;]&quot;, target: &#39;WebDragTarget | None&#39; = None, reason: &#39;str&#39; = &#39;&#39;) -&gt; None
+  drag_id: str
+  phase: Literal[&#39;dragging&#39;, &#39;dropped&#39;, &#39;cancelled&#39;]
+  target: WebDragTarget | None = None
+  reason: str = &#39;&#39;</code></pre></figure><figure class="code-block"><figcaption><span>WebDragTarget</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-28" aria-label="Copy WebDragTarget">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebDragTarget"><code id="sample-code-28">class WebDragTarget (dataclass frozen slots):
+  __init__(window_pointer: &#39;int&#39;, area_pointer: &#39;int&#39;, area_type: &#39;str&#39;, x: &#39;float&#39;, y: &#39;float&#39;, over_web: &#39;bool&#39; = False, window_key: &#39;str | None&#39; = None, web_x: &#39;float | None&#39; = None, web_y: &#39;float | None&#39; = None, region_pointer: &#39;int | None&#39; = None) -&gt; None
+  window_pointer: int
+  area_pointer: int
+  area_type: str
+  x: float
+  y: float
+  over_web: bool = False
+  window_key: str | None = None
+  web_x: float | None = None
+  web_y: float | None = None
+  region_pointer: int | None = None</code></pre></figure></details>
+        <p>
+          release mode continues a left-button press that started in this Web window and is still held. It ends on release; starting after asynchronous preparation is rejected if the button is already released. click mode ends on the next left-button press. Esc, right-click, or window deactivation cancels it. Dragging stays within the original Blender window; cross-window and desktop dragging are not promised.
+        </p>
+        <p>
+          begin_drag returns WebDragState. Inspect it with plugin.drag_state(drag_id) or cancel it with plugin.cancel_drag(drag_id). phase is dragging, dropped, or cancelled; unknown or cleared identifiers return None. dropped means the gesture ended. Target acceptance, data copying, and Blender changes remain the add-on's responsibility.
+        </p>
+        <p>
+          target may be absent. x/y use physical pixels in the target editor content area, with a bottom-left origin. web_x/web_y use CSS pixels with a top-left origin. over_web indicates a Web hit; window_key and Web coordinates are provided only for this client's own Web windows. Window and area pointers are transient and must not be persisted.
+        </p>
+        <p>
+          Only one such drag can be active in the process. Each client retains its active or most recent terminal state, replaced by the next drag. Handle a terminal state once and stop polling to avoid duplicate business objects. Closing the owning window, reloading the host, switching files, or disposing the client cancels it and releases the preview. This API is separate from numeric page transforms and external file imports.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="browser" aria-label="WebBrowser and window state">WebBrowser and window state<a class="chapter-link" href="articles/api-api-windows.html#browser" aria-label="WebBrowser and window state section link">#</a></h2>
+        <p>
+          <code>plugin.browser(window_key)</code> Returns WebBrowser for a real window key. Obtaining controls does not prove the window exists; calls may still fail.
+        </p>
+        <figure class="code-block"><figcaption><span>WebBrowser</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-29" aria-label="Copy WebBrowser">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBrowser"><code id="sample-code-29">class WebBrowser (dataclass frozen slots):
+  back(self) -&gt; &#39;WebWindowState&#39;
+  forward(self) -&gt; &#39;WebWindowState&#39;
+  navigate(self, url: &#39;str&#39;) -&gt; &#39;WebWindowState&#39;
+  reload(self) -&gt; &#39;WebWindowState&#39;
+  state(self) -&gt; &#39;WebWindowState&#39;
+  stop(self) -&gt; &#39;WebWindowState&#39;</code></pre></figure>
+        <p>
+          state reads a snapshot; back/forward navigate history; reload reloads the page; stop stops loading rather than closing. navigate accepts a URL, but public navigation is frozen and is not a new remote-integration entry point.
+        </p>
+        <figure class="code-block"><figcaption><span>WebWindowState</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-30" aria-label="Copy WebWindowState">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowState"><code id="sample-code-30">class WebWindowState (dataclass frozen slots):
+  __init__(status: &#39;str&#39;, url: &#39;str | None&#39;, title: &#39;str | None&#39;, loading: &#39;bool&#39;, can_go_back: &#39;bool&#39;, can_go_forward: &#39;bool&#39;, error: &#39;WebErrorKind | None&#39;, message: &#39;str&#39;, hint: &#39;str | None&#39; = None) -&gt; None
+  status: str
+  url: str | None
+  title: str | None
+  loading: bool
+  can_go_back: bool
+  can_go_forward: bool
+  error: WebErrorKind | None
+  message: str
+  hint: str | None = None</code></pre></figure>
+        <p>
+          All methods return WebWindowState: status is a string; url/title may be None; loading indicates loading; can_go_back/can_go_forward describe history; error/message/hint describe failure. State reflects received events, not a promise that every script finished.
+        </p>
+        <p>
+          Browser controls may raise WebOperationError; also inspect error in returned state. For complete client signatures, see <a href="articles/api-api-entry.html">Framework entry points and lifecycle</a>. Do not replace public state with internal session access.
+        </p>
+      </section>
+      <div class="pager"><a href="articles/index.html#api">← All topics</a> <a href="articles/index.html">All topics →</a></div>
+      <p class="article-directory"><a href="articles/index.html#api">Back to API reference</a> · <a href="articles/index.html">All topics</a></p>
+    </article></div></main>
+        <aside id="page-toc" class="page-toc" aria-label="On this page" data-site-zh-aria-label="本页目录"></aside>
+      </div>
+      <footer>
+        <a href="articles/index.html" data-site-zh="文章索引">Article index</a>
+        <p>
+          Nexus UI Web <span data-site-zh="复用 Web 界面，扩展 Blender 工作流。">Reuse your Web UI. Extend your Blender workflow.</span>
+        </p>
+        <div>
+          <a href="#/guide/license" data-site-zh="许可与第三方归属">Licensing and third-party attribution</a><a href="#/guide/architecture" data-site-zh="深入原理">How it works</a><a href="#/map" data-site-zh="全部目录">All topics</a><a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/website" data-site-zh="网站源码">Website source</a>
+        </div>
+      </footer>
+    </div>
+    <noscript
+       data-site-zh="切换语言、搜索和交互演示需要启用 JavaScript。">Enable JavaScript to switch languages, search, and use the interactive demos.</noscript>
+  </body>
+</html>

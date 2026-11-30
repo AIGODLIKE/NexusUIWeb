@@ -1,0 +1,6 @@
+interface:
+  display_name: "Nexus UI Web"
+  short_description: "Create, extend, and recreate Blender add-on web interfaces."
+  default_prompt: "Use $nexus-ui-web to continue developing my existing Blender add-on with a web interface."
+policy:
+  allow_implicit_invocation: true

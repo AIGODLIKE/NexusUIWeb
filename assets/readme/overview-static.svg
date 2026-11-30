@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="880" viewBox="0 0 1920 880" role="img" aria-labelledby="title desc" lang="en">
+<title id="title">Nexus UI Web · Rendering &amp; interaction</title>
+<desc id="desc">Add-ons route calls through the active provider to Host and runtime sessions. CEF renders local pages. macOS hands off IOSurface Mach ports; Windows publishes texture handles and frame metadata. The native bridge imports frames for Blender drawing. Separate lanes show input, WebUI actions, and state or event updates.</desc>
+<defs>
+<marker id="B39AF5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1 8 5 1 9" fill="none" stroke="#B39AF5" stroke-width="1.6"/></marker>
+<marker id="78ACF8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1 8 5 1 9" fill="none" stroke="#78ACF8" stroke-width="1.6"/></marker>
+<marker id="5ED5D0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1 8 5 1 9" fill="none" stroke="#5ED5D0" stroke-width="1.6"/></marker>
+<marker id="8ED6B0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1 8 5 1 9" fill="none" stroke="#8ED6B0" stroke-width="1.6"/></marker>
+<marker id="F2B47D" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1 8 5 1 9" fill="none" stroke="#F2B47D" stroke-width="1.6"/></marker>
+<radialGradient id="wash"><stop stop-color="#1B2944" stop-opacity="0.5"/><stop offset="1" stop-color="#0A101C" stop-opacity="0"/></radialGradient></defs>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif}
+.packet{pointer-events:none}
+
+</style>
+<rect x="0" y="0" width="1920" height="880" rx="22" fill="#0A101C" stroke="#253044"/>
+<ellipse cx="915" cy="220" rx="870" ry="360" fill="url(#wash)"/>
+<text x="48" y="65" font-size="42" fill="#E8EDF6" font-weight="650" text-anchor="start">Nexus UI Web</text>
+<text x="371" y="65" font-size="36" fill="#A9BCD5" font-weight="500" text-anchor="start">Rendering &amp; interaction</text>
+<text x="49" y="102" font-size="23" fill="#A5B4C9" font-weight="400" text-anchor="start">From add-on declarations to browser frames inside Blender — with input and data flowing back.</text>
+<text x="1873" y="59" font-size="18" fill="#8094AF" font-weight="500" text-anchor="end">ARCHITECTURE</text>
+<text x="1873" y="91" font-size="16" fill="#8094AF" font-weight="400" text-anchor="end">LOCAL WEB / NATIVE FRAMES</text>
+<rect x="40" y="138" width="240" height="408" rx="14" fill="#0D1522" stroke="#253349"/>
+<text x="60" y="174" font-size="19" fill="#B39AF5" font-weight="600" text-anchor="start">01</text>
+<text x="99" y="174" font-size="22" fill="#CFD9E8" font-weight="600" text-anchor="start">ADD-ONS</text>
+<path d="M60 189 H260" stroke="#B39AF5" opacity="0.22"/>
+<rect x="320" y="138" width="300" height="408" rx="14" fill="#0D1522" stroke="#253349"/>
+<text x="340" y="174" font-size="19" fill="#78ACF8" font-weight="600" text-anchor="start">02</text>
+<text x="379" y="174" font-size="22" fill="#CFD9E8" font-weight="600" text-anchor="start">HOST CONTROL</text>
+<path d="M340 189 H600" stroke="#78ACF8" opacity="0.22"/>
+<rect x="660" y="138" width="300" height="408" rx="14" fill="#0D1522" stroke="#253349"/>
+<text x="680" y="174" font-size="19" fill="#5ED5D0" font-weight="600" text-anchor="start">03</text>
+<text x="719" y="174" font-size="22" fill="#CFD9E8" font-weight="600" text-anchor="start">WEB RENDERING</text>
+<path d="M680 189 H940" stroke="#5ED5D0" opacity="0.22"/>
+<rect x="1000" y="138" width="390" height="408" rx="14" fill="#0D1522" stroke="#253349"/>
+<text x="1020" y="174" font-size="19" fill="#8ED6B0" font-weight="600" text-anchor="start">04</text>
+<text x="1059" y="174" font-size="22" fill="#CFD9E8" font-weight="600" text-anchor="start">FRAME HANDOFF</text>
+<path d="M1020 189 H1370" stroke="#8ED6B0" opacity="0.22"/>
+<rect x="1430" y="138" width="450" height="408" rx="14" fill="#0D1522" stroke="#253349"/>
+<text x="1450" y="174" font-size="19" fill="#F2B47D" font-weight="600" text-anchor="start">05</text>
+<text x="1489" y="174" font-size="22" fill="#CFD9E8" font-weight="600" text-anchor="start">IMPORT &amp; DRAW</text>
+<path d="M1450 189 H1860" stroke="#F2B47D" opacity="0.22"/>
+<path id="route-0" d="M256 270 C301 270 305 247 344 247" pathLength="100" fill="none" stroke="#B39AF5" stroke-width="2" opacity="0.55" marker-end="url(#B39AF5)"/>
+<path id="route-1" d="M256 404 C304 404 299 257 344 257" pathLength="100" fill="none" stroke="#B39AF5" stroke-width="2" opacity="0.55" marker-end="url(#B39AF5)"/>
+<path id="route-2" d="M470 286 V318" pathLength="100" fill="none" stroke="#78ACF8" stroke-width="2" opacity="0.55" marker-end="url(#78ACF8)"/>
+<path id="route-3" d="M470 396 V428" pathLength="100" fill="none" stroke="#78ACF8" stroke-width="2" opacity="0.55" marker-end="url(#78ACF8)"/>
+<path id="route-4" d="M596 467 H628 Q640 467 640 455 V259 Q640 247 652 247 H684" pathLength="100" fill="none" stroke="#78ACF8" stroke-width="2" opacity="0.55" marker-end="url(#78ACF8)"/>
+<path id="route-5" d="M810 286 V318" pathLength="100" fill="none" stroke="#5ED5D0" stroke-width="2" opacity="0.55" marker-end="url(#5ED5D0)"/>
+<path id="route-6" d="M810 396 V428" pathLength="100" fill="none" stroke="#5ED5D0" stroke-width="2" opacity="0.55" marker-end="url(#5ED5D0)"/>
+<path id="route-7" d="M936 467 H968 Q980 467 980 455 V294 Q980 282 992 282 H1024" pathLength="100" fill="none" stroke="#8ED6B0" stroke-width="2" opacity="0.55" marker-end="url(#8ED6B0)"/>
+<path id="route-8" d="M936 478 H992 Q1008 478 1008 462 V448 H1024" pathLength="100" fill="none" stroke="#8ED6B0" stroke-width="2" opacity="0.55" marker-end="url(#8ED6B0)"/>
+<path id="route-9" d="M1366 282 H1454" pathLength="100" fill="none" stroke="#8ED6B0" stroke-width="2" opacity="0.55" marker-end="url(#8ED6B0)"/>
+<path id="route-10" d="M1366 448 H1454" pathLength="100" fill="none" stroke="#8ED6B0" stroke-width="2" opacity="0.55" marker-end="url(#8ED6B0)"/>
+<path id="route-11" d="M1628 282 H1635 Q1645 282 1645 294 V344 Q1645 356 1660 356" pathLength="100" fill="none" stroke="#F2B47D" stroke-width="2" opacity="0.55" marker-end="url(#F2B47D)"/>
+<path id="route-12" d="M1628 448 H1635 Q1645 448 1645 436 V395 Q1645 383 1660 383" pathLength="100" fill="none" stroke="#F2B47D" stroke-width="2" opacity="0.55" marker-end="url(#F2B47D)"/>
+<rect x="64" y="226" width="192" height="88" rx="12" fill="#111B2B" stroke="#B39AF555"/>
+<path d="M65 244 V296" stroke="#B39AF5" stroke-width="3"/>
+<text x="82" y="258" font-size="28" fill="#B39AF5" font-weight="600" text-anchor="start">Add-on A</text>
+<text x="82" y="286" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">Embedded copy</text>
+<rect x="64" y="360" width="192" height="88" rx="12" fill="#111B2B" stroke="#B39AF555"/>
+<path d="M65 378 V430" stroke="#B39AF5" stroke-width="3"/>
+<text x="82" y="392" font-size="28" fill="#B39AF5" font-weight="600" text-anchor="start">Add-on B</text>
+<text x="82" y="420" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">Embedded copy</text>
+<text x="160" y="499" font-size="19" fill="#B6A8E4" font-weight="400" text-anchor="middle">bind · open_window</text>
+<rect x="344" y="208" width="252" height="78" rx="12" fill="#111B2B" stroke="#78ACF855"/>
+<path d="M345 226 V268" stroke="#78ACF8" stroke-width="3"/>
+<text x="362" y="240" font-size="26" fill="#78ACF8" font-weight="600" text-anchor="start">Active Provider</text>
+<text x="362" y="268" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">Election · call routing</text>
+<rect x="344" y="318" width="252" height="78" rx="12" fill="#111B2B" stroke="#78ACF855"/>
+<path d="M345 336 V378" stroke="#78ACF8" stroke-width="3"/>
+<text x="362" y="350" font-size="27" fill="#78ACF8" font-weight="600" text-anchor="start">Host</text>
+<text x="362" y="378" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">Area · window lifecycle</text>
+<rect x="344" y="428" width="252" height="78" rx="12" fill="#111B2B" stroke="#78ACF855"/>
+<path d="M345 446 V488" stroke="#78ACF8" stroke-width="3"/>
+<text x="362" y="460" font-size="25" fill="#78ACF8" font-weight="600" text-anchor="start">Runtime Session</text>
+<text x="362" y="488" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">Sessions · leases · slots</text>
+<rect x="684" y="208" width="252" height="78" rx="12" fill="#111B2B" stroke="#5ED5D055"/>
+<path d="M685 226 V268" stroke="#5ED5D0" stroke-width="3"/>
+<text x="702" y="240" font-size="27" fill="#5ED5D0" font-weight="600" text-anchor="start">Local web app</text>
+<text x="702" y="268" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">HTML · CSS · JS</text>
+<rect x="684" y="318" width="252" height="78" rx="12" fill="#111B2B" stroke="#5ED5D055"/>
+<path d="M685 336 V378" stroke="#5ED5D0" stroke-width="3"/>
+<text x="702" y="350" font-size="27" fill="#5ED5D0" font-weight="600" text-anchor="start">Chromium</text>
+<text x="702" y="378" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">Layout &amp; compositing</text>
+<rect x="684" y="428" width="252" height="78" rx="12" fill="#111B2B" stroke="#5ED5D055"/>
+<path d="M685 446 V488" stroke="#5ED5D0" stroke-width="3"/>
+<text x="702" y="460" font-size="23" fill="#5ED5D0" font-weight="600" text-anchor="start">CEF offscreen</text>
+<text x="702" y="488" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">GPU frame output</text>
+<rect x="1024" y="232" width="342" height="100" rx="12" fill="#111B2B" stroke="#8ED6B055"/>
+<path d="M1025 250 V314" stroke="#8ED6B0" stroke-width="3"/>
+<text x="1042" y="264" font-size="27" fill="#8ED6B0" font-weight="600" text-anchor="start">macOS · IOSurface</text>
+<text x="1042" y="292" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">Mach port · Frame Broker</text>
+<text x="1042" y="317" font-size="19" fill="#B6C3D6" font-weight="400" text-anchor="start">Endpoint registration &amp; lookup</text>
+<rect x="1024" y="398" width="342" height="100" rx="12" fill="#111B2B" stroke="#8ED6B055"/>
+<path d="M1025 416 V480" stroke="#8ED6B0" stroke-width="3"/>
+<text x="1042" y="430" font-size="27" fill="#8ED6B0" font-weight="600" text-anchor="start">Windows · D3D11</text>
+<text x="1042" y="458" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">Texture handles + metadata</text>
+<text x="1042" y="483" font-size="19" fill="#B6C3D6" font-weight="400" text-anchor="start">Shared descriptor + handle token</text>
+<text x="1195" y="363" font-size="20" fill="#8197AF" font-weight="400" text-anchor="middle">Platform-specific frame transport</text>
+<rect x="1454" y="232" width="174" height="100" rx="12" fill="#111B2B" stroke="#F2B47D55"/>
+<path d="M1455 250 V314" stroke="#F2B47D" stroke-width="3"/>
+<text x="1472" y="264" font-size="28" fill="#F2B47D" font-weight="600" text-anchor="start">Metal</text>
+<text x="1472" y="292" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">Texture import</text>
+<rect x="1454" y="398" width="174" height="100" rx="12" fill="#111B2B" stroke="#F2B47D55"/>
+<path d="M1455 416 V480" stroke="#F2B47D" stroke-width="3"/>
+<text x="1472" y="428" font-size="24" fill="#F2B47D" font-weight="600" text-anchor="start">Vulkan /</text>
+<text x="1472" y="455" font-size="24" fill="#F2B47D" font-weight="600" text-anchor="start">OpenGL</text>
+<text x="1472" y="482" font-size="19" fill="#B6C3D6" font-weight="400" text-anchor="start">Texture import</text>
+<rect x="1660" y="318" width="196" height="104" rx="12" fill="#111B2B" stroke="#F2B47D55"/>
+<path d="M1661 336 V404" stroke="#F2B47D" stroke-width="3"/>
+<text x="1678" y="350" font-size="29" fill="#F2B47D" font-weight="600" text-anchor="start">Blender</text>
+<text x="1678" y="378" font-size="20" fill="#B6C3D6" font-weight="400" text-anchor="start">GPU draw handler</text>
+<text x="1678" y="403" font-size="19" fill="#B6C3D6" font-weight="400" text-anchor="start">Editor compositing</text>
+<rect x="40" y="572" width="1840" height="220" rx="14" fill="#0D1522" stroke="#253349"/>
+<text x="64" y="607" font-size="22" fill="#E0E7F2" font-weight="600" text-anchor="start">INPUT &amp; DATA LOOPS</text>
+<text x="1856" y="607" font-size="20" fill="#8CA2BB" font-weight="400" text-anchor="end">WebUI actions and state: trusted local pages only</text>
+<rect x="64" y="627" width="410" height="40" rx="7" fill="#101A28" stroke="#F2B47D44"/>
+<text x="80" y="654" font-size="23" fill="#DFE7F3" font-weight="400" text-anchor="start">Blender: pointer · keyboard · IME</text>
+<rect x="760" y="627" width="400" height="40" rx="7" fill="#101A28" stroke="#F2B47D44"/>
+<text x="776" y="654" font-size="23" fill="#DFE7F3" font-weight="400" text-anchor="start">Host input routing</text>
+<rect x="1440" y="627" width="416" height="40" rx="7" fill="#101A28" stroke="#F2B47D44"/>
+<text x="1456" y="654" font-size="23" fill="#DFE7F3" font-weight="400" text-anchor="start">CEF browser events</text>
+<path id="route-13" d="M474 647 H760" pathLength="100" fill="none" stroke="#F2B47D" stroke-width="2" opacity="0.55" marker-end="url(#F2B47D)"/>
+<path id="route-14" d="M1160 647 H1440" pathLength="100" fill="none" stroke="#F2B47D" stroke-width="2" opacity="0.55" marker-end="url(#F2B47D)"/>
+<rect x="64" y="681" width="410" height="40" rx="7" fill="#101A28" stroke="#B39AF544"/>
+<text x="80" y="708" font-size="23" fill="#DFE7F3" font-weight="400" text-anchor="start">Add-on Python / Blender actions</text>
+<rect x="760" y="681" width="400" height="40" rx="7" fill="#101A28" stroke="#B39AF544"/>
+<text x="776" y="708" font-size="23" fill="#DFE7F3" font-weight="400" text-anchor="start">WebUI request dispatch</text>
+<rect x="1440" y="681" width="416" height="40" rx="7" fill="#101A28" stroke="#B39AF544"/>
+<text x="1456" y="708" font-size="23" fill="#DFE7F3" font-weight="400" text-anchor="start">Page SDK: action.call</text>
+<path id="route-15" d="M760 701 H474" pathLength="100" fill="none" stroke="#B39AF5" stroke-width="2" opacity="0.55" marker-end="url(#B39AF5)"/>
+<path id="route-16" d="M1440 701 H1160" pathLength="100" fill="none" stroke="#B39AF5" stroke-width="2" opacity="0.55" marker-end="url(#B39AF5)"/>
+<rect x="64" y="735" width="410" height="40" rx="7" fill="#101A28" stroke="#5ED5D044"/>
+<text x="80" y="762" font-size="23" fill="#DFE7F3" font-weight="400" text-anchor="start">Blender state / add-on events</text>
+<rect x="760" y="735" width="400" height="40" rx="7" fill="#101A28" stroke="#5ED5D044"/>
+<text x="776" y="762" font-size="23" fill="#DFE7F3" font-weight="400" text-anchor="start">WebUI state &amp; event push</text>
+<rect x="1440" y="735" width="416" height="40" rx="7" fill="#101A28" stroke="#5ED5D044"/>
+<text x="1456" y="762" font-size="23" fill="#DFE7F3" font-weight="400" text-anchor="start">Page subscriptions → UI updates</text>
+<path id="route-17" d="M474 755 H760" pathLength="100" fill="none" stroke="#5ED5D0" stroke-width="2" opacity="0.55" marker-end="url(#5ED5D0)"/>
+<path id="route-18" d="M1160 755 H1440" pathLength="100" fill="none" stroke="#5ED5D0" stroke-width="2" opacity="0.55" marker-end="url(#5ED5D0)"/>
+<text x="50" y="831" font-size="18" fill="#7389A5" font-weight="600" text-anchor="start">READ THE FLOW</text>
+<path d="M220 824 h32" stroke="#B39AF5" stroke-width="3"/>
+<text x="264" y="831" font-size="19" fill="#A9B9CE" font-weight="400" text-anchor="start">Calls / actions</text>
+<path d="M498 824 h32" stroke="#78ACF8" stroke-width="3"/>
+<text x="542" y="831" font-size="19" fill="#A9B9CE" font-weight="400" text-anchor="start">Host control</text>
+<path d="M792 824 h32" stroke="#8ED6B0" stroke-width="3"/>
+<text x="836" y="831" font-size="19" fill="#A9B9CE" font-weight="400" text-anchor="start">Frame delivery</text>
+<path d="M1038 824 h32" stroke="#F2B47D" stroke-width="3"/>
+<text x="1082" y="831" font-size="19" fill="#A9B9CE" font-weight="400" text-anchor="start">Draw / input</text>
+<path d="M1332 824 h32" stroke="#5ED5D0" stroke-width="3"/>
+<text x="1376" y="831" font-size="19" fill="#A9B9CE" font-weight="400" text-anchor="start">State updates</text>
+<text x="50" y="859" font-size="18" fill="#7F94AF" font-weight="400" text-anchor="start">Window setup and per-frame drawing are separate. Moving packets indicate direction, not latency or throughput.</text>
+</svg>

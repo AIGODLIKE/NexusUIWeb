@@ -1,0 +1,357 @@
+"""Panel-facing state and actions for the runtime downloader controller."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+from .controller_contracts import RuntimeServiceGateway
+from .job_runtime import (
+    DownloaderTrigger,
+    JobSnapshot,
+    PanelEventResult,
+)
+from .model import ErrorCode, TaskStatus, WorkStage
+from .panel import PanelModel, PanelState, build_panel_model, panel_contains, panel_hit_button
+
+if TYPE_CHECKING:
+    from .controller import DownloaderController
+
+
+class PanelSession:
+    """Owns the in-memory panel view state for one downloader controller."""
+
+    def __init__(
+        self,
+        host: DownloaderController,
+        *,
+        services: RuntimeServiceGateway,
+        monotonic: Callable[[], float],
+    ) -> None:
+        self._host = host
+        self._services = services
+        self._monotonic = monotonic
+        self._panel_area: tuple[int, int] | None = None
+        self._visible = True
+        self._pressed_button: str | None = None
+        self._hovered_button: str | None = None
+        self._eta_samples: list[tuple[float, int]] = []
+
+    @property
+    def visible(self) -> bool:
+        """Return whether the card is currently shown."""
+
+        return self._visible
+
+    @property
+    def drawing(self) -> bool:
+        """Return whether the card currently owns a live draw area."""
+
+        return self._visible and self._panel_area is not None
+
+    def _place(self, trigger: DownloaderTrigger) -> None:
+        """Place the card in a currently valid Blender window/area."""
+
+        self._panel_area = (trigger.window_pointer, trigger.area_pointer)
+
+    def _clear_area(self) -> None:
+        """Forget an area that is no longer eligible to host the card."""
+
+        self._panel_area = None
+
+    def refresh_for_bindings(self) -> None:
+        """Reconcile plugin bindings, prompt state, and a live Blender draw area."""
+
+        host = self._host
+        has_bindings = self._services.has_active_plugin_bindings()
+        if self._clear_inactive_prompt(has_bindings):
+            return
+        if not host._binding_observed:
+            return
+        self._refresh_prompt_state(has_bindings)
+        if not host._prompt_pending and host.active_job_id is None and host.update_target is None:
+            host._panel_target_pending = False
+            self._clear_area()
+            return
+        if not self._visible:
+            host._panel_target_pending = False
+            return
+        self._refresh_area()
+
+    def reopen_for_runtime_requirement(self) -> None:
+        """Allow a newly confirmed runtime-package incident to show the card."""
+
+        self._visible = True
+        self._hovered_button = None
+        self._pressed_button = None
+
+    def _clear_inactive_prompt(self, has_bindings: bool) -> bool:
+        host = self._host
+        if has_bindings or host.active_job_id is not None:
+            return False
+        host._binding_observed = False
+        host._prompt_pending = False
+        host._panel_target_pending = False
+        host._updates.clear_offer()
+        self._clear_area()
+        return True
+
+    def _refresh_prompt_state(self, has_bindings: bool) -> None:
+        host = self._host
+        if host.active_job_id is not None:
+            return
+        if host._recovery.has_work:
+            host._prompt_pending = False
+            return
+        host._prompt_pending = (
+            host._runtime_package_repair_required()
+            and has_bindings
+            and (host._prompt_pending or not host._startup_prompt_consumed)
+        )
+
+    def _refresh_area(self) -> None:
+        host = self._host
+        current = self._panel_area
+        if current is not None and self._services.panel_frame(*current) is not None:
+            self._accept_area()
+            return
+        trigger = self._services.preferred_panel_trigger()
+        if trigger is None or self._services.panel_frame(trigger.window_pointer, trigger.area_pointer) is None:
+            host._panel_target_pending = True
+            self._clear_area()
+            return
+        self._place(trigger)
+        self._accept_area()
+
+    def _accept_area(self) -> None:
+        host = self._host
+        if self._panel_area is None:
+            return
+        if not self._services.ensure_panel_interaction(self._panel_area[0]):
+            host._panel_target_pending = True
+            self._clear_area()
+            return
+        host._panel_target_pending = False
+        if host._prompt_pending:
+            host._startup_prompt_consumed = True
+
+    def state(self) -> PanelState | None:
+        """Return the effective panel view, or None when no card should show."""
+
+        if self._panel_area is None:
+            return None
+        host = self._host
+        if host._prompt_pending:
+            return self._prompt_state()
+        update_target = host.update_target
+        if update_target is not None:
+            return self._update_state(update_target.size_bytes)
+        job_id = host.active_job_id
+        if job_id is None:
+            return None
+        return self._job_state(job_id)
+
+    def _prompt_state(self) -> PanelState:
+        host = self._host
+        prompt_error = host._prompt_error
+        assert self._panel_area is not None
+        return PanelState(
+            status=TaskStatus.PROMPT,
+            stage=WorkStage.NONE,
+            error_code=prompt_error[0] if prompt_error is not None else None,
+            error_message=prompt_error[1] if prompt_error is not None else None,
+            source=None,
+            downloaded_bytes=0,
+            total_bytes=None,
+            speed_bytes_per_second=0.0,
+            eta_seconds=None,
+            offline_override=host._prompt_offline_override,
+            download_cache_present=host.download_cache_present(),
+            visible=self._visible,
+            window_pointer=self._panel_area[0],
+            area_pointer=self._panel_area[1],
+            hovered_button=self._hovered_button,
+            pressed_button=self._pressed_button,
+        )
+
+    def _update_state(self, size_bytes: int) -> PanelState:
+        assert self._panel_area is not None
+        return PanelState(
+            status=TaskStatus.UPDATE_AVAILABLE,
+            stage=WorkStage.NONE,
+            error_code=None,
+            error_message=None,
+            source=None,
+            downloaded_bytes=0,
+            total_bytes=size_bytes,
+            speed_bytes_per_second=0.0,
+            eta_seconds=None,
+            offline_override=False,
+            download_cache_present=False,
+            visible=self._visible,
+            window_pointer=self._panel_area[0],
+            area_pointer=self._panel_area[1],
+            hovered_button=self._hovered_button,
+            pressed_button=self._pressed_button,
+            update_version_unknown=self._host._updates.version_unknown,
+            current_runtime_version=self._host._updates.current_version,
+            target_runtime_version=(
+                None if self._host._updates.target is None else self._host._updates.target.runtime_release_version
+            ),
+        )
+
+    def _job_state(self, job_id: str) -> PanelState:
+        host = self._host
+        assert self._panel_area is not None
+        snapshot = host._job_snapshot(job_id)
+        error_code = (
+            ErrorCode.IN_USE
+            if snapshot.status is TaskStatus.WAITING
+            and snapshot.stage is WorkStage.NONE
+            and host.waiting_for_runtime_release(job_id)
+            else snapshot.error_code
+        )
+        return PanelState(
+            status=snapshot.status,
+            stage=snapshot.stage,
+            error_code=error_code,
+            error_message=snapshot.error_message,
+            failure_reason=snapshot.failure_reason,
+            failure_location=snapshot.failure_location,
+            failure_remaining=snapshot.failure_remaining,
+            macos_approval_pending=host._install_orchestrator.waiting_for_macos_approval(job_id),
+            source=snapshot.source,
+            downloaded_bytes=snapshot.downloaded_bytes,
+            total_bytes=snapshot.total_bytes,
+            speed_bytes_per_second=snapshot.speed_bytes_per_second,
+            eta_seconds=self._track_eta(snapshot),
+            offline_override=False,
+            download_cache_present=(
+                not snapshot.worker_alive
+                and snapshot.status in (TaskStatus.PAUSED, TaskStatus.ERROR)
+                and host.download_cache_present()
+            ),
+            visible=self._visible,
+            window_pointer=self._panel_area[0],
+            area_pointer=self._panel_area[1],
+            hovered_button=self._hovered_button,
+            pressed_button=self._pressed_button,
+        )
+
+    def event(self, *, window_pointer: int, area_pointer: int, x: float, y: float, kind: str) -> PanelEventResult:
+        """Handle one mouse event inside the card; returns the consumption result."""
+
+        view = self.state()
+        if view is None or not view.visible:
+            self._clear_pressed_button(kind)
+            return PanelEventResult(consumed=False)
+        if (window_pointer, area_pointer) != (view.window_pointer, view.area_pointer):
+            self._clear_pressed_button(kind)
+            return PanelEventResult(consumed=False)
+        frame = self._services.panel_frame(window_pointer, area_pointer)
+        if frame is None:
+            self._clear_pressed_button(kind)
+            return PanelEventResult(consumed=False)
+        model = build_panel_model(
+            view,
+            scale=frame.scale,
+            offset_x=frame.offset_x,
+            chinese=self._services.panel_uses_chinese(),
+            measure=lambda text, size: self._services.measure_panel_text(text, int(size * frame.scale)),
+        )
+        if not panel_contains(model, x, y):
+            self._clear_pressed_button(kind)
+            return PanelEventResult(consumed=False)
+        if kind == "move":
+            self._hovered_button = panel_hit_button(model, x, y)
+            return PanelEventResult(consumed=True)
+        if kind in {"press", "consume"}:
+            self._record_pointer_press(model, x=x, y=y, kind=kind)
+            return PanelEventResult(consumed=True)
+        if kind == "release":
+            button = panel_hit_button(model, x, y)
+            pressed = self._pressed_button
+            self._pressed_button = None
+            if pressed is not None and pressed == button and button is not None:
+                return self._release_action(button, view)
+            return PanelEventResult(consumed=True)
+        return PanelEventResult(consumed=kind == "wheel")
+
+    def _release_action(self, button: str, view: PanelState) -> PanelEventResult:
+        if button == "open_location_action":
+            return PanelEventResult(consumed=True, open_location=view.failure_location)
+        if button == "details_action":
+            return PanelEventResult(consumed=True, copy_error=view.error_message)
+        return PanelEventResult(consumed=True, open_zip_picker=self._activate(button))
+
+    def _clear_pressed_button(self, kind: str) -> None:
+        if kind in {"press", "release", "consume"}:
+            self._pressed_button = None
+
+    def _record_pointer_press(self, model: PanelModel, *, x: float, y: float, kind: str) -> None:
+        self._pressed_button = panel_hit_button(model, x, y) if kind == "press" else None
+
+    def _activate(self, key: str) -> bool:
+        """Execute one confirmed button click and report whether to open the ZIP picker."""
+
+        host = self._host
+        if key == "close":
+            return self._close()
+        if key == "download_action":
+            host.request_download()
+            return False
+        if key == "update_action":
+            host.request_compatible_update()
+            return False
+        if key == "later_action":
+            host.dismiss_compatible_update()
+            return False
+        if key == "clear_cache_action":
+            host.clear_download_cache()
+            return False
+        if key == "pause_action":
+            host._pause_active_job()
+            return False
+        if key == "resume_action":
+            host._resume_active_job()
+            return False
+        if key in ("local_action", "reselect_action"):
+            return True
+        if key == "retry_action":
+            host._retry_active_job()
+        return False
+
+    def _close(self) -> bool:
+        host = self._host
+        host._cancel_macos_approval()
+        if host.update_target is not None:
+            host.dismiss_compatible_update()
+        else:
+            self._visible = False
+        self._hovered_button = None
+        return False
+
+    def _track_eta(self, snapshot: JobSnapshot) -> float | None:
+        downloading = (
+            snapshot.worker_alive
+            and snapshot.status is TaskStatus.RUNNING
+            and snapshot.stage is WorkStage.DOWNLOAD
+            and snapshot.total_bytes is not None
+        )
+        if not downloading:
+            self._eta_samples = []
+            return None
+        now = self._monotonic()
+        self._eta_samples.append((now, snapshot.downloaded_bytes))
+        cutoff = now - 5.0
+        self._eta_samples = [sample for sample in self._eta_samples if sample[0] >= cutoff]
+        first_time, _first_bytes = self._eta_samples[0]
+        if now - first_time < 3.0 or snapshot.speed_bytes_per_second <= 0 or snapshot.total_bytes is None:
+            return None
+        remaining = snapshot.total_bytes - snapshot.downloaded_bytes
+        if remaining <= 0:
+            return None
+        return remaining / snapshot.speed_bytes_per_second
+
+
+__all__ = ["PanelSession"]

@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="../index.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Find public operations and lifecycle handling after obtaining the page bridge."
+    />
+    <meta property="og:title" content="Connection, actions, state, and events · Nexus UI Web" />
+    <meta
+      property="og:description"
+      content="Find public operations and lifecycle handling after obtaining the page bridge."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <title>Connection, actions, state, and events · Nexus UI Web</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <script src="locales/en.js?v=4786d25bffa8d45e"></script>
+    <script src="shared/i18n.js?v=35a2b39a4a8588e2"></script>
+    <script src="shared/theme.js?v=2a200db5ee334c32"></script>
+    <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
+    <link rel="stylesheet" href="shared/site.css?v=f5e603117dfb64b3" />
+    <link rel="stylesheet" href="shared/document.css?v=2350014315fe390b" />
+    <link rel="stylesheet" href="pages/home/home.css?v=47c1ff7c8500a3a0" />
+    <link rel="stylesheet" href="pages/ai/ai.css?v=0cf7dc18c1affe83" />
+    <link rel="stylesheet" href="demos/blender/lab.css?v=e8bfc8c652457863" />
+    <link
+      rel="stylesheet"
+      href="demos/blender/floating.css?v=215a65d338ae5591"
+    />
+    <script src="content/product.js?v=c3d8543af8a3a685" defer></script>
+    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
+    <script src="pages/ai/ai.js?v=a6bc45ac576b3320" defer></script>
+    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script
+      src="content/generated/starter-sources.js?v=cc07a1aeafab1d28"
+      defer
+    ></script>
+    <script
+      src="content/generated/api-sources.js?v=74d1aa6b84cce912"
+      defer
+    ></script>
+    <script src="shared/document.js?v=2354688533131e70" defer></script>
+    <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
+    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
+    <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
+    <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
+    <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
+    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script
+      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      defer
+    ></script>
+    <script src="content/faq/open.js?v=7c98ea03a1864cfe" defer></script>
+    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
+    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
+    <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
+    <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
+    <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
+    <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
+    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
+    <script
+      src="content/guides/architecture.js?v=16e48e1f3adea8c5"
+      defer
+    ></script>
+    <script src="content/guides/security.js?v=76d4cefe6d056104" defer></script>
+    <script src="content/guides/license.js?v=4f8e060aae988802" defer></script>
+    <script src="content/guides/overview.js?v=0522604b58c39ed9" defer></script>
+    <script
+      src="content/guides/requirements.js?v=88e9aaee21f6e711"
+      defer
+    ></script>
+    <script src="content/guides/obtain.js?v=c45e662c6e7b40f4" defer></script>
+    <script src="content/guides/runtime.js?v=60acaa5f5a1860af" defer></script>
+    <script
+      src="content/guides/first-addon.js?v=7f2fd273512e2812"
+      defer
+    ></script>
+    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
+    <script
+      defer
+      src="content/guides/entry-points.js?v=a8420bdca8d6b410"
+    ></script>
+    <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
+    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script
+      defer
+      src="content/guides/transparent.js?v=f7ef7c5272188b14"
+    ></script>
+    <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
+    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script
+      defer
+      src="content/guides/action-state.js?v=5a939c095cea0adf"
+    ></script>
+    <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
+    <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
+    <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
+    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script
+      defer
+      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+    ></script>
+    <script
+      defer
+      src="content/guides/file-export.js?v=0239acfcd60a8ed4"
+    ></script>
+    <script defer src="content/guides/frontend.js?v=aaae7375240275a9"></script>
+    <script
+      defer
+      src="content/guides/page-resources.js?v=b0c532fdfa6739e7"
+    ></script>
+    <script defer src="content/guides/preview.js?v=c17ecde954e195a2"></script>
+    <script defer src="content/guides/develop.js?v=a4d6bc62efc7add8"></script>
+    <script
+      defer
+      src="content/guides/compatibility.js?v=dab56b3b4ba9def4"
+    ></script>
+    <script defer src="content/guides/package.js?v=bcb9e18c7d510767"></script>
+    <script src="shared/search.js?v=ef454037240f246a" defer></script>
+    <script src="demos/blender/renderer.js?v=8bc9c23b21c3c399" defer></script>
+    <script src="demos/blender/floating.js?v=3fc9e10ad24161a5" defer></script>
+    <script src="demos/blender/layout.js?v=4e31297031537782" defer></script>
+    <script
+      src="demos/blender/viewport-controls.js?v=e9ad888fb7bbdbe4"
+      defer
+    ></script>
+    <script src="demos/blender/lab.js?v=a6fbfa77443414ba" defer></script>
+    <script
+      src="pages/home/hero-animation.js?v=4101abb084f79d21"
+      defer
+    ></script>
+    <script src="pages/home/home.js?v=9392c13e1e6ddce0" defer></script>
+    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
+    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
+    <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
+    <script src="app.js?v=1a510e45a8f589d5" defer></script>
+  </head>
+  <body data-route="/api/api-page-core" data-page="article">
+    <a class="skip" href="articles/api-api-page-core.html#main" data-site-zh="跳到正文">Skip to content</a>
+    <div id="copy-status" class="sr-only" role="status"></div>
+    <dialog id="support-dialog" aria-labelledby="support-title">
+      <div class="support-card">
+        <form method="dialog">
+          <button class="support-close" aria-label="Close " data-site-zh-aria-label="关闭" autofocus>×</button>
+        </form>
+        <div class="support-mark" aria-hidden="true">♥︎</div>
+        <h2 id="support-title" data-site-zh="赞助 Blender">Support Blender</h2>
+        <div class="support-message">
+          <p lang="zh-CN" translate="no">虽然我们也在面临生存的挑战，但我们希望你能将这份慷慨捐赠给Blender官方。</p>
+          <p lang="en" translate="no">Although we ourselves are also struggling to survive, we hope you can donate this generous contribution to the official Blender (Foundation).</p>
+        </div>
+        <a class="support-link" href="https://fund.blender.org/donate-once/" target="_blank" rel="noopener">
+          <span data-site-zh="前往 Blender 官方捐赠页">Donate to the Blender Foundation</span><span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </dialog>
+    <aside class="site-sidebar" id="site-sidebar" aria-label="Site navigation" data-site-zh-aria-label="网站目录">
+      <div class="sidebar-head">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        ><button
+          id="close-menu"
+          class="mobile-only icon-button"
+          aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+         data-site-zh="
+          关闭
+        ">
+          Close
+        </button>
+      </div>
+      <div class="directory-search">
+        <label for="directory-query" data-site-zh="搜索文档">Search docs</label><input
+          id="directory-query"
+          type="search"
+          aria-label="Search docs" data-site-zh-aria-label="搜索文档"
+          placeholder="Search articles, APIs, problems…" data-site-zh-placeholder="搜索正文、接口、问题…"
+          autocomplete="off"
+          aria-controls="search-results"
+          maxlength="160"
+        />
+        <div id="search-status" class="sr-only" role="status"></div>
+      </div>
+      <div class="sidebar-scroll" id="sidebar-scroll">
+        <div id="search-results" hidden></div>
+        <div id="browse-tree">
+          <nav aria-label="Main navigation" data-site-zh-aria-label="主导航" id="site-navigation"></nav>
+          <div id="topic-tree"></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <a href="#/map" data-site-zh="全部目录 ↗">All topics ↗</a>
+        <button type="button" class="language-switch" data-language-switch data-site-zh="
+          中文
+        ">
+          中文
+        </button>
+        <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+          <button
+            class="theme-toggle"
+            type="button"
+            role="switch"
+            aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+            aria-checked="false"
+            data-theme-toggle
+          >
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              /></svg
+            ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+              /></svg
+            ><span class="theme-thumb" aria-hidden="true"></span></button
+          ><button
+            class="theme-auto"
+            type="button"
+            aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+            aria-pressed="true"
+            data-theme-auto
+            title="Use system theme" data-site-zh-title="跟随系统主题"
+           data-site-zh="
+            自动
+          ">
+            Auto
+          </button>
+        </div>
+      </div>
+    </aside>
+    <button
+      class="menu-backdrop"
+      id="menu-backdrop"
+      aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+      hidden
+      tabindex="-1"
+    ></button>
+    <div class="page-shell" id="page-shell">
+      <header class="home-header" id="home-header" hidden>
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        >
+        <nav aria-label="Home navigation" data-site-zh-aria-label="首页导航">
+          <a class="nav-start" href="#/home?at=web-to-blender" data-site-zh="迁入 Web 界面">Bring your Web UI</a>
+          <a href="#/home?at=experience" data-site-zh="交互演示">Interactive demos</a>
+          <a href="#/guide" data-site-zh="使用指南">User guide</a>
+          <a href="#/api" data-site-zh="接口参考">API reference</a>
+          <a href="#/faq" data-site-zh="常见问题">FAQ</a>
+          <a class="home-search" href="#/guide?search=1" data-site-zh="搜索文档">Search docs</a>
+        </nav>
+        <div class="home-controls">
+          <button type="button" class="language-switch" data-language-switch data-site-zh="
+            中文
+          ">
+            中文
+          </button>
+          <button type="button" id="ai-content-switch" class="ai-switch" role="switch"
+            aria-label="Show AI content" data-site-zh-aria-label="显示 AI 内容" aria-checked="false" title="Open the AI guide" data-site-zh-title="查看 AI 导览">
+            <span class="ai-mark" aria-hidden="true">AI</span>
+          </button>
+          <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+            <button
+              class="theme-toggle"
+              type="button"
+              role="switch"
+              aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+              aria-checked="false"
+              data-theme-toggle
+            >
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path
+                  d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                /></svg
+              ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                /></svg
+              ><span class="theme-thumb" aria-hidden="true"></span></button
+            ><button
+              class="theme-auto"
+              type="button"
+              aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+              aria-pressed="true"
+              data-theme-auto
+              title="Use system theme" data-site-zh-title="跟随系统主题"
+             data-site-zh="
+              自动
+            ">
+              Auto
+            </button>
+          </div>
+        </div>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <header class="review-bar">
+        <button
+          id="open-menu"
+          class="mobile-only icon-button"
+          aria-expanded="false"
+          aria-controls="site-sidebar"
+         data-site-zh="
+          ☰ 目录">
+          ☰ Contents</button><button
+          type="button"
+          class="language-switch mobile-only"
+          data-language-switch
+         data-site-zh="
+          中文">
+          中文</button><strong id="review-section" data-site-zh="中文文档">Documentation</strong><span data-site-zh="使用文档">Documentation</span>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
+      <div class="workspace">
+        <main id="main" tabindex="-1"><div class="wrap doc-layout reading-sample"><article>
+      <div class="crumb"><a href="articles/index.html#api">API reference</a><span>/</span>Page API</div>
+      <div class="article-meta"><span class="sample-badge">API reference</span><span>Applies to  0.2.3</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
+      <h1 id="article-title">Connection, actions, state, and events</h1><p class="article-lead">Find public operations and lifecycle handling after obtaining the page bridge.</p>
+      <section class="article-section">
+        <h2 id="ready" aria-label="Obtain the interface and await readiness">Obtain the interface and await readiness<a class="chapter-link" href="articles/api-api-page-core.html#ready" aria-label="Obtain the interface and await readiness section link">#</a></h2>
+        <p>
+          The host injects the bridge into trusted local pages; no network SDK download is needed. Ordinary browser and development-server previews cannot communicate with Blender. Obtaining the object does not mean the handshake succeeded.
+        </p>
+        <figure class="code-block"><figcaption><span>Run in the page&#39;s asynchronous initialization function</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-1" aria-label="Copy Run in the page&#39;s asynchronous initialization function">Copy </button></div></figcaption><pre tabindex="0" aria-label="Run in the page&#39;s asynchronous initialization function"><code id="sample-code-1"><span class="syntax-keyword">const</span> webui = window.acquireNexusWebUI();
+<span class="syntax-keyword">const</span> info = <span class="syntax-keyword">await</span> webui.ready();
+<span class="syntax-comment">// info 是握手信息，不是另一个 SDK 对象。</span></code></pre></figure><figure class="code-block"><figcaption><span>WebUIReadyInfo</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-2" aria-label="Copy WebUIReadyInfo">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIReadyInfo"><code id="sample-code-2">export interface WebUIReadyInfo {
+  protocolVersion: number;
+  wireRevision: number;
+  connectionEpoch: number;
+  features: string[];
+  [extra: string]: WebUIJSONValue | string[] | undefined;
+}</code></pre></figure>
+        <p>
+          <code>window.whenNexusWebUIReady()</code>  also returns readiness information. features is the negotiated capability set, not proof that application logic ran. Handle initialization failures and do not access internal globals.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="requests" aria-label="Arguments, timeouts, and errors">Arguments, timeouts, and errors<a class="chapter-link" href="articles/api-api-page-core.html#requests" aria-label="Arguments, timeouts, and errors section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebUIRequestOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-3" aria-label="Copy WebUIRequestOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIRequestOptions"><code id="sample-code-3">export interface WebUIRequestOptions {
+  /** Wait for an individual request response in milliseconds. Default 5000. */
+  timeoutMs?: number;
+  /** Extra automatic retries for pure reads (get/describe). 0-3, default 2. */
+  retryAttempts?: number;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIError</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-4" aria-label="Copy WebUIError">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIError"><code id="sample-code-4">export interface WebUIError extends Error {
+  name: &#39;WebUIError&#39;;
+  /** Stable wire error code, e.g. &#39;permission_denied&#39;, &#39;resync_required&#39;. */
+  code: string;
+  retryable?: boolean;
+  debugId?: string;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIJSONValue</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-5" aria-label="Copy WebUIJSONValue">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIJSONValue"><code id="sample-code-5">export type WebUIJSONValue =
+  | null
+  | boolean
+  | number
+  | string
+  | WebUIJSONValue[]
+  | { [key: string]: WebUIJSONValue };</code></pre></figure>
+        <p>
+          timeoutMs defaults to 5000 ms and budgets one page request. It is neither a Python task cancellation deadline nor the total workflow timeout. Readiness, retries, and uploads can increase total duration.
+        </p>
+        <p>
+          retryAttempts applies to supported read-only operations: an integer from 0 to 3, defaulting to 2 additional attempts. state.get and state.describe use it for retryable errors; actions are not automatically resent. Repeated failures may temporarily reject reads.
+        </p>
+        <p>
+          Handle rejections with try/catch or Promise.catch. Preserve code, message, and debugId when present. retryable does not mean every operation is safe to repeat. After a write timeout or disconnect, query the actual result before risking duplicate creation, deletion, or export.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="actions" aria-label="action.call: invoke an add-on action">action.call: invoke an add-on action<a class="chapter-link" href="articles/api-api-page-core.html#actions" aria-label="action.call: invoke an add-on action section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>Public call forms</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-6" aria-label="Copy Public call forms">Copy </button></div></figcaption><pre tabindex="0" aria-label="Public call forms"><code id="sample-code-6"><span class="syntax-keyword">await</span> webui.action.call(name, payload, options);</code></pre></figure>
+        <p>
+          The name must exactly match Python registration. Omitting payload sends null; other payloads follow the JSON contract. Returns a Promise whose successful value is the add-on's JSON result, not a fixed success object.
+        </p>
+        <figure class="code-block"><figcaption><span>Call the echo action registered in the action reference; output is the message element</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-7" aria-label="Copy Call the echo action registered in the action reference; output is the message element">Copy </button></div></figcaption><pre tabindex="0" aria-label="Call the echo action registered in the action reference; output is the message element"><code id="sample-code-7"><span class="syntax-keyword">async</span> function showEcho(output) {
+  <span class="syntax-keyword">const</span> webui = window.acquireNexusWebUI();
+  <span class="syntax-keyword">try</span> {
+    <span class="syntax-keyword">const</span> result = <span class="syntax-keyword">await</span> webui.action.call(<span class="syntax-string">&quot;plugin.my_addon.echo&quot;</span>, {text: <span class="syntax-string">&quot;你好&quot;</span>});
+    output.textContent = result &amp;&amp; result.ok === <span class="syntax-keyword">true</span>
+      ? result.text
+      : <span class="syntax-string">&quot;动作已返回，请检查业务结果。&quot;</span>;
+  } <span class="syntax-keyword">catch</span> (error) {
+    output.textContent = `${error.code || <span class="syntax-string">&quot;调用失败&quot;</span>}：${error.message}`;
+  }
+}</code></pre></figure>
+        <p>
+          An application result of  <code>{ok: false}</code>  does not automatically reject the Promise; follow the action's contract. Use action.callWithResource for attachments. For the complete file flow, see <a href="articles/api-api-page-files.html">Resource readers and file tools</a>; for Python arguments and context, see <a href="articles/api-api-actions.html">Actions and call context</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="get" aria-label="state.get and describe: one-time queries">state.get and describe: one-time queries<a class="chapter-link" href="articles/api-api-page-core.html#get" aria-label="state.get and describe: one-time queries section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>Public call forms</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-8" aria-label="Copy Public call forms">Copy </button></div></figcaption><pre tabindex="0" aria-label="Public call forms"><code id="sample-code-8"><span class="syntax-keyword">const</span> result = <span class="syntax-keyword">await</span> webui.state.get(key, query, options);
+<span class="syntax-keyword">const</span> schema = <span class="syntax-keyword">await</span> webui.state.describe(key, options);</code></pre></figure><figure class="code-block"><figcaption><span>WebUIStateGetResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-9" aria-label="Copy WebUIStateGetResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIStateGetResult"><code id="sample-code-9">export interface WebUIStateGetResult {
+  canonicalKey: string;
+  snapshot: WebUISnapshot;
+  stateRef?: string;
+}</code></pre></figure>
+        <p>
+          get returns a wrapper containing canonicalKey and snapshot. List data is in
+          <code>result.snapshot.items</code>; single-item data is in
+          <code>result.snapshot.item</code> and may be null. It does not create a subscription. snapshotRevision is host-managed; do not increment it yourself or treat it as an application counter.
+        </p>
+        <p>
+          describe returns state descriptions: omit key or pass null for the directory, or supply a key for one description. It returns an object, not a subscription handle. Check actual descriptions for query capabilities; a field in TypeScript does not imply every state accepts it.
+        </p>
+        <figure class="code-block"><figcaption><span>WebUIStateQuery</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-10" aria-label="Copy WebUIStateQuery">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIStateQuery"><code id="sample-code-10">export interface WebUIStateQuery {
+  fields?: readonly string[];
+  filter?: Record&lt;string, WebUIJSONValue&gt;;
+  sort?: readonly WebUIStateSortEntry[];
+  limit?: number;
+  cursor?: string | null;
+  /** Detail states: single target id, e.g. &#39;obj:1024&#39;. */
+  id?: string;
+  /** Detail states: batch lookup. */
+  ids?: readonly string[];
+  sceneId?: string;
+  viewLayerId?: string;
+  [extra: string]: WebUIJSONValue | readonly WebUIStateSortEntry[] | undefined;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIStateSortEntry</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-11" aria-label="Copy WebUIStateSortEntry">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIStateSortEntry"><code id="sample-code-11">export type WebUIStateSortEntry =
+  | string
+  | { field: string; direction: &#39;asc&#39; | &#39;desc&#39; };</code></pre></figure>
+        <p>
+          fields selects fields, filter supplies filters, sort accepts field names or direction objects, and limit caps results. Current custom states and the built-in states below do not accept cursor. Use extra arguments such as id, ids, and sceneId only as supported by that state. Custom Python state queries accept fields, filter, sort, and limit; the add-on handler performs filtering and sorting. See <a href="articles/api-api-state.html">State declarations and query scopes</a>.
+        </p>
+        <p>
+          stateRef is an opaque guard reference returned by some one-time blender.* queries, not guaranteed for custom state. For guarded writes, retain the actual snapshot and matching reference. Do not construct, guess, or permanently cache guard fields.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="blender" aria-label="Built-in Blender state and object operations">Built-in Blender state and object operations<a class="chapter-link" href="articles/api-api-page-core.html#blender" aria-label="Built-in Blender state and object operations section link">#</a></h2>
+        <p>
+          These states are provided by the framework without registration. When sceneId/viewLayerId are omitted, they use the Blender context bound to the page window. Obtain identifiers from actual state, not object names or invented IDs.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Built-in state"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>State</th>
+                <th>Results and queries</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>blender.context</td>
+                <td>
+                  snapshot.item contains sceneId, viewLayerId, mode, and windowId.
+                </td>
+              </tr>
+              <tr>
+                <td>blender.objects / blender.selection</td>
+                <td>
+                  snapshot.items contains all or selected objects in the current view layer. Default fields are id and type; the default limit is 100 and can be raised to 1000.
+                </td>
+              </tr>
+              <tr>
+                <td>blender.activeObject</td>
+                <td>snapshot.item is the active object, or null if none is active.</td>
+              </tr>
+              <tr>
+                <td>blender.object</td>
+                <td>
+                  Requires id or ids. id returns one object; ids returns a batch in snapshot.item.items and may include missingIds. At most 1000 IDs are accepted, and results still respect limit.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Object lists filter by type, visible, active, and selected, and sort by id or type. Explicitly request name through fields; name is not sortable. Details default to id, type, location, rotation, scale, visible, and selected. rotation is an array in radians corresponding to rotation_euler in transforms. Check truncated: count and message-size limits mean list length is not the scene's total object count. An initial query for a nonexistent object fails; if an object is deleted after a detail subscription is established, item may become null.
+        </p>
+        <p>
+          <code>action.call("blender.object.select", payload)</code>
+          Deselects other objects in the target view layer, selects and activates the target, and returns {id, selected:true}.
+          <code>blender.object.delete</code> Deletes the object data and its links, returning {id, deleted:true}; this is not merely removal from the current collection. These actions do not show confirmation dialogs or promise an undo step. Implement confirmation and undo in your add-on as needed.
+        </p>
+        <p>
+          Both built-in actions require id, stateKey, and canonicalKey, plus either a query's stateRef or a valid subscription's subscriptionId and snapshotRevision. stateKey must refer to one of the four object states above, and the target must be in that snapshot. If the source is stale or the object changed, read again and confirm. Do not guess guard fields or blindly retry deletion. For custom plugin.* action guards, see <a href="articles/api-api-actions.html#guards">Action state guards</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="subscribe" aria-label="state.subscribe: live snapshots and release">state.subscribe: live snapshots and release<a class="chapter-link" href="articles/api-api-page-core.html#subscribe" aria-label="state.subscribe: live snapshots and release section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>Public call forms</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-12" aria-label="Copy Public call forms">Copy </button></div></figcaption><pre tabindex="0" aria-label="Public call forms"><code id="sample-code-12"><span class="syntax-keyword">const</span> handle = <span class="syntax-keyword">await</span> webui.state.subscribe(key, query, (snapshot, meta) =&gt; {
+  <span class="syntax-comment">// snapshot 可以为 null；先检查 meta.error。</span>
+}, options);</code></pre></figure><figure class="code-block"><figcaption><span>WebUISubscriptionHandle</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-13" aria-label="Copy WebUISubscriptionHandle">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISubscriptionHandle"><code id="sample-code-13">export interface WebUISubscriptionHandle&lt;TSnapshot = WebUISnapshot&gt; extends WebUIReleasable {
+  readonly subscriptionId: string | null;
+  readonly canonicalKey: string | null;
+  getSnapshot(): TSnapshot | null;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUISubscriptionMeta</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-14" aria-label="Copy WebUISubscriptionMeta">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISubscriptionMeta"><code id="sample-code-14">export interface WebUISubscriptionMeta {
+  canonicalKey: string | null;
+  subscriptionId: string | null;
+  /** Present when the subscription died with an error frame. */
+  error?: WebUIError;
+}</code></pre></figure>
+        <p>
+          Callbacks receive the snapshot itself, not the get wrapper. A callback can run before the subscription Promise resolves, so do not read an unassigned handle in the first callback. A ready handle does not guarantee the first snapshot arrived; getSnapshot() may still be null.
+        </p>
+        <p>
+          meta.error indicates a subscription error; stop treating old data as current. Identical queries may share internal subscriptions, but each component retains and releases its own handle. Prefer
+          <code>await handle.release()</code>; alternatively use the unsubscribe alias or
+          <code>webui.state.unsubscribe(handle, options)</code
+          >. When passing a subscription ID string, know its owner to avoid removing a shared listener incorrectly.
+        </p>
+        <p>
+          For actions declaring state_guard_keys, use the actual subscribed state name for stateKey. Obtain canonicalKey and subscriptionId from the current handle or callback meta, and snapshotRevision from its corresponding snapshot. Submit only without subscription errors and with all fields present. Update guards with new snapshots; never mix fields from different subscriptions. Resource writes also require target IDs from that snapshot. See <a href="articles/api-api-actions.html#guards">Action state guards</a>.
+        </p>
+        <figure class="code-block"><figcaption><span>WebUIReleasable</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-15" aria-label="Copy WebUIReleasable">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIReleasable"><code id="sample-code-15">export interface WebUIReleasable {
+  release(options?: WebUIRequestOptions): Promise&lt;{ unsubscribed: boolean }&gt;;
+  unsubscribe(options?: WebUIRequestOptions): Promise&lt;{ unsubscribed: boolean }&gt;;
+}</code></pre></figure><figure class="code-block"><figcaption><span>Returns an immediate cleanup function, including unmount before subscription completes</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-16" aria-label="Copy Returns an immediate cleanup function, including unmount before subscription completes">Copy </button></div></figcaption><pre tabindex="0" aria-label="Returns an immediate cleanup function, including unmount before subscription completes"><code id="sample-code-16">function mountPresets(output) {
+  <span class="syntax-keyword">const</span> webui = window.acquireNexusWebUI();
+  <span class="syntax-keyword">let</span> closed = <span class="syntax-keyword">false</span>;
+  <span class="syntax-keyword">let</span> handle = <span class="syntax-keyword">null</span>;
+  <span class="syntax-keyword">const</span> pending = webui.state.subscribe(
+    <span class="syntax-string">&quot;plugin.my_addon.presets&quot;</span>, <span class="syntax-keyword">null</span>, (snapshot, meta) =&gt; {
+      <span class="syntax-keyword">if</span> (closed) <span class="syntax-keyword">return</span>;
+      output.textContent = meta.error
+        ? `${meta.error.code}：${meta.error.message}`
+        : snapshot ? `收到 ${snapshot.items.length} 项预设` : <span class="syntax-string">&quot;正在读取……&quot;</span>;
+    },
+  ).then(<span class="syntax-keyword">async</span> (subscription) =&gt; {
+    <span class="syntax-keyword">if</span> (closed) <span class="syntax-keyword">await</span> subscription.release();
+    <span class="syntax-keyword">else</span> handle = subscription;
+  });
+  <span class="syntax-comment">// 页面中显示订阅或异步释放失败，不留下未处理的拒绝。</span>
+  pending.<span class="syntax-keyword">catch</span>((error) =&gt; {
+    <span class="syntax-keyword">if</span> (!closed) output.textContent = `${error.code || <span class="syntax-string">&quot;订阅失败&quot;</span>}：${error.message}`;
+  });
+  <span class="syntax-keyword">return</span> <span class="syntax-keyword">async</span> () =&gt; {
+    closed = <span class="syntax-keyword">true</span>;
+    <span class="syntax-keyword">if</span> (handle) {
+      <span class="syntax-keyword">const</span> current = handle;
+      handle = <span class="syntax-keyword">null</span>;
+      <span class="syntax-keyword">await</span> current.release();
+    }
+    <span class="syntax-keyword">await</span> pending;
+  };
+}</code></pre></figure>
+        <p>
+          The example uses the preset list state in the Python reference. Retain the cleanup function, await it on unmount, and handle cleanup failures without writing to removed controls.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="store" aria-label="state.store: a page-readable state container">state.store: a page-readable state container<a class="chapter-link" href="articles/api-api-page-core.html#store" aria-label="state.store: a page-readable state container section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebUIStoreOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-17" aria-label="Copy WebUIStoreOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIStoreOptions"><code id="sample-code-17">export interface WebUIStoreOptions extends WebUIRequestOptions {
+  /**
+   * Snapshot shape of the underlying state: &#39;list&#39; (default) yields
+   * items/ids snapshots, &#39;item&#39; yields a single-item snapshot.
+   */
+  shape?: &#39;list&#39; | &#39;item&#39;;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIStateStore</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-18" aria-label="Copy WebUIStateStore">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIStateStore"><code id="sample-code-18">export interface WebUIStateStore&lt;TSnapshot extends WebUIStoreSnapshotBase = WebUIStoreSnapshot&gt; {
+  readonly key: string;
+  readonly shape: &#39;list&#39; | &#39;item&#39;;
+  readonly disposed: boolean;
+  /**
+   * Current snapshot, synchronously. Reference-stable: equivalent content
+   * keeps the exact same object, so shallow compares can bail out.
+   */
+  getSnapshot(): TSnapshot;
+  /** Calls listener immediately with the current snapshot, then on changes. */
+  subscribe(listener: WebUIStoreListener&lt;TSnapshot&gt;): WebUIStoreUnsubscriber;
+  /** Calls listener immediately, then only when selected value or store meta changes. */
+  select&lt;TSelected&gt;(
+    selector: WebUIStoreSelector&lt;TSnapshot, TSelected&gt;,
+    listener: WebUIStoreSelectorListener&lt;TSelected&gt;,
+    equalityFn?: WebUIStoreEquality&lt;TSelected&gt;,
+  ): WebUIStoreUnsubscriber;
+  dispose(): void;
+}</code></pre></figure>
+        <p>
+          <code>webui.state.store(key, query, options)</code>
+          Returns a store synchronously while establishing its subscription asynchronously. shape defaults to list; specify item for single-item Python state. getSnapshot() always returns current store state, but initially loading is true. Initial empty data is not a host-confirmed empty result.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="State store fields and operations"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Interface or field</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>loading / error</code></td>
+                <td>
+                  Loading ends on a real snapshot or error. Old values may remain on error; always check error too.
+                </td>
+              </tr>
+              <tr>
+                <td><code>items / ids / entities</code></td>
+                <td>
+                  List stores provide items, ordered IDs, and entities indexed by ID, plus truncated and nextCursor.
+                </td>
+              </tr>
+              <tr>
+                <td><code>item</code></td>
+                <td>Single-item stores provide an object or null, not list data.</td>
+              </tr>
+              <tr>
+                <td><code>subscribe(listener)</code></td>
+                <td>
+                  Immediately calls back with the current snapshot, then on changes. Returns a synchronous cleanup function removing only this listener.
+                </td>
+              </tr>
+              <tr>
+                <td><code>select(selector, listener, equalityFn?)</code></td>
+                <td>
+                  Computes the selected value immediately, then calls back when it or subscription metadata changes. Uses Object.is by default.
+                </td>
+              </tr>
+              <tr>
+                <td><code>dispose()</code></td>
+                <td>Synchronously releases the entire store and listeners. A component should destroy only stores it owns.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Equivalent content reuses snapshot references. Do not mutate snapshots or entity objects. Keep edits separately and submit actions after confirmation. A temporary disconnection does not automatically set loading; listen for connection status and disable writes. Frontend integration is covered in <a href="articles/api-api-adapters.html">Frontend adapter reference</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="events" aria-label="event.on and lifecycle.on: two notification types">event.on and lifecycle.on: two notification types<a class="chapter-link" href="articles/api-api-page-core.html#events" aria-label="event.on and lifecycle.on: two notification types section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>Public call forms</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-19" aria-label="Copy Public call forms">Copy </button></div></figcaption><pre tabindex="0" aria-label="Public call forms"><code id="sample-code-19"><span class="syntax-keyword">const</span> eventHandle = <span class="syntax-keyword">await</span> webui.event.on(name, (payload, meta) =&gt; {}, options);
+<span class="syntax-keyword">const</span> lifecycleHandle = webui.lifecycle.on(<span class="syntax-string">&quot;disconnected&quot;</span>, (payload) =&gt; {});</code></pre></figure><figure class="code-block"><figcaption><span>WebUIEventMeta</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-20" aria-label="Copy WebUIEventMeta">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIEventMeta"><code id="sample-code-20">export interface WebUIEventMeta {
+  name: string;
+  subscriptionId: string;
+  /** True when the host dropped older events for this subscription. */
+  dropped: boolean;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIEventHandle</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-21" aria-label="Copy WebUIEventHandle">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIEventHandle"><code id="sample-code-21">export interface WebUIEventHandle extends WebUIReleasable {
+  readonly subscriptionId: string | null;
+  readonly name: string;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUILifecycleHandle</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-22" aria-label="Copy WebUILifecycleHandle">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUILifecycleHandle"><code id="sample-code-22">export interface WebUILifecycleHandle {
+  release(): WebUIReleaseResult;
+  unsubscribe(): WebUIReleaseResult;
+}</code></pre></figure>
+        <p>
+          Add-on events deliver the actual JSON payload. meta.dropped means older notifications were dropped; query current application facts again. Events neither replay history nor persist task records. event.on and its release are asynchronous. lifecycle.on is a synchronous local listener whose release returns {released}.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Connection signals"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Interface or field</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>ready</code></td>
+                <td>
+                  A handshake completed. Listeners do not replay history; initialization should still await ready() rather than waiting only for an event.
+                </td>
+              </tr>
+              <tr>
+                <td><code>disconnected</code></td>
+                <td>
+                  The connection disconnected and pending requests fail. The SDK attempts reconnection and restores still-valid state and event subscriptions.
+                </td>
+              </tr>
+              <tr>
+                <td><code>reconnected</code></td>
+                <td>
+                  Sent after restoring the handshake and active subscriptions. Check actual application results; do not duplicate listeners or replay writes.
+                </td>
+              </tr>
+              <tr>
+                <td><code>stale / session_closed</code></td>
+                <td>
+                  The old document or session is invalid and subscriptions terminate. Do not treat it as a temporary disconnect while waiting for the old page to recover.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          For event sending and receiving examples, see <a href="articles/api-api-events.html">Events and notifications</a>. Keep notification callbacks short and handle asynchronous rejections yourself; the framework does not await their application work.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="window" aria-label="Close the current window and clean up the page">Close the current window and clean up the page<a class="chapter-link" href="articles/api-api-page-core.html#window" aria-label="Close the current window and clean up the page section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebUIWindowAPI</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-23" aria-label="Copy WebUIWindowAPI">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIWindowAPI"><code id="sample-code-23">export interface WebUIWindowAPI {
+  close(options?: WebUIWindowCloseOptions): Promise&lt;WebUIWindowCloseResult&gt;;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIWindowCloseOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-24" aria-label="Copy WebUIWindowCloseOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIWindowCloseOptions"><code id="sample-code-24">export interface WebUIWindowCloseOptions extends WebUIRequestOptions {
+  reason?: string;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIWindowCloseResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-25" aria-label="Copy WebUIWindowCloseResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIWindowCloseResult"><code id="sample-code-25">export interface WebUIWindowCloseResult {
+  closed: true;
+}</code></pre></figure>
+        <p>
+          <code>await webui.window.close({reason: "完成"})</code>
+          Requests closure of the window containing this page, not arbitrary windows or Blender itself. reason is optional. Success returns {closed:true}; failures reject. A closing page may not display a final message, so do not use that as your only completion evidence.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Release according to ownership"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Interface or field</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>Event/state handles</code></td>
+                <td>await handle.release(); release only subscriptions owned by the component.</td>
+              </tr>
+              <tr>
+                <td><code>Connection listeners</code></td>
+                <td>handle.release() returns its release result synchronously.</td>
+              </tr>
+              <tr>
+                <td><code>State stores</code></td>
+                <td>Remove your listeners first. Call store.dispose() only if you own the store.</td>
+              </tr>
+              <tr>
+                <td><code>Transform gestures</code></td>
+                <td>Finish or cancel your own operation; see the transform interaction reference.</td>
+              </tr>
+              <tr>
+                <td><code>webui.dispose()</code></td>
+                <td>
+                  Terminates the document's shared bridge. Not suitable for unmounting an individual component, and does not close the Blender window.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Repeated acquisition within one page returns a shared SDK. Do not destroy the whole connection when switching one tab region. Components must also remove their DOM listeners, timers, and asynchronous work.
+        </p>
+      </section>
+      <div class="pager"><a href="articles/index.html#api">← All topics</a> <a href="articles/index.html">All topics →</a></div>
+      <p class="article-directory"><a href="articles/index.html#api">Back to API reference</a> · <a href="articles/index.html">All topics</a></p>
+    </article></div></main>
+        <aside id="page-toc" class="page-toc" aria-label="On this page" data-site-zh-aria-label="本页目录"></aside>
+      </div>
+      <footer>
+        <a href="articles/index.html" data-site-zh="文章索引">Article index</a>
+        <p>
+          Nexus UI Web <span data-site-zh="复用 Web 界面，扩展 Blender 工作流。">Reuse your Web UI. Extend your Blender workflow.</span>
+        </p>
+        <div>
+          <a href="#/guide/license" data-site-zh="许可与第三方归属">Licensing and third-party attribution</a><a href="#/guide/architecture" data-site-zh="深入原理">How it works</a><a href="#/map" data-site-zh="全部目录">All topics</a><a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/website" data-site-zh="网站源码">Website source</a>
+        </div>
+      </footer>
+    </div>
+    <noscript
+       data-site-zh="切换语言、搜索和交互演示需要启用 JavaScript。">Enable JavaScript to switch languages, search, and use the interactive demos.</noscript>
+  </body>
+</html>

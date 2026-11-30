@@ -1,0 +1,1 @@
+"""Texture Studio example package."""

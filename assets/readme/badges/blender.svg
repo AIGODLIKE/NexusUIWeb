@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="26" viewBox="0 0 154 26" role="img" aria-labelledby="title">
+  <title id="title">Blender: minimum 5.0.0 on macOS and Windows</title>
+  <clipPath id="shape"><rect width="154" height="26" rx="5"/></clipPath>
+  <g clip-path="url(#shape)">
+    <path fill="#303640" d="M0 0h87v26H0z"/>
+    <path fill="#a94f17" d="M87 0h67v26H87z"/>
+  </g>
+  <g fill="none" stroke="#f3b17e" stroke-width="1.35" stroke-linejoin="round">
+    <path d="m16 5 7 4v8l-7 4-7-4V9zM9 9l7 4 7-4M16 13v8M12.5 7l7 4"/>
+  </g>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">
+    <text x="54" y="17">Blender</text>
+    <text x="120" y="17">≥ 5.0.0</text>
+  </g>
+</svg>

@@ -1,0 +1,41 @@
+{
+  "format_version": 3,
+  "resources": [
+    {
+      "order": 0,
+      "path": "runtime/preload_resources/local_app_interaction_defaults.js",
+      "format": "javascript",
+      "byte_length": 2376,
+      "sha256": "8a3127f397858086dc3f4385757e2af028065017d5502163b3590a608c026e25"
+    },
+    {
+      "order": 1,
+      "path": "runtime/preload_resources/webui_receiver.js",
+      "format": "javascript",
+      "byte_length": 5492,
+      "sha256": "ae1f7cb6a038fbbc344925c234d83aca9abe5510285c115d1b137e537108db75"
+    },
+    {
+      "order": 2,
+      "path": "runtime/preload_resources/webui_bridge.generated.js",
+      "format": "javascript",
+      "byte_length": 117846,
+      "sha256": "2cd26449e21b4194a18d3f3f6b4d805292638512d1b6b138985fb153cbd732e2"
+    },
+    {
+      "order": 3,
+      "path": "runtime/preload_resources/webui_interaction.generated.js",
+      "format": "javascript",
+      "byte_length": 34088,
+      "sha256": "bcd8a6e821d56ab2cedcb7f383d6c1d33796126cdf86aae60a6a83584a3b803e"
+    },
+    {
+      "order": 4,
+      "path": "runtime/preload_resources/local_page_mime.txt",
+      "format": "local-page-mime",
+      "byte_length": 767,
+      "sha256": "21bb89f9b2ea0ec788533f30a524cbc2e6837fcf7ee8b83ed9f9de40b3982df4"
+    }
+  ],
+  "total_bytes": 160569
+}

@@ -1,0 +1,21 @@
+{
+  "name": "nexus-infinite-canvas-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/build-file-preview.mjs",
+    "build:file": "node scripts/build-file-preview.mjs"
+  },
+  "dependencies": {
+    "@excalidraw/excalidraw": "0.16.4",
+    "react": "18.2.0",
+    "react-dom": "18.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "5.2.0",
+    "esbuild": "0.28.1",
+    "vite": "7.3.6"
+  }
+}

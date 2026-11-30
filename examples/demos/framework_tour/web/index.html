@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="nexus-web-window-transparent" content="true">
+    <title>Nexus UI Web · Framework Tour</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main class="shell" data-nexus-window data-nexus-hit="rect">
+      <header class="titlebar" data-nexus-drag>
+        <div class="titlebar-mark" aria-hidden="true"></div>
+        <strong data-i18n="header.title">Framework Tour</strong>
+        <div class="status" id="bridgeStatus" data-state="connecting">Connecting</div>
+      </header>
+
+      <div class="stream">
+        <section class="card" data-card="objects">
+          <div class="card-head">
+            <span class="card-idx">1</span>
+            <h2 class="card-title" data-i18n="objects.title">Live Object List</h2>
+            <span class="card-verify" data-i18n="objects.verify">Scene state · list</span>
+          </div>
+          <div class="card-body">
+            <div class="object-grid" id="objectGrid"></div>
+            <p class="note" id="objectsNote" data-kind="info">Waiting for data…</p>
+            <p class="hint" data-nexus-selectable><span data-i18n="objects.hintPrefix">Subscribe to scene objects with </span><code>state.store("blender.objects", …)</code><span data-i18n="objects.hintSuffix">; the list updates automatically when objects are added, removed, or renamed.</span></p>
+          </div>
+        </section>
+
+        <section class="card" data-card="select">
+          <div class="card-head">
+            <span class="card-idx">2</span>
+            <h2 class="card-title" data-i18n="select.title">Select Object</h2>
+            <span class="card-verify">blender.object.select</span>
+          </div>
+          <div class="card-body">
+            <p class="note" id="selectNote" data-kind="info">Click any object button in section 1.</p>
+            <p class="hint" data-nexus-selectable><span data-i18n="select.hintPrefix">A click calls </span><code>blender.object.select</code><span data-i18n="select.hintSuffix"> with the current scene snapshot. If the scene changes first, the outdated request is rejected instead of targeting another object.</span></p>
+          </div>
+        </section>
+
+        <section class="card" data-card="tasks">
+          <div class="card-head">
+            <span class="card-idx">3</span>
+            <h2 class="card-title" data-i18n="tasks.title">Live Task List</h2>
+            <span class="card-verify">plugin.tasks</span>
+          </div>
+          <div class="card-body">
+            <div class="button-row">
+              <button type="button" class="action-button" id="taskAddBtn" data-i18n="tasks.add">Add Task</button>
+            </div>
+            <div class="task-list" id="taskList"></div>
+            <p class="note" id="tasksNote" data-kind="info">Waiting for data…</p>
+            <p class="hint" data-nexus-selectable><span data-i18n="tasks.hintPrefix">The action declares </span><code>invalidates</code><span data-i18n="tasks.hintSuffix">; when the plugin updates the task state, the page refreshes automatically.</span></p>
+          </div>
+        </section>
+
+        <section class="card" data-card="interaction">
+          <div class="card-head">
+            <span class="card-idx">4</span>
+            <h2 class="card-title" data-i18n="transform.title">Live Transform</h2>
+            <span class="card-verify">interaction.transform</span>
+          </div>
+          <div class="card-body">
+            <button type="button" class="scrub-control" id="transformScrub" aria-label="Drag active object X location" data-i18n-aria-label="transform.aria">
+              <span data-i18n="transform.locationX">Location X</span>
+              <strong id="transformValue">0.00</strong>
+            </button>
+            <p class="note" id="transformNote" data-kind="info">Select an object, then drag the control above horizontally.</p>
+            <p class="hint" data-nexus-selectable><span data-i18n="transform.hintPrefix">Transform controls use </span><code>webui.interaction.transform.drag(event, …)</code><span data-i18n="transform.hintSuffix"> to stream preview values smoothly and commit the final value once.</span></p>
+          </div>
+        </section>
+
+        <section class="card" data-card="progress">
+          <div class="card-head">
+            <span class="card-idx">5</span>
+            <h2 class="card-title" data-i18n="progress.title">Task Progress</h2>
+            <span class="card-verify" data-i18n="progress.verify">Live progress · detail</span>
+          </div>
+          <div class="card-body">
+            <div class="button-row">
+              <button type="button" class="action-button" id="progressStartBtn" data-i18n="progress.start">Run Example Task</button>
+              <span class="progress-text" id="progressText">0%</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+            <p class="note" id="progressNote" data-kind="info">Waiting for data…</p>
+            <p class="hint" data-nexus-selectable><span data-i18n="progress.hintPrefix">The progress state uses </span><code>shape: "item"</code><span data-i18n="progress.hintSuffix">; the plugin advances the value and the page renders each update.</span></p>
+          </div>
+        </section>
+
+        <section class="card" data-card="resource">
+          <div class="card-head">
+            <span class="card-idx">6</span>
+            <h2 class="card-title" data-i18n="resource.title">Image Resource</h2>
+            <span class="card-verify" data-i18n="resource.verify">resource.url · arrayBuffer</span>
+          </div>
+          <div class="card-body">
+            <div class="resource-preview">
+              <img id="resourceImage" alt="Resource preview" data-i18n-alt="resource.alt">
+            </div>
+            <div class="resource-readout">
+              <span id="resourceLabel">Waiting for resource…</span>
+              <strong id="resourceChecksum">--</strong>
+            </div>
+            <p class="note" id="resourceNote" data-kind="info">Waiting for data…</p>
+            <p class="hint" data-nexus-selectable><span data-i18n="resource.hintPrefix">After the plugin publishes an image, state only contains </span><code>resourceRef</code><span data-i18n="resource.hintSuffix">; the page can display it by URL or read its bytes when needed.</span></p>
+          </div>
+        </section>
+
+        <section class="card" data-card="toast">
+          <div class="card-head">
+            <span class="card-idx">7</span>
+            <h2 class="card-title" data-i18n="toast.title">Instant Notification</h2>
+            <span class="card-verify">event.on</span>
+          </div>
+          <div class="card-body">
+            <div class="button-row">
+              <button type="button" class="action-button" id="toastSendBtn" data-i18n="toast.send">Show Notification</button>
+            </div>
+            <p class="note" id="toastNote" data-kind="info">Waiting for event subscription…</p>
+            <p class="hint" data-nexus-selectable data-i18n="toast.hint">Notifications are transient: this one disappears after 2.5 seconds and is not replayed when the page reopens.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div class="toast-layer" id="toastLayer" aria-live="polite"></div>
+    <script src="./app.js" defer></script>
+  </body>
+</html>

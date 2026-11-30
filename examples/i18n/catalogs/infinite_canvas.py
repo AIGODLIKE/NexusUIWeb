@@ -1,0 +1,48 @@
+"""Messages for the infinite-canvas demo."""
+
+from __future__ import annotations
+
+MESSAGES = {
+    "en": {
+        "page.title": "Nexus UI Web · Infinite Canvas",
+        "title": "Infinite Canvas",
+        "drop.ready": "Drop images anywhere",
+        "drop.release": "Release to import images",
+        "drop.none": "No importable images",
+        "drop.received": "Received {count} files",
+        "drop.reading": "Reading: {name}",
+        "drop.inserted": "Inserted {count} images",
+        "drop.failed": "Import failed: {error}",
+        "drop.unavailable": "Image drop unavailable: {error}",
+        "error.unknown": "Unknown error",
+        "error.read": "Could not read image data.",
+        "error.emptyData": "Image data is empty.",
+        "error.decode": "Image decoding failed.",
+        "error.unsupported": "Unsupported image format: {name}",
+        "error.emptyImage": "Image content is empty: {name}",
+        "error.noNodes": "The canvas did not create image elements.",
+        "error.noImages": "No importable images.",
+        "error.noImagesRejected": "No importable images; {count} files were rejected.",
+    },
+    "zh-CN": {
+        "page.title": "Nexus UI Web · 无限画布",
+        "title": "无限画布",
+        "drop.ready": "拖入图片即可添加",
+        "drop.release": "松开以导入图片",
+        "drop.none": "没有可导入的图片",
+        "drop.received": "收到 {count} 个文件",
+        "drop.reading": "正在读取：{name}",
+        "drop.inserted": "已插入 {count} 张图片",
+        "drop.failed": "导入失败：{error}",
+        "drop.unavailable": "图片拖入不可用：{error}",
+        "error.unknown": "未知错误",
+        "error.read": "无法读取图片数据。",
+        "error.emptyData": "图片数据为空。",
+        "error.decode": "图片解码失败。",
+        "error.unsupported": "不支持的图片格式：{name}",
+        "error.emptyImage": "图片内容为空：{name}",
+        "error.noNodes": "画布未能创建图片元素。",
+        "error.noImages": "没有可导入图片。",
+        "error.noImagesRejected": "没有可导入图片，已拒绝 {count} 个文件。",
+    },
+}

@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="../index.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Find error types, availability status, and public panel-hint helpers."
+    />
+    <meta property="og:title" content="Errors, status, and panel hints · Nexus UI Web" />
+    <meta
+      property="og:description"
+      content="Find error types, availability status, and public panel-hint helpers."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <title>Errors, status, and panel hints · Nexus UI Web</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <script src="locales/en.js?v=4786d25bffa8d45e"></script>
+    <script src="shared/i18n.js?v=35a2b39a4a8588e2"></script>
+    <script src="shared/theme.js?v=2a200db5ee334c32"></script>
+    <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
+    <link rel="stylesheet" href="shared/site.css?v=f5e603117dfb64b3" />
+    <link rel="stylesheet" href="shared/document.css?v=2350014315fe390b" />
+    <link rel="stylesheet" href="pages/home/home.css?v=47c1ff7c8500a3a0" />
+    <link rel="stylesheet" href="pages/ai/ai.css?v=0cf7dc18c1affe83" />
+    <link rel="stylesheet" href="demos/blender/lab.css?v=e8bfc8c652457863" />
+    <link
+      rel="stylesheet"
+      href="demos/blender/floating.css?v=215a65d338ae5591"
+    />
+    <script src="content/product.js?v=c3d8543af8a3a685" defer></script>
+    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
+    <script src="pages/ai/ai.js?v=a6bc45ac576b3320" defer></script>
+    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script
+      src="content/generated/starter-sources.js?v=cc07a1aeafab1d28"
+      defer
+    ></script>
+    <script
+      src="content/generated/api-sources.js?v=74d1aa6b84cce912"
+      defer
+    ></script>
+    <script src="shared/document.js?v=2354688533131e70" defer></script>
+    <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
+    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
+    <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
+    <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
+    <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
+    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script
+      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      defer
+    ></script>
+    <script src="content/faq/open.js?v=7c98ea03a1864cfe" defer></script>
+    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
+    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
+    <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
+    <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
+    <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
+    <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
+    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
+    <script
+      src="content/guides/architecture.js?v=16e48e1f3adea8c5"
+      defer
+    ></script>
+    <script src="content/guides/security.js?v=76d4cefe6d056104" defer></script>
+    <script src="content/guides/license.js?v=4f8e060aae988802" defer></script>
+    <script src="content/guides/overview.js?v=0522604b58c39ed9" defer></script>
+    <script
+      src="content/guides/requirements.js?v=88e9aaee21f6e711"
+      defer
+    ></script>
+    <script src="content/guides/obtain.js?v=c45e662c6e7b40f4" defer></script>
+    <script src="content/guides/runtime.js?v=60acaa5f5a1860af" defer></script>
+    <script
+      src="content/guides/first-addon.js?v=7f2fd273512e2812"
+      defer
+    ></script>
+    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
+    <script
+      defer
+      src="content/guides/entry-points.js?v=a8420bdca8d6b410"
+    ></script>
+    <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
+    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script
+      defer
+      src="content/guides/transparent.js?v=f7ef7c5272188b14"
+    ></script>
+    <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
+    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script
+      defer
+      src="content/guides/action-state.js?v=5a939c095cea0adf"
+    ></script>
+    <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
+    <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
+    <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
+    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script
+      defer
+      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+    ></script>
+    <script
+      defer
+      src="content/guides/file-export.js?v=0239acfcd60a8ed4"
+    ></script>
+    <script defer src="content/guides/frontend.js?v=aaae7375240275a9"></script>
+    <script
+      defer
+      src="content/guides/page-resources.js?v=b0c532fdfa6739e7"
+    ></script>
+    <script defer src="content/guides/preview.js?v=c17ecde954e195a2"></script>
+    <script defer src="content/guides/develop.js?v=a4d6bc62efc7add8"></script>
+    <script
+      defer
+      src="content/guides/compatibility.js?v=dab56b3b4ba9def4"
+    ></script>
+    <script defer src="content/guides/package.js?v=bcb9e18c7d510767"></script>
+    <script src="shared/search.js?v=ef454037240f246a" defer></script>
+    <script src="demos/blender/renderer.js?v=8bc9c23b21c3c399" defer></script>
+    <script src="demos/blender/floating.js?v=3fc9e10ad24161a5" defer></script>
+    <script src="demos/blender/layout.js?v=4e31297031537782" defer></script>
+    <script
+      src="demos/blender/viewport-controls.js?v=e9ad888fb7bbdbe4"
+      defer
+    ></script>
+    <script src="demos/blender/lab.js?v=a6fbfa77443414ba" defer></script>
+    <script
+      src="pages/home/hero-animation.js?v=4101abb084f79d21"
+      defer
+    ></script>
+    <script src="pages/home/home.js?v=9392c13e1e6ddce0" defer></script>
+    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
+    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
+    <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
+    <script src="app.js?v=1a510e45a8f589d5" defer></script>
+  </head>
+  <body data-route="/api/api-errors" data-page="article">
+    <a class="skip" href="articles/api-api-errors.html#main" data-site-zh="跳到正文">Skip to content</a>
+    <div id="copy-status" class="sr-only" role="status"></div>
+    <dialog id="support-dialog" aria-labelledby="support-title">
+      <div class="support-card">
+        <form method="dialog">
+          <button class="support-close" aria-label="Close " data-site-zh-aria-label="关闭" autofocus>×</button>
+        </form>
+        <div class="support-mark" aria-hidden="true">♥︎</div>
+        <h2 id="support-title" data-site-zh="赞助 Blender">Support Blender</h2>
+        <div class="support-message">
+          <p lang="zh-CN" translate="no">虽然我们也在面临生存的挑战，但我们希望你能将这份慷慨捐赠给Blender官方。</p>
+          <p lang="en" translate="no">Although we ourselves are also struggling to survive, we hope you can donate this generous contribution to the official Blender (Foundation).</p>
+        </div>
+        <a class="support-link" href="https://fund.blender.org/donate-once/" target="_blank" rel="noopener">
+          <span data-site-zh="前往 Blender 官方捐赠页">Donate to the Blender Foundation</span><span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </dialog>
+    <aside class="site-sidebar" id="site-sidebar" aria-label="Site navigation" data-site-zh-aria-label="网站目录">
+      <div class="sidebar-head">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        ><button
+          id="close-menu"
+          class="mobile-only icon-button"
+          aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+         data-site-zh="
+          关闭
+        ">
+          Close
+        </button>
+      </div>
+      <div class="directory-search">
+        <label for="directory-query" data-site-zh="搜索文档">Search docs</label><input
+          id="directory-query"
+          type="search"
+          aria-label="Search docs" data-site-zh-aria-label="搜索文档"
+          placeholder="Search articles, APIs, problems…" data-site-zh-placeholder="搜索正文、接口、问题…"
+          autocomplete="off"
+          aria-controls="search-results"
+          maxlength="160"
+        />
+        <div id="search-status" class="sr-only" role="status"></div>
+      </div>
+      <div class="sidebar-scroll" id="sidebar-scroll">
+        <div id="search-results" hidden></div>
+        <div id="browse-tree">
+          <nav aria-label="Main navigation" data-site-zh-aria-label="主导航" id="site-navigation"></nav>
+          <div id="topic-tree"></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <a href="#/map" data-site-zh="全部目录 ↗">All topics ↗</a>
+        <button type="button" class="language-switch" data-language-switch data-site-zh="
+          中文
+        ">
+          中文
+        </button>
+        <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+          <button
+            class="theme-toggle"
+            type="button"
+            role="switch"
+            aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+            aria-checked="false"
+            data-theme-toggle
+          >
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              /></svg
+            ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+              /></svg
+            ><span class="theme-thumb" aria-hidden="true"></span></button
+          ><button
+            class="theme-auto"
+            type="button"
+            aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+            aria-pressed="true"
+            data-theme-auto
+            title="Use system theme" data-site-zh-title="跟随系统主题"
+           data-site-zh="
+            自动
+          ">
+            Auto
+          </button>
+        </div>
+      </div>
+    </aside>
+    <button
+      class="menu-backdrop"
+      id="menu-backdrop"
+      aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+      hidden
+      tabindex="-1"
+    ></button>
+    <div class="page-shell" id="page-shell">
+      <header class="home-header" id="home-header" hidden>
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        >
+        <nav aria-label="Home navigation" data-site-zh-aria-label="首页导航">
+          <a class="nav-start" href="#/home?at=web-to-blender" data-site-zh="迁入 Web 界面">Bring your Web UI</a>
+          <a href="#/home?at=experience" data-site-zh="交互演示">Interactive demos</a>
+          <a href="#/guide" data-site-zh="使用指南">User guide</a>
+          <a href="#/api" data-site-zh="接口参考">API reference</a>
+          <a href="#/faq" data-site-zh="常见问题">FAQ</a>
+          <a class="home-search" href="#/guide?search=1" data-site-zh="搜索文档">Search docs</a>
+        </nav>
+        <div class="home-controls">
+          <button type="button" class="language-switch" data-language-switch data-site-zh="
+            中文
+          ">
+            中文
+          </button>
+          <button type="button" id="ai-content-switch" class="ai-switch" role="switch"
+            aria-label="Show AI content" data-site-zh-aria-label="显示 AI 内容" aria-checked="false" title="Open the AI guide" data-site-zh-title="查看 AI 导览">
+            <span class="ai-mark" aria-hidden="true">AI</span>
+          </button>
+          <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+            <button
+              class="theme-toggle"
+              type="button"
+              role="switch"
+              aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+              aria-checked="false"
+              data-theme-toggle
+            >
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path
+                  d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                /></svg
+              ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                /></svg
+              ><span class="theme-thumb" aria-hidden="true"></span></button
+            ><button
+              class="theme-auto"
+              type="button"
+              aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+              aria-pressed="true"
+              data-theme-auto
+              title="Use system theme" data-site-zh-title="跟随系统主题"
+             data-site-zh="
+              自动
+            ">
+              Auto
+            </button>
+          </div>
+        </div>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <header class="review-bar">
+        <button
+          id="open-menu"
+          class="mobile-only icon-button"
+          aria-expanded="false"
+          aria-controls="site-sidebar"
+         data-site-zh="
+          ☰ 目录">
+          ☰ Contents</button><button
+          type="button"
+          class="language-switch mobile-only"
+          data-language-switch
+         data-site-zh="
+          中文">
+          中文</button><strong id="review-section" data-site-zh="中文文档">Documentation</strong><span data-site-zh="使用文档">Documentation</span>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
+      <div class="workspace">
+        <main id="main" tabindex="-1"><div class="wrap doc-layout reading-sample"><article>
+      <div class="crumb"><a href="articles/index.html#api">API reference</a><span>/</span>Python API</div>
+      <div class="article-meta"><span class="sample-badge">API reference</span><span>Applies to  0.2.3</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
+      <h1 id="article-title">Errors, status, and panel hints</h1><p class="article-lead">Find error types, availability status, and public panel-hint helpers.</p>
+      <section class="article-section">
+        <h2 id="choose" aria-label="Distinguish environment status, operation exceptions, and application results">Distinguish environment status, operation exceptions, and application results<a class="chapter-link" href="articles/api-api-errors.html#choose" aria-label="Distinguish environment status, operation exceptions, and application results section link">#</a></h2>
+        <p>
+          Environment status indicates availability. An operation exception means a call did not complete according to its contract. An action may also return normally with an application failure result. Keep these separate. Page-side WebUIError uses communication error codes; Python WebErrorKind uses public error categories. They are different enums.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="exception" aria-label="Python operation exceptions">Python operation exceptions<a class="chapter-link" href="articles/api-api-errors.html#exception" aria-label="Python operation exceptions section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>NexusWebError</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-1" aria-label="Copy NexusWebError">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusWebError"><code id="sample-code-1">class NexusWebError(RuntimeError):
+  __init__(&lt;signature-unavailable: ValueError&gt;)</code></pre></figure><figure class="code-block"><figcaption><span>WebOperationError</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-2" aria-label="Copy WebOperationError">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebOperationError"><code id="sample-code-2">class WebOperationError(NexusWebError):
+  __init__(info: &#39;WebErrorInfo&#39;) -&gt; &#39;None&#39;
+  hint: str | None
+  info: WebErrorInfo
+  kind: WebErrorKind</code></pre></figure><figure class="code-block"><figcaption><span>WebErrorInfo</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-3" aria-label="Copy WebErrorInfo">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebErrorInfo"><code id="sample-code-3">class WebErrorInfo (dataclass frozen slots):
+  __init__(kind: &#39;WebErrorKind&#39;, message: &#39;str&#39;, hint: &#39;str | None&#39; = None) -&gt; None
+  kind: WebErrorKind
+  message: str
+  hint: str | None = None</code></pre></figure><figure class="code-block"><figcaption><span>WebErrorKind</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-4" aria-label="Copy WebErrorKind">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebErrorKind"><code id="sample-code-4">class WebErrorKind (StrEnum):
+  INVALID_INPUT = &#39;invalid_input&#39;
+  PERMISSION_DENIED = &#39;permission_denied&#39;
+  NOT_FOUND = &#39;not_found&#39;
+  ALREADY_EXISTS = &#39;already_exists&#39;
+  RESOURCE_EXHAUSTED = &#39;resource_exhausted&#39;
+  RUNTIME_MISSING = &#39;runtime_missing&#39;
+  RUNTIME_INCOMPATIBLE = &#39;runtime_incompatible&#39;
+  HELPER_FAILED = &#39;helper_failed&#39;
+  RENDER_FAILED = &#39;render_failed&#39;
+  NAVIGATION_BLOCKED = &#39;navigation_blocked&#39;
+  INTERNAL_ERROR = &#39;internal_error&#39;</code></pre></figure>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Usage comparison"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>invalid_input / permission_denied</td>
+                <td>Check arguments and declared access scope. Do not hide errors by widening permissions.</td>
+              </tr>
+              <tr>
+                <td>not_found / already_exists</td>
+                <td>
+                  Check resource existence and duplicate windows; follow the entry point's window behavior.
+                </td>
+              </tr>
+              <tr>
+                <td>resource_exhausted</td>
+                <td>Check instance, resource, or capacity limits.</td>
+              </tr>
+              <tr>
+                <td>runtime_missing / runtime_incompatible</td>
+                <td>Guide users through the existing runtime installation flow.</td>
+              </tr>
+              <tr>
+                <td>helper_failed / render_failed</td>
+                <td>Preserve the original message and hint; investigate runtime and page-display issues.</td>
+              </tr>
+              <tr>
+                <td>navigation_blocked</td>
+                <td>Check supported page sources. Retries cannot bypass frozen remote capabilities.</td>
+              </tr>
+              <tr>
+                <td>internal_error</td>
+                <td>Preserve reproduction steps for the author. Do not treat unexpected errors as success.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          After catching WebOperationError, read exc.info.message, exc.kind, and exc.hint. Catch NexusWebError to handle framework errors through their common base class.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="availability" aria-label="Environment availability is a read-only check">Environment availability is a read-only check<a class="chapter-link" href="articles/api-api-errors.html#availability" aria-label="Environment availability is a read-only check section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebRuntimeStatus</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-5" aria-label="Copy WebRuntimeStatus">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebRuntimeStatus"><code id="sample-code-5">class WebRuntimeStatus (dataclass frozen slots):
+  __init__(available: &#39;bool&#39;, status: &#39;str&#39;, reason: &#39;str&#39;, hint: &#39;str | None&#39; = None, can_retry: &#39;bool&#39; = False) -&gt; None
+  available: bool
+  status: str
+  reason: str
+  hint: str | None = None
+  can_retry: bool = False</code></pre></figure><figure class="code-block"><figcaption><span>probe_web_runtime_availability</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-6" aria-label="Copy probe_web_runtime_availability">Copy </button></div></figcaption><pre tabindex="0" aria-label="probe_web_runtime_availability"><code id="sample-code-6">def probe_web_runtime_availability() -&gt; &#39;WebRuntimeStatus&#39;</code></pre></figure><figure class="code-block"><figcaption><span>require_web_runtime_available</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-7" aria-label="Copy require_web_runtime_available">Copy </button></div></figcaption><pre tabindex="0" aria-label="require_web_runtime_available"><code id="sample-code-7">def require_web_runtime_available() -&gt; &#39;None&#39;</code></pre></figure>
+        <p>
+          available indicates availability, reason/hint explain it, and can_retry indicates retryability. probe returns status; require raises when unavailable. Neither replaces real window and interaction verification. Preserve the actual status string; the common values listed here are not an exhaustive promise.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="notice" aria-label="Show hints in a Blender panel">Show hints in a Blender panel<a class="chapter-link" href="articles/api-api-errors.html#notice" aria-label="Show hints in a Blender panel section link">#</a></h2>
+        <p>
+          Import the separate public ui module with from .nexus_web import ui. It draws in Blender panels, not web notifications. retryable describes the hint; it does not create a retry button or install anything.
+        </p>
+        <figure class="code-block"><figcaption><span>WebUINotice</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-8" aria-label="Copy WebUINotice">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUINotice"><code id="sample-code-8">class WebUINotice (dataclass frozen slots):
+  __init__(code: &#39;str&#39;, severity: &#39;WebUINoticeSeverity&#39;, message: &#39;str&#39;, title: &#39;str&#39; = &#39;&#39;, retryable: &#39;bool&#39; = False) -&gt; None
+  code: str
+  severity: WebUINoticeSeverity
+  message: str
+  title: str = &#39;&#39;
+  retryable: bool = False</code></pre></figure><figure class="code-block"><figcaption><span>WebUINoticeSeverity</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-9" aria-label="Copy WebUINoticeSeverity">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUINoticeSeverity"><code id="sample-code-9">WebUINoticeSeverity = typing.Literal[&#39;info&#39;, &#39;warning&#39;, &#39;error&#39;]</code></pre></figure><figure class="code-block"><figcaption><span>ui_notice</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-10" aria-label="Copy ui_notice">Copy </button></div></figcaption><pre tabindex="0" aria-label="ui_notice"><code id="sample-code-10">def ui_notice(message: &#39;str&#39;, *, code: &#39;str&#39; = &#39;ui_notice&#39;, severity: &#39;WebUINoticeSeverity&#39; = &#39;info&#39;, title: &#39;str&#39; = &#39;&#39;, retryable: &#39;bool&#39; = False) -&gt; &#39;WebUINotice&#39;</code></pre></figure><figure class="code-block"><figcaption><span>web_runtime_notice</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-11" aria-label="Copy web_runtime_notice">Copy </button></div></figcaption><pre tabindex="0" aria-label="web_runtime_notice"><code id="sample-code-11">def web_runtime_notice(status: &#39;WebRuntimeStatus | None&#39; = None) -&gt; &#39;WebUINotice | None&#39;</code></pre></figure><figure class="code-block"><figcaption><span>draw_ui_message</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-12" aria-label="Copy draw_ui_message">Copy </button></div></figcaption><pre tabindex="0" aria-label="draw_ui_message"><code id="sample-code-12">def draw_ui_message(layout: &#39;object&#39;, message: &#39;str&#39;, *, code: &#39;str&#39; = &#39;ui_message&#39;, severity: &#39;WebUINoticeSeverity&#39; = &#39;info&#39;, title: &#39;str&#39; = &#39;&#39;, width: &#39;int&#39; = 72, max_lines: &#39;int | None&#39; = None, boxed: &#39;bool&#39; = True) -&gt; &#39;bool&#39;</code></pre></figure><figure class="code-block"><figcaption><span>draw_ui_notice</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-13" aria-label="Copy draw_ui_notice">Copy </button></div></figcaption><pre tabindex="0" aria-label="draw_ui_notice"><code id="sample-code-13">def draw_ui_notice(layout: &#39;object&#39;, notice: &#39;WebUINotice&#39;, *, width: &#39;int&#39; = 72, max_lines: &#39;int | None&#39; = None, boxed: &#39;bool&#39; = True) -&gt; &#39;bool&#39;</code></pre></figure><figure class="code-block"><figcaption><span>draw_web_runtime_notice</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-14" aria-label="Copy draw_web_runtime_notice">Copy </button></div></figcaption><pre tabindex="0" aria-label="draw_web_runtime_notice"><code id="sample-code-14">def draw_web_runtime_notice(layout: &#39;object&#39;, status: &#39;WebRuntimeStatus | None&#39; = None, *, width: &#39;int&#39; = 72, max_lines: &#39;int | None&#39; = None, boxed: &#39;bool&#39; = True) -&gt; &#39;bool&#39;</code></pre></figure><figure class="code-block"><figcaption><span>wrap_ui_text</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-15" aria-label="Copy wrap_ui_text">Copy </button></div></figcaption><pre tabindex="0" aria-label="wrap_ui_text"><code id="sample-code-15">def wrap_ui_text(text: &#39;str&#39;, *, width: &#39;int&#39; = 72, max_lines: &#39;int | None&#39; = None, placeholder: &#39;str&#39; = &#39;...&#39;) -&gt; &#39;tuple[str, ...]&#39;</code></pre></figure>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Usage comparison"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>ui_notice</td>
+                <td>
+                  Creates an immutable hint and normalizes title/text whitespace. severity is info, warning, or error.
+                </td>
+              </tr>
+              <tr>
+                <td>web_runtime_notice</td>
+                <td>
+                  Pass status or omit it to check now. Returns None when available. Preparing is informational; other unavailable states are errors.
+                </td>
+              </tr>
+              <tr>
+                <td>draw_ui_notice / draw_ui_message</td>
+                <td>
+                  Returns True when drawing nonempty text, otherwise False. layout needs Blender's label method and, with boxed=True, box.
+                </td>
+              </tr>
+              <tr>
+                <td>draw_web_runtime_notice</td>
+                <td>Returns False when available without adding a success message.</td>
+              </tr>
+              <tr>
+                <td>wrap_ui_text</td>
+                <td>
+                  Returns a tuple of strings. width defaults to 72 with a minimum of 12 and measures display width, not pixels. max_lines must be positive or None. Invalid arguments raise ValueError.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <figure class="code-block"><figcaption><span>Place in an existing panel&#39;s draw method after copying nexus_web into the package</span><div><span class="code-language">python</span><button type="button" data-copy="sample-code-16" aria-label="Copy Place in an existing panel&#39;s draw method after copying nexus_web into the package">Copy </button></div></figcaption><pre tabindex="0" aria-label="Place in an existing panel&#39;s draw method after copying nexus_web into the package"><code id="sample-code-16"><span class="syntax-keyword">from</span> .nexus_web <span class="syntax-keyword">import</span> ui
+
+def draw(self, context):
+    <span class="syntax-keyword">if</span> ui.draw_web_runtime_notice(self.layout):
+        <span class="syntax-keyword">return</span>
+    self.layout.label(text=<span class="syntax-string">&quot;网页功能可用&quot;</span>)</code></pre></figure>
+        <p>The example only hides content that depends on the runtime. If binding is lazy, place the only open-window button before the early return or outside that branch, so it can still trigger binding and the installation card when the runtime is missing. Panel drawing itself only queries and displays status; it does not bind, download or install.</p>
+      </section>
+      <section class="article-section">
+        <h2 id="next" aria-label="Handle and verify">Handle and verify<a class="chapter-link" href="articles/api-api-errors.html#next" aria-label="Handle and verify section link">#</a></h2>
+        <p>
+          Do not download or install in draw. Let the existing card handle the user's choice, then open the window normally once available. See <a href="articles/faq-faq-install.html">Installation troubleshooting</a>, <a href="articles/faq-faq-restart.html">Restarts and conflicts</a> and <a href="articles/api-api-page-core.html">Page errors and asynchronous calls</a>.
+        </p>
+      </section>
+      <div class="pager"><a href="articles/index.html#api">← All topics</a> <a href="articles/index.html">All topics →</a></div>
+      <p class="article-directory"><a href="articles/index.html#api">Back to API reference</a> · <a href="articles/index.html">All topics</a></p>
+    </article></div></main>
+        <aside id="page-toc" class="page-toc" aria-label="On this page" data-site-zh-aria-label="本页目录"></aside>
+      </div>
+      <footer>
+        <a href="articles/index.html" data-site-zh="文章索引">Article index</a>
+        <p>
+          Nexus UI Web <span data-site-zh="复用 Web 界面，扩展 Blender 工作流。">Reuse your Web UI. Extend your Blender workflow.</span>
+        </p>
+        <div>
+          <a href="#/guide/license" data-site-zh="许可与第三方归属">Licensing and third-party attribution</a><a href="#/guide/architecture" data-site-zh="深入原理">How it works</a><a href="#/map" data-site-zh="全部目录">All topics</a><a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/website" data-site-zh="网站源码">Website source</a>
+        </div>
+      </footer>
+    </div>
+    <noscript
+       data-site-zh="切换语言、搜索和交互演示需要启用 JavaScript。">Enable JavaScript to switch languages, search, and use the interactive demos.</noscript>
+  </body>
+</html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nexus Agent</title>
+    <link rel="stylesheet" href="./assets/app.css" />
+    <link rel="stylesheet" href="./assets/startup.css" />
+  </head>
+  <body>
+    <div id="root">
+      <main class="agent-startup" data-nexus-window data-nexus-hit="rounded">
+        <header class="startup-header" data-nexus-drag>
+          <div class="startup-mark" aria-hidden="true">N</div>
+          <div>
+            <strong>Nexus Agent</strong>
+            <span id="startup-status">Starting local service…</span>
+          </div>
+        </header>
+        <section class="startup-body" aria-live="polite">
+          <div class="startup-spinner" aria-hidden="true"></div>
+          <p id="startup-message">Starting the local chat service.</p>
+          <button id="startup-retry" type="button" hidden>Retry Connection</button>
+          <details class="startup-help" data-nexus-no-drag>
+            <summary id="startup-help-title">First-use requirements</summary>
+            <p id="startup-help-tools">Install uv first, then restart Blender. Preparation downloads Python 3.11 and locked dependencies into a separate user cache.</p>
+            <a id="startup-uv-link" href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noreferrer">uv installation instructions</a>
+            <p id="startup-help-chat">Chat needs your own compatible service URL, API Key and model, and may incur provider charges. Scene tools additionally need the Blender lab MCP source and add-on; see Settings after preparation.</p>
+            <p id="startup-help-data">Your messages and necessary scene tool results go to your configured AI service. Preparing this environment does not send chats or install Blender MCP.</p>
+          </details>
+        </section>
+      </main>
+    </div>
+    <script src="./assets/startup.js"></script>
+  </body>
+</html>

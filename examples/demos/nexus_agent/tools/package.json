@@ -1,0 +1,21 @@
+{
+  "name": "nexus-agent-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node scripts/build-file-preview.mjs",
+    "build:file": "node scripts/build-file-preview.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "1.23.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.0.3",
+    "esbuild": "0.28.1",
+    "vite": "8.1.3"
+  }
+}

@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="../index.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Find action registration, arguments, context, resource attachments, and result contracts."
+    />
+    <meta property="og:title" content="Actions and call context · Nexus UI Web" />
+    <meta
+      property="og:description"
+      content="Find action registration, arguments, context, resource attachments, and result contracts."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <title>Actions and call context · Nexus UI Web</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <script src="locales/en.js?v=4786d25bffa8d45e"></script>
+    <script src="shared/i18n.js?v=35a2b39a4a8588e2"></script>
+    <script src="shared/theme.js?v=2a200db5ee334c32"></script>
+    <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
+    <link rel="stylesheet" href="shared/site.css?v=f5e603117dfb64b3" />
+    <link rel="stylesheet" href="shared/document.css?v=2350014315fe390b" />
+    <link rel="stylesheet" href="pages/home/home.css?v=47c1ff7c8500a3a0" />
+    <link rel="stylesheet" href="pages/ai/ai.css?v=0cf7dc18c1affe83" />
+    <link rel="stylesheet" href="demos/blender/lab.css?v=e8bfc8c652457863" />
+    <link
+      rel="stylesheet"
+      href="demos/blender/floating.css?v=215a65d338ae5591"
+    />
+    <script src="content/product.js?v=c3d8543af8a3a685" defer></script>
+    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
+    <script src="pages/ai/ai.js?v=a6bc45ac576b3320" defer></script>
+    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script
+      src="content/generated/starter-sources.js?v=cc07a1aeafab1d28"
+      defer
+    ></script>
+    <script
+      src="content/generated/api-sources.js?v=74d1aa6b84cce912"
+      defer
+    ></script>
+    <script src="shared/document.js?v=2354688533131e70" defer></script>
+    <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
+    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
+    <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
+    <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
+    <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
+    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script
+      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      defer
+    ></script>
+    <script src="content/faq/open.js?v=7c98ea03a1864cfe" defer></script>
+    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
+    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
+    <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
+    <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
+    <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
+    <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
+    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
+    <script
+      src="content/guides/architecture.js?v=16e48e1f3adea8c5"
+      defer
+    ></script>
+    <script src="content/guides/security.js?v=76d4cefe6d056104" defer></script>
+    <script src="content/guides/license.js?v=4f8e060aae988802" defer></script>
+    <script src="content/guides/overview.js?v=0522604b58c39ed9" defer></script>
+    <script
+      src="content/guides/requirements.js?v=88e9aaee21f6e711"
+      defer
+    ></script>
+    <script src="content/guides/obtain.js?v=c45e662c6e7b40f4" defer></script>
+    <script src="content/guides/runtime.js?v=60acaa5f5a1860af" defer></script>
+    <script
+      src="content/guides/first-addon.js?v=7f2fd273512e2812"
+      defer
+    ></script>
+    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
+    <script
+      defer
+      src="content/guides/entry-points.js?v=a8420bdca8d6b410"
+    ></script>
+    <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
+    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script
+      defer
+      src="content/guides/transparent.js?v=f7ef7c5272188b14"
+    ></script>
+    <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
+    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script
+      defer
+      src="content/guides/action-state.js?v=5a939c095cea0adf"
+    ></script>
+    <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
+    <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
+    <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
+    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script
+      defer
+      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+    ></script>
+    <script
+      defer
+      src="content/guides/file-export.js?v=0239acfcd60a8ed4"
+    ></script>
+    <script defer src="content/guides/frontend.js?v=aaae7375240275a9"></script>
+    <script
+      defer
+      src="content/guides/page-resources.js?v=b0c532fdfa6739e7"
+    ></script>
+    <script defer src="content/guides/preview.js?v=c17ecde954e195a2"></script>
+    <script defer src="content/guides/develop.js?v=a4d6bc62efc7add8"></script>
+    <script
+      defer
+      src="content/guides/compatibility.js?v=dab56b3b4ba9def4"
+    ></script>
+    <script defer src="content/guides/package.js?v=bcb9e18c7d510767"></script>
+    <script src="shared/search.js?v=ef454037240f246a" defer></script>
+    <script src="demos/blender/renderer.js?v=8bc9c23b21c3c399" defer></script>
+    <script src="demos/blender/floating.js?v=3fc9e10ad24161a5" defer></script>
+    <script src="demos/blender/layout.js?v=4e31297031537782" defer></script>
+    <script
+      src="demos/blender/viewport-controls.js?v=e9ad888fb7bbdbe4"
+      defer
+    ></script>
+    <script src="demos/blender/lab.js?v=a6fbfa77443414ba" defer></script>
+    <script
+      src="pages/home/hero-animation.js?v=4101abb084f79d21"
+      defer
+    ></script>
+    <script src="pages/home/home.js?v=9392c13e1e6ddce0" defer></script>
+    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
+    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
+    <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
+    <script src="app.js?v=1a510e45a8f589d5" defer></script>
+  </head>
+  <body data-route="/api/api-actions" data-page="article">
+    <a class="skip" href="articles/api-api-actions.html#main" data-site-zh="跳到正文">Skip to content</a>
+    <div id="copy-status" class="sr-only" role="status"></div>
+    <dialog id="support-dialog" aria-labelledby="support-title">
+      <div class="support-card">
+        <form method="dialog">
+          <button class="support-close" aria-label="Close " data-site-zh-aria-label="关闭" autofocus>×</button>
+        </form>
+        <div class="support-mark" aria-hidden="true">♥︎</div>
+        <h2 id="support-title" data-site-zh="赞助 Blender">Support Blender</h2>
+        <div class="support-message">
+          <p lang="zh-CN" translate="no">虽然我们也在面临生存的挑战，但我们希望你能将这份慷慨捐赠给Blender官方。</p>
+          <p lang="en" translate="no">Although we ourselves are also struggling to survive, we hope you can donate this generous contribution to the official Blender (Foundation).</p>
+        </div>
+        <a class="support-link" href="https://fund.blender.org/donate-once/" target="_blank" rel="noopener">
+          <span data-site-zh="前往 Blender 官方捐赠页">Donate to the Blender Foundation</span><span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </dialog>
+    <aside class="site-sidebar" id="site-sidebar" aria-label="Site navigation" data-site-zh-aria-label="网站目录">
+      <div class="sidebar-head">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        ><button
+          id="close-menu"
+          class="mobile-only icon-button"
+          aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+         data-site-zh="
+          关闭
+        ">
+          Close
+        </button>
+      </div>
+      <div class="directory-search">
+        <label for="directory-query" data-site-zh="搜索文档">Search docs</label><input
+          id="directory-query"
+          type="search"
+          aria-label="Search docs" data-site-zh-aria-label="搜索文档"
+          placeholder="Search articles, APIs, problems…" data-site-zh-placeholder="搜索正文、接口、问题…"
+          autocomplete="off"
+          aria-controls="search-results"
+          maxlength="160"
+        />
+        <div id="search-status" class="sr-only" role="status"></div>
+      </div>
+      <div class="sidebar-scroll" id="sidebar-scroll">
+        <div id="search-results" hidden></div>
+        <div id="browse-tree">
+          <nav aria-label="Main navigation" data-site-zh-aria-label="主导航" id="site-navigation"></nav>
+          <div id="topic-tree"></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <a href="#/map" data-site-zh="全部目录 ↗">All topics ↗</a>
+        <button type="button" class="language-switch" data-language-switch data-site-zh="
+          中文
+        ">
+          中文
+        </button>
+        <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+          <button
+            class="theme-toggle"
+            type="button"
+            role="switch"
+            aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+            aria-checked="false"
+            data-theme-toggle
+          >
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              /></svg
+            ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+              /></svg
+            ><span class="theme-thumb" aria-hidden="true"></span></button
+          ><button
+            class="theme-auto"
+            type="button"
+            aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+            aria-pressed="true"
+            data-theme-auto
+            title="Use system theme" data-site-zh-title="跟随系统主题"
+           data-site-zh="
+            自动
+          ">
+            Auto
+          </button>
+        </div>
+      </div>
+    </aside>
+    <button
+      class="menu-backdrop"
+      id="menu-backdrop"
+      aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+      hidden
+      tabindex="-1"
+    ></button>
+    <div class="page-shell" id="page-shell">
+      <header class="home-header" id="home-header" hidden>
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        >
+        <nav aria-label="Home navigation" data-site-zh-aria-label="首页导航">
+          <a class="nav-start" href="#/home?at=web-to-blender" data-site-zh="迁入 Web 界面">Bring your Web UI</a>
+          <a href="#/home?at=experience" data-site-zh="交互演示">Interactive demos</a>
+          <a href="#/guide" data-site-zh="使用指南">User guide</a>
+          <a href="#/api" data-site-zh="接口参考">API reference</a>
+          <a href="#/faq" data-site-zh="常见问题">FAQ</a>
+          <a class="home-search" href="#/guide?search=1" data-site-zh="搜索文档">Search docs</a>
+        </nav>
+        <div class="home-controls">
+          <button type="button" class="language-switch" data-language-switch data-site-zh="
+            中文
+          ">
+            中文
+          </button>
+          <button type="button" id="ai-content-switch" class="ai-switch" role="switch"
+            aria-label="Show AI content" data-site-zh-aria-label="显示 AI 内容" aria-checked="false" title="Open the AI guide" data-site-zh-title="查看 AI 导览">
+            <span class="ai-mark" aria-hidden="true">AI</span>
+          </button>
+          <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+            <button
+              class="theme-toggle"
+              type="button"
+              role="switch"
+              aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+              aria-checked="false"
+              data-theme-toggle
+            >
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path
+                  d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                /></svg
+              ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                /></svg
+              ><span class="theme-thumb" aria-hidden="true"></span></button
+            ><button
+              class="theme-auto"
+              type="button"
+              aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+              aria-pressed="true"
+              data-theme-auto
+              title="Use system theme" data-site-zh-title="跟随系统主题"
+             data-site-zh="
+              自动
+            ">
+              Auto
+            </button>
+          </div>
+        </div>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <header class="review-bar">
+        <button
+          id="open-menu"
+          class="mobile-only icon-button"
+          aria-expanded="false"
+          aria-controls="site-sidebar"
+         data-site-zh="
+          ☰ 目录">
+          ☰ Contents</button><button
+          type="button"
+          class="language-switch mobile-only"
+          data-language-switch
+         data-site-zh="
+          中文">
+          中文</button><strong id="review-section" data-site-zh="中文文档">Documentation</strong><span data-site-zh="使用文档">Documentation</span>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
+      <div class="workspace">
+        <main id="main" tabindex="-1"><div class="wrap doc-layout reading-sample"><article>
+      <div class="crumb"><a href="articles/index.html#api">API reference</a><span>/</span>Python API</div>
+      <div class="article-meta"><span class="sample-badge">API reference</span><span>Applies to  0.2.3</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
+      <h1 id="article-title">Actions and call context</h1><p class="article-lead">Find action registration, arguments, context, resource attachments, and result contracts.</p>
+      <section class="article-section">
+        <h2 id="register" aria-label="action: register an operation callable from the page">action: register an operation callable from the page<a class="chapter-link" href="articles/api-api-actions.html#register" aria-label="action: register an operation callable from the page section link">#</a></h2>
+        <p>
+          After binding successfully, use
+          <code>plugin.bridge()</code>
+           to obtain the bridge and register the action once. Only trusted local pages can call it; development-server and remote pages do not receive the bridge. See <a href="articles/guide-actions.html">Call Python from the interface</a>.
+        </p>
+        <figure class="code-block"><figcaption><span>WebBridge</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-1" aria-label="Copy WebBridge">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridge"><code id="sample-code-1">class WebBridge (Protocol):
+  action(self, name: &#39;str&#39;, handler: &#39;WebBridgeActionHandler | None&#39; = None, *, invalidates: &#39;tuple[str, ...]&#39; = (), permissions: &#39;tuple[str, ...]&#39; = (&#39;nexus_web.action.plugin.call&#39;,), state_guard_keys: &#39;tuple[str, ...]&#39; = ()) -&gt; &#39;WebBridgeActionHandler | Callable[[WebBridgeActionHandler], WebBridgeActionHandler]&#39;
+  dispose(self) -&gt; &#39;None&#39;
+  @property event(self) -&gt; &#39;WebBridgeEvent&#39;
+  remove_action(self, name: &#39;str&#39;) -&gt; &#39;None&#39;
+  @property resource(self) -&gt; &#39;WebBridgeResource&#39;
+  @property state(self) -&gt; &#39;WebBridgeState&#39;</code></pre></figure>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Action registration parameters"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Meaning and default behavior</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>name</td>
+                <td>
+                  Required. Use a plugin.* name such as plugin.my_addon.inspect, identical on both sides. Do not impersonate built-in blender.* operations.
+                </td>
+              </tr>
+              <tr>
+                <td>handler</td>
+                <td>
+                  Handler function. Passing it registers and returns that function; omitting it returns a decorator. Registration does not return an action execution result.
+                </td>
+              </tr>
+              <tr>
+                <td>invalidates</td>
+                <td>
+                  An empty tuple by default. After a successful protocol call, invalidates these plugin.* states in this client so subscription snapshots can be regenerated.
+                </td>
+              </tr>
+              <tr>
+                <td>permissions</td>
+                <td>
+                  Includes nexus_web.action.plugin.call by default. To consume uploaded resources, also declare nexus_web.resource.write. This list replaces the defaults; permissions are not appended automatically.
+                </td>
+              </tr>
+              <tr>
+                <td>state_guard_keys</td>
+                <td>
+                  An empty tuple by default. A nonempty value requires valid subscription snapshots for the specified plugin.* states. See state guards below.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Registering the same action name twice fails. Do not register on every click or window opening. Remove the original registration before replacing its handler.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="handler" aria-label="Handlers: input, return values, and execution context">Handlers: input, return values, and execution context<a class="chapter-link" href="articles/api-api-actions.html#handler" aria-label="Handlers: input, return values, and execution context section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebBridgeActionHandler</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-2" aria-label="Copy WebBridgeActionHandler">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeActionHandler"><code id="sample-code-2">WebBridgeActionHandler = collections.abc.Callable[[str | int | float | bool | None | list[&#39;WebJSONValue&#39;] | dict[str, &#39;WebJSONValue&#39;], nexus_web.public.WebBridgeContext], str | int | float | bool | None | list[&#39;WebJSONValue&#39;] | dict[str, &#39;WebJSONValue&#39;]]</code></pre></figure>
+        <p>
+          The function receives two positional arguments:  <code>(payload, context)</code>. The payload is JSON data from the page and is not necessarily a dictionary. Validate structure, types, and business limits before accessing data. context is not bpy.context. Callbacks run synchronously on Blender's main thread; do not return a coroutine or perform long blocking work.
+        </p>
+        <figure class="code-block"><figcaption><span>WebJSONValue</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-3" aria-label="Copy WebJSONValue">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebJSONValue"><code id="sample-code-3">WebJSONValue = str | int | float | bool | None | list[&#39;WebJSONValue&#39;] | dict[str, &#39;WebJSONValue&#39;]</code></pre></figure>
+        <details>
+          <summary>View JSON scalar types</summary>
+          <figure class="code-block"><figcaption><span>WebJSONScalar</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-4" aria-label="Copy WebJSONScalar">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebJSONScalar"><code id="sample-code-4">WebJSONScalar = str | int | float | bool | None</code></pre></figure>
+        </details>
+        <p>
+          Results may contain only strings, finite numbers, booleans, None, lists, and dictionaries with string keys. Do not return Blender objects, vectors, Path, bytes, sets, or coroutines. Pass binary content through <a href="articles/api-api-resources.html">Resource references</a>. JSON null corresponds to Python None.
+        </p>
+        <figure class="code-block"><figcaption><span>Call once after binding; echoes text without changing the scene</span><div><span class="code-language">python</span><button type="button" data-copy="sample-code-5" aria-label="Copy Call once after binding; echoes text without changing the scene">Copy </button></div></figcaption><pre tabindex="0" aria-label="Call once after binding; echoes text without changing the scene"><code id="sample-code-5"><span class="syntax-keyword">from</span> .nexus_web <span class="syntax-keyword">import</span> WebBridgeContext, WebJSONValue, WebPlugin
+
+def echo_text(payload: WebJSONValue, context: WebBridgeContext) -&gt; WebJSONValue:
+    <span class="syntax-keyword">if</span> not isinstance(payload, dict):
+        <span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;ok&quot;</span>: <span class="syntax-keyword">False</span>, <span class="syntax-string">&quot;message&quot;</span>: <span class="syntax-string">&quot;请输入文本参数。&quot;</span>}
+    text = payload.get(<span class="syntax-string">&quot;text&quot;</span>)
+    <span class="syntax-keyword">if</span> not isinstance(text, str) or len(text) &gt; <span class="syntax-number">200</span>:
+        <span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;ok&quot;</span>: <span class="syntax-keyword">False</span>, <span class="syntax-string">&quot;message&quot;</span>: <span class="syntax-string">&quot;文本须为 200 字以内的字符串。&quot;</span>}
+    <span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;ok&quot;</span>: <span class="syntax-keyword">True</span>, <span class="syntax-string">&quot;text&quot;</span>: text}
+
+def setup_actions(plugin: WebPlugin) -&gt; <span class="syntax-keyword">None</span>:
+    plugin.bridge().action(<span class="syntax-string">&quot;plugin.my_addon.echo&quot;</span>, echo_text)</code></pre></figure>
+        <p>
+          Replace my_addon with your add-on's name and update the page call to match. The decorator form is also available:
+          <code>@bridge.action("plugin.my_addon.echo")</code
+          >. Choose one registration form; do not register the same action with both.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="context" aria-label="WebBridgeContext: where this call originated">WebBridgeContext: where this call originated<a class="chapter-link" href="articles/api-api-actions.html#context" aria-label="WebBridgeContext: where this call originated section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebBridgeContext</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-6" aria-label="Copy WebBridgeContext">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeContext"><code id="sample-code-6">class WebBridgeContext (dataclass frozen slots):
+  __init__(origin: &#39;str&#39;, user_initiated: &#39;bool&#39; = True, window_key: &#39;str | None&#39; = None, resource: &#39;WebBridgeActionResource&#39; = &lt;factory&gt;) -&gt; None
+  origin: str
+  user_initiated: bool = True
+  window_key: str | None = None
+  resource: WebBridgeActionResource = &lt;factory: _unavailable_action_resource&gt;  # repr=False compare=False</code></pre></figure>
+        <ul class="check-list">
+          <li>
+            origin: the page's source identifier for this call. Context information, not a user identity.
+          </li>
+          <li>
+            user_initiated: a public context flag, True by default. It is not independent proof of application authorization or a physical mouse click.
+          </li>
+          <li>
+            window_key: an optional real window key. Use it to identify the current instance in multi-window workflows instead of guessing from selection.
+          </li>
+          <li>
+            resource: receives uploaded resources for this action. Ordinary application code does not construct it manually.
+          </li>
+        </ul>
+        <p>
+          The default resource factory in the type definition cannot receive real resources. Use the context supplied by the framework, and do not retain it for another operation.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="results" aria-label="Distinguish application results from call failures">Distinguish application results from call failures<a class="chapter-link" href="articles/api-api-actions.html#results" aria-label="Distinguish application results from call failures section link">#</a></h2>
+        <p>
+          The page uses  <code>await webui.action.call(name, payload)</code>  to obtain the Python return value. A normal return of
+          <code>{"ok": False}</code>
+           is still a successful protocol call. Check the application result fields; configured invalidations may still run. Exceptions, missing registrations, insufficient permissions, or invalid connections are call failures.
+        </p>
+        <figure class="code-block"><figcaption><span>Call from an existing button handler; output is the page&#39;s message element</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-7" aria-label="Copy Call from an existing button handler; output is the page&#39;s message element">Copy </button></div></figcaption><pre tabindex="0" aria-label="Call from an existing button handler; output is the page&#39;s message element"><code id="sample-code-7"><span class="syntax-keyword">async</span> function echoFromClick(output) {
+  <span class="syntax-keyword">try</span> {
+    <span class="syntax-keyword">const</span> webui = window.acquireNexusWebUI();
+    <span class="syntax-keyword">const</span> result = <span class="syntax-keyword">await</span> webui.action.call(<span class="syntax-string">&quot;plugin.my_addon.echo&quot;</span>, { text: <span class="syntax-string">&quot;你好&quot;</span> });
+    output.textContent = result.ok ? result.text : result.message;
+  } <span class="syntax-keyword">catch</span> (error) {
+    output.textContent = `调用失败：${error.message || String(error)}`;
+  }
+}</code></pre></figure>
+        <p>
+          Actions do not guarantee Blender undo and do not automatically roll back changes made before a handler fails. Use your add-on's undo and error-handling design. For transform interactions, see <a href="articles/guide-transform.html">Value dragging and undo</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="guards" aria-label="State guards: avoid writing to the wrong object from a stale list">State guards: avoid writing to the wrong object from a stale list<a class="chapter-link" href="articles/api-api-actions.html#guards" aria-label="State guards: avoid writing to the wrong object from a stale list section link">#</a></h2>
+        <p>
+          With state_guard_keys, page payloads must include stateKey, canonicalKey, subscriptionId, and snapshotRevision from the matching live subscription. Do not invent revision numbers or use a one-time query's stateRef as a custom subscription guard.
+        </p>
+        <p>
+          With resource-write permission, also include targetId, targetIds, or targetRef.id(s). Targets must belong to the guarded snapshot. If the snapshot is stale or targets do not match, the handler does not run. Refresh state and ask the user to confirm targets instead of removing guard fields to force a retry.
+        </p>
+        <p>
+          The add-on must still verify that write targets exist and meet type and application requirements. Guards do not replace business validation. For page-side fields, see <a href="articles/api-api-page-core.html#subscribe">Persistent snapshots and release</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="resource" aria-label="Receive a one-time uploaded resource">Receive a one-time uploaded resource<a class="chapter-link" href="articles/api-api-actions.html#resource" aria-label="Receive a one-time uploaded resource section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebBridgeActionResource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-8" aria-label="Copy WebBridgeActionResource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeActionResource"><code id="sample-code-8">class WebBridgeActionResource (Protocol):
+  take(self, resource_id: &#39;str&#39;) -&gt; &#39;WebTakenResource&#39;</code></pre></figure>
+        <figure class="code-block"><figcaption><span>WebTakenResource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-9" aria-label="Copy WebTakenResource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebTakenResource"><code id="sample-code-9">class WebTakenResource (dataclass frozen slots):
+  __init__(resource_id: &#39;str&#39;, path: &#39;Path&#39;, mime: &#39;str&#39;, byte_length: &#39;int&#39;) -&gt; None
+  resource_id: str
+  path: Path
+  mime: str
+  byte_length: int</code></pre></figure>
+        <p>
+          After callWithResource uploads a resource, payload.resourceId is its receipt key. Call context.resource.take(resourceId) in the handler. Only actions with resource-write permission may consume uploads, and the resource must belong to the current action source. Arbitrary disk paths are not accepted.
+        </p>
+        <p>
+          A successful result contains resource_id, temporary path, mime, and byte_length. Each resource can be taken successfully once. The framework cleans up the temporary file after the handler ends. Read its content or write it to the application target inside the callback; do not pass its temporary path to a later task. Validate format, size, and targets. See <a href="articles/api-api-resources.html">Resources and file configuration</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="cleanup" aria-label="Remove registrations and clean up">Remove registrations and clean up<a class="chapter-link" href="articles/api-api-actions.html#cleanup" aria-label="Remove registrations and clean up section link">#</a></h2>
+        <p>
+          <code>bridge.remove_action(name)</code> Removes the specified action for this client and returns None. It does not undo completed application changes. <code>bridge.dispose()</code>
+          Clears this bridge's registrations. When disabling the whole add-on, use <a href="articles/api-api-entry.html">Client release flow</a> rather than clearing the bridge and leaving windows behind.
+        </p>
+        <p>
+          Preserve actual Python registration errors and show understandable page-side call errors. Do not infer built-in versus custom action error categories by matching Chinese messages.
+        </p>
+      </section>
+      <div class="pager"><a href="articles/index.html#api">← All topics</a> <a href="articles/index.html">All topics →</a></div>
+      <p class="article-directory"><a href="articles/index.html#api">Back to API reference</a> · <a href="articles/index.html">All topics</a></p>
+    </article></div></main>
+        <aside id="page-toc" class="page-toc" aria-label="On this page" data-site-zh-aria-label="本页目录"></aside>
+      </div>
+      <footer>
+        <a href="articles/index.html" data-site-zh="文章索引">Article index</a>
+        <p>
+          Nexus UI Web <span data-site-zh="复用 Web 界面，扩展 Blender 工作流。">Reuse your Web UI. Extend your Blender workflow.</span>
+        </p>
+        <div>
+          <a href="#/guide/license" data-site-zh="许可与第三方归属">Licensing and third-party attribution</a><a href="#/guide/architecture" data-site-zh="深入原理">How it works</a><a href="#/map" data-site-zh="全部目录">All topics</a><a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/website" data-site-zh="网站源码">Website source</a>
+        </div>
+      </footer>
+    </div>
+    <noscript
+       data-site-zh="切换语言、搜索和交互演示需要启用 JavaScript。">Enable JavaScript to switch languages, search, and use the interactive demos.</noscript>
+  </body>
+</html>

@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="../index.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Look up declarations, objects, callbacks, types, and enums used in public signatures, with links to usage."
+    />
+    <meta property="og:title" content="Public types, enums, and results · Nexus UI Web" />
+    <meta
+      property="og:description"
+      content="Look up declarations, objects, callbacks, types, and enums used in public signatures, with links to usage."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <title>Public types, enums, and results · Nexus UI Web</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <script src="locales/en.js?v=4786d25bffa8d45e"></script>
+    <script src="shared/i18n.js?v=35a2b39a4a8588e2"></script>
+    <script src="shared/theme.js?v=2a200db5ee334c32"></script>
+    <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
+    <link rel="stylesheet" href="shared/site.css?v=f5e603117dfb64b3" />
+    <link rel="stylesheet" href="shared/document.css?v=2350014315fe390b" />
+    <link rel="stylesheet" href="pages/home/home.css?v=47c1ff7c8500a3a0" />
+    <link rel="stylesheet" href="pages/ai/ai.css?v=0cf7dc18c1affe83" />
+    <link rel="stylesheet" href="demos/blender/lab.css?v=e8bfc8c652457863" />
+    <link
+      rel="stylesheet"
+      href="demos/blender/floating.css?v=215a65d338ae5591"
+    />
+    <script src="content/product.js?v=c3d8543af8a3a685" defer></script>
+    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
+    <script src="pages/ai/ai.js?v=a6bc45ac576b3320" defer></script>
+    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script
+      src="content/generated/starter-sources.js?v=cc07a1aeafab1d28"
+      defer
+    ></script>
+    <script
+      src="content/generated/api-sources.js?v=74d1aa6b84cce912"
+      defer
+    ></script>
+    <script src="shared/document.js?v=2354688533131e70" defer></script>
+    <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
+    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
+    <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
+    <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
+    <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
+    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script
+      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      defer
+    ></script>
+    <script src="content/faq/open.js?v=7c98ea03a1864cfe" defer></script>
+    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
+    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
+    <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
+    <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
+    <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
+    <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
+    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
+    <script
+      src="content/guides/architecture.js?v=16e48e1f3adea8c5"
+      defer
+    ></script>
+    <script src="content/guides/security.js?v=76d4cefe6d056104" defer></script>
+    <script src="content/guides/license.js?v=4f8e060aae988802" defer></script>
+    <script src="content/guides/overview.js?v=0522604b58c39ed9" defer></script>
+    <script
+      src="content/guides/requirements.js?v=88e9aaee21f6e711"
+      defer
+    ></script>
+    <script src="content/guides/obtain.js?v=c45e662c6e7b40f4" defer></script>
+    <script src="content/guides/runtime.js?v=60acaa5f5a1860af" defer></script>
+    <script
+      src="content/guides/first-addon.js?v=7f2fd273512e2812"
+      defer
+    ></script>
+    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
+    <script
+      defer
+      src="content/guides/entry-points.js?v=a8420bdca8d6b410"
+    ></script>
+    <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
+    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script
+      defer
+      src="content/guides/transparent.js?v=f7ef7c5272188b14"
+    ></script>
+    <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
+    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script
+      defer
+      src="content/guides/action-state.js?v=5a939c095cea0adf"
+    ></script>
+    <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
+    <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
+    <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
+    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script
+      defer
+      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+    ></script>
+    <script
+      defer
+      src="content/guides/file-export.js?v=0239acfcd60a8ed4"
+    ></script>
+    <script defer src="content/guides/frontend.js?v=aaae7375240275a9"></script>
+    <script
+      defer
+      src="content/guides/page-resources.js?v=b0c532fdfa6739e7"
+    ></script>
+    <script defer src="content/guides/preview.js?v=c17ecde954e195a2"></script>
+    <script defer src="content/guides/develop.js?v=a4d6bc62efc7add8"></script>
+    <script
+      defer
+      src="content/guides/compatibility.js?v=dab56b3b4ba9def4"
+    ></script>
+    <script defer src="content/guides/package.js?v=bcb9e18c7d510767"></script>
+    <script src="shared/search.js?v=ef454037240f246a" defer></script>
+    <script src="demos/blender/renderer.js?v=8bc9c23b21c3c399" defer></script>
+    <script src="demos/blender/floating.js?v=3fc9e10ad24161a5" defer></script>
+    <script src="demos/blender/layout.js?v=4e31297031537782" defer></script>
+    <script
+      src="demos/blender/viewport-controls.js?v=e9ad888fb7bbdbe4"
+      defer
+    ></script>
+    <script src="demos/blender/lab.js?v=a6fbfa77443414ba" defer></script>
+    <script
+      src="pages/home/hero-animation.js?v=4101abb084f79d21"
+      defer
+    ></script>
+    <script src="pages/home/home.js?v=9392c13e1e6ddce0" defer></script>
+    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
+    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
+    <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
+    <script src="app.js?v=1a510e45a8f589d5" defer></script>
+  </head>
+  <body data-route="/api/api-types" data-page="article">
+    <a class="skip" href="articles/api-api-types.html#main" data-site-zh="跳到正文">Skip to content</a>
+    <div id="copy-status" class="sr-only" role="status"></div>
+    <dialog id="support-dialog" aria-labelledby="support-title">
+      <div class="support-card">
+        <form method="dialog">
+          <button class="support-close" aria-label="Close " data-site-zh-aria-label="关闭" autofocus>×</button>
+        </form>
+        <div class="support-mark" aria-hidden="true">♥︎</div>
+        <h2 id="support-title" data-site-zh="赞助 Blender">Support Blender</h2>
+        <div class="support-message">
+          <p lang="zh-CN" translate="no">虽然我们也在面临生存的挑战，但我们希望你能将这份慷慨捐赠给Blender官方。</p>
+          <p lang="en" translate="no">Although we ourselves are also struggling to survive, we hope you can donate this generous contribution to the official Blender (Foundation).</p>
+        </div>
+        <a class="support-link" href="https://fund.blender.org/donate-once/" target="_blank" rel="noopener">
+          <span data-site-zh="前往 Blender 官方捐赠页">Donate to the Blender Foundation</span><span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </dialog>
+    <aside class="site-sidebar" id="site-sidebar" aria-label="Site navigation" data-site-zh-aria-label="网站目录">
+      <div class="sidebar-head">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        ><button
+          id="close-menu"
+          class="mobile-only icon-button"
+          aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+         data-site-zh="
+          关闭
+        ">
+          Close
+        </button>
+      </div>
+      <div class="directory-search">
+        <label for="directory-query" data-site-zh="搜索文档">Search docs</label><input
+          id="directory-query"
+          type="search"
+          aria-label="Search docs" data-site-zh-aria-label="搜索文档"
+          placeholder="Search articles, APIs, problems…" data-site-zh-placeholder="搜索正文、接口、问题…"
+          autocomplete="off"
+          aria-controls="search-results"
+          maxlength="160"
+        />
+        <div id="search-status" class="sr-only" role="status"></div>
+      </div>
+      <div class="sidebar-scroll" id="sidebar-scroll">
+        <div id="search-results" hidden></div>
+        <div id="browse-tree">
+          <nav aria-label="Main navigation" data-site-zh-aria-label="主导航" id="site-navigation"></nav>
+          <div id="topic-tree"></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <a href="#/map" data-site-zh="全部目录 ↗">All topics ↗</a>
+        <button type="button" class="language-switch" data-language-switch data-site-zh="
+          中文
+        ">
+          中文
+        </button>
+        <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+          <button
+            class="theme-toggle"
+            type="button"
+            role="switch"
+            aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+            aria-checked="false"
+            data-theme-toggle
+          >
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              /></svg
+            ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+              /></svg
+            ><span class="theme-thumb" aria-hidden="true"></span></button
+          ><button
+            class="theme-auto"
+            type="button"
+            aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+            aria-pressed="true"
+            data-theme-auto
+            title="Use system theme" data-site-zh-title="跟随系统主题"
+           data-site-zh="
+            自动
+          ">
+            Auto
+          </button>
+        </div>
+      </div>
+    </aside>
+    <button
+      class="menu-backdrop"
+      id="menu-backdrop"
+      aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+      hidden
+      tabindex="-1"
+    ></button>
+    <div class="page-shell" id="page-shell">
+      <header class="home-header" id="home-header" hidden>
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        >
+        <nav aria-label="Home navigation" data-site-zh-aria-label="首页导航">
+          <a class="nav-start" href="#/home?at=web-to-blender" data-site-zh="迁入 Web 界面">Bring your Web UI</a>
+          <a href="#/home?at=experience" data-site-zh="交互演示">Interactive demos</a>
+          <a href="#/guide" data-site-zh="使用指南">User guide</a>
+          <a href="#/api" data-site-zh="接口参考">API reference</a>
+          <a href="#/faq" data-site-zh="常见问题">FAQ</a>
+          <a class="home-search" href="#/guide?search=1" data-site-zh="搜索文档">Search docs</a>
+        </nav>
+        <div class="home-controls">
+          <button type="button" class="language-switch" data-language-switch data-site-zh="
+            中文
+          ">
+            中文
+          </button>
+          <button type="button" id="ai-content-switch" class="ai-switch" role="switch"
+            aria-label="Show AI content" data-site-zh-aria-label="显示 AI 内容" aria-checked="false" title="Open the AI guide" data-site-zh-title="查看 AI 导览">
+            <span class="ai-mark" aria-hidden="true">AI</span>
+          </button>
+          <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+            <button
+              class="theme-toggle"
+              type="button"
+              role="switch"
+              aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+              aria-checked="false"
+              data-theme-toggle
+            >
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path
+                  d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                /></svg
+              ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                /></svg
+              ><span class="theme-thumb" aria-hidden="true"></span></button
+            ><button
+              class="theme-auto"
+              type="button"
+              aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+              aria-pressed="true"
+              data-theme-auto
+              title="Use system theme" data-site-zh-title="跟随系统主题"
+             data-site-zh="
+              自动
+            ">
+              Auto
+            </button>
+          </div>
+        </div>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <header class="review-bar">
+        <button
+          id="open-menu"
+          class="mobile-only icon-button"
+          aria-expanded="false"
+          aria-controls="site-sidebar"
+         data-site-zh="
+          ☰ 目录">
+          ☰ Contents</button><button
+          type="button"
+          class="language-switch mobile-only"
+          data-language-switch
+         data-site-zh="
+          中文">
+          中文</button><strong id="review-section" data-site-zh="中文文档">Documentation</strong><span data-site-zh="使用文档">Documentation</span>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
+      <div class="workspace">
+        <main id="main" tabindex="-1"><div class="wrap doc-layout reading-sample"><article>
+      <div class="crumb"><a href="articles/index.html#api">API reference</a><span>/</span>Python API</div>
+      <div class="article-meta"><span class="sample-badge">API reference</span><span>Applies to  0.2.3</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
+      <h1 id="article-title">Public types, enums, and results</h1><p class="article-lead">Look up declarations, objects, callbacks, types, and enums used in public signatures, with links to usage.</p>
+      <section class="article-section">
+        <h2 id="read" aria-label="How to read these definitions">How to read these definitions<a class="chapter-link" href="articles/api-api-types.html#read" aria-label="How to read these definitions section link">#</a></h2>
+        <p>
+          Look up parameters, fields, and return values by name, or use the topic links for examples. Protocol describes a method contract, dataclass a data structure, Literal the allowed values, and Callable a callback signature. &lt;factory&gt; denotes a default created by the constructor.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="families" aria-label="Choose types by task">Choose types by task<a class="chapter-link" href="articles/api-api-types.html#families" aria-label="Choose types by task section link">#</a></h2>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Usage comparison"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Entry points and environment</td>
+                <td>
+                  bind, WebPlugin, registration, cleanup, and runtime status: <a href="articles/api-api-entry.html">Entry-point reference</a>; exceptions and panel helpers: <a href="articles/api-api-errors.html">Errors and hints</a>.
+                </td>
+              </tr>
+              <tr>
+                <td>Windows and declarations</td>
+                <td>
+                  Sources, size, position, multiple regions, browser state, and per-instance results: <a href="articles/api-api-windows.html">Window reference</a>.
+                </td>
+              </tr>
+              <tr>
+                <td>Actions and context</td>
+                <td>
+                  JSON payloads, WebBridgeContext, and attachment consumption: <a href="articles/api-api-actions.html">Action reference</a>.
+                </td>
+              </tr>
+              <tr>
+                <td>State and fields</td>
+                <td>
+                  Queries, field types, item/list, sensitivity, and callbacks: <a href="articles/api-api-state.html">State reference</a>.
+                </td>
+              </tr>
+              <tr>
+                <td>Events and resources</td>
+                <td>
+                  Transient events: <a href="articles/api-api-events.html">Event reference</a>; image/mesh protocols and file import/export: <a href="articles/api-api-resources.html">Resource reference</a>.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="article-section">
+        <h2 id="values" aria-label="Commonly confused values">Commonly confused values<a class="chapter-link" href="articles/api-api-types.html#values" aria-label="Commonly confused values section link">#</a></h2>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Usage comparison"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>WebWindowInstanceAction</td>
+                <td>
+                  opened means newly opened; reused means reused. Neither proves all target regions succeeded.
+                </td>
+              </tr>
+              <tr>
+                <td>WebAreaScope / WebExistingPolicy</td>
+                <td>
+                  current targets the current region; same_type matches regions. Existing instances use error/reuse handling.
+                </td>
+              </tr>
+              <tr>
+                <td>WebBrowserStateKind</td>
+                <td>
+                  plugin/client/window/ephemeral/named choose browser-data isolation. They do not automatically save application data in the Blender file.
+                </td>
+              </tr>
+              <tr>
+                <td>WebWindowOverflowMode</td>
+                <td>
+                  none disables position recovery; shift repositions according to layout rules. Neither scales the entire page.
+                </td>
+              </tr>
+              <tr>
+                <td>WebWindowPlacementName / Mode / Container</td>
+                <td>
+                  Nine anchors and placement/position modes, with area as the container. See the window guide for coordinates and margins.
+                </td>
+              </tr>
+              <tr>
+                <td>WebStateFieldType / Shape / Sensitivity</td>
+                <td>
+                  Field types define query contracts; item/list define shape; safe_metadata/user_content describe content categories.
+                </td>
+              </tr>
+              <tr>
+                <td>WebResourceOverwritePolicy</td>
+                <td>
+                  confirm currently returns a name conflict without a host overwrite dialog. Choose overwrite or rename only after clear user intent.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="article-section">
+        <h2 id="definitions" aria-label="Complete public definition index">Complete public definition index<a class="chapter-link" href="articles/api-api-types.html#definitions" aria-label="Complete public definition index section link">#</a></h2>
+        <details class="source-file article-details" id="type-NexusWebError"><summary>NexusWebError</summary><figure class="code-block"><figcaption><span>NexusWebError</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-1" aria-label="Copy NexusWebError">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusWebError"><code id="sample-code-1">class NexusWebError(RuntimeError):
+  __init__(&lt;signature-unavailable: ValueError&gt;)</code></pre></figure></details><details class="source-file article-details" id="type-WebAreaSummary"><summary>WebAreaSummary</summary><figure class="code-block"><figcaption><span>WebAreaSummary</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-2" aria-label="Copy WebAreaSummary">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebAreaSummary"><code id="sample-code-2">class WebAreaSummary (dataclass frozen slots):
+  __init__(area_type: &#39;str | None&#39;, space_type: &#39;str | None&#39;, tree_type: &#39;str | None&#39;, is_current: &#39;bool&#39; = False) -&gt; None
+  area_type: str | None
+  space_type: str | None
+  tree_type: str | None
+  is_current: bool = False</code></pre></figure></details><details class="source-file article-details" id="type-WebBridge"><summary>WebBridge</summary><figure class="code-block"><figcaption><span>WebBridge</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-3" aria-label="Copy WebBridge">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridge"><code id="sample-code-3">class WebBridge (Protocol):
+  action(self, name: &#39;str&#39;, handler: &#39;WebBridgeActionHandler | None&#39; = None, *, invalidates: &#39;tuple[str, ...]&#39; = (), permissions: &#39;tuple[str, ...]&#39; = (&#39;nexus_web.action.plugin.call&#39;,), state_guard_keys: &#39;tuple[str, ...]&#39; = ()) -&gt; &#39;WebBridgeActionHandler | Callable[[WebBridgeActionHandler], WebBridgeActionHandler]&#39;
+  dispose(self) -&gt; &#39;None&#39;
+  @property event(self) -&gt; &#39;WebBridgeEvent&#39;
+  remove_action(self, name: &#39;str&#39;) -&gt; &#39;None&#39;
+  @property resource(self) -&gt; &#39;WebBridgeResource&#39;
+  @property state(self) -&gt; &#39;WebBridgeState&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebBridgeActionHandler"><summary>WebBridgeActionHandler</summary><figure class="code-block"><figcaption><span>WebBridgeActionHandler</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-4" aria-label="Copy WebBridgeActionHandler">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeActionHandler"><code id="sample-code-4">WebBridgeActionHandler = collections.abc.Callable[[str | int | float | bool | None | list[&#39;WebJSONValue&#39;] | dict[str, &#39;WebJSONValue&#39;], nexus_web.public.WebBridgeContext], str | int | float | bool | None | list[&#39;WebJSONValue&#39;] | dict[str, &#39;WebJSONValue&#39;]]</code></pre></figure></details><details class="source-file article-details" id="type-WebBridgeActionResource"><summary>WebBridgeActionResource</summary><figure class="code-block"><figcaption><span>WebBridgeActionResource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-5" aria-label="Copy WebBridgeActionResource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeActionResource"><code id="sample-code-5">class WebBridgeActionResource (Protocol):
+  take(self, resource_id: &#39;str&#39;) -&gt; &#39;WebTakenResource&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebBridgeContext"><summary>WebBridgeContext</summary><figure class="code-block"><figcaption><span>WebBridgeContext</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-6" aria-label="Copy WebBridgeContext">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeContext"><code id="sample-code-6">class WebBridgeContext (dataclass frozen slots):
+  __init__(origin: &#39;str&#39;, user_initiated: &#39;bool&#39; = True, window_key: &#39;str | None&#39; = None, resource: &#39;WebBridgeActionResource&#39; = &lt;factory&gt;) -&gt; None
+  origin: str
+  user_initiated: bool = True
+  window_key: str | None = None
+  resource: WebBridgeActionResource = &lt;factory: _unavailable_action_resource&gt;  # repr=False compare=False</code></pre></figure></details><details class="source-file article-details" id="type-WebBridgeEvent"><summary>WebBridgeEvent</summary><figure class="code-block"><figcaption><span>WebBridgeEvent</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-7" aria-label="Copy WebBridgeEvent">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeEvent"><code id="sample-code-7">class WebBridgeEvent (Protocol):
+  emit(self, name: &#39;str&#39;, payload: &#39;WebEventPayload&#39; = None) -&gt; &#39;None&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebBridgeResource"><summary>WebBridgeResource</summary><figure class="code-block"><figcaption><span>WebBridgeResource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-8" aria-label="Copy WebBridgeResource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeResource"><code id="sample-code-8">class WebBridgeResource (Protocol):
+  bytes(self, key: &#39;str&#39;, *, data: &#39;bytes | bytearray | memoryview&#39;, mime: &#39;str&#39;, kind: &#39;WebResourceFileKind&#39; = &#39;binary&#39;, window_key: &#39;str | None&#39; = None, ttl_seconds: &#39;float | None&#39; = None) -&gt; &#39;WebResourceRef&#39;
+  file(self, key: &#39;str&#39;, *, path: &#39;Path | str&#39;, mime: &#39;str&#39;, kind: &#39;WebResourceFileKind&#39; = &#39;binary&#39;, window_key: &#39;str | None&#39; = None, ttl_seconds: &#39;float | None&#39; = None) -&gt; &#39;WebResourceRef&#39;
+  image(self, key: &#39;str&#39;, *, mime: &#39;str&#39; = &#39;application/octet-stream&#39;, data: &#39;bytes | bytearray | memoryview | None&#39; = None, path: &#39;Path | str | None&#39; = None, image: &#39;WebResourceImageSource | None&#39; = None, source: &#39;WebResourceImageSource | None&#39; = None, format: &#39;WebResourceImageFormat&#39; = &#39;bytes&#39;, window_key: &#39;str | None&#39; = None, ttl_seconds: &#39;float | None&#39; = None) -&gt; &#39;WebResourceRef&#39;
+  mesh(self, key: &#39;str&#39;, *, object: &#39;WebResourceMeshObjectSource | None&#39; = None, mesh: &#39;WebResourceMeshSource | None&#39; = None, depsgraph: &#39;object | None&#39; = None, object_matrix: &#39;object | None&#39; = None, max_triangles: &#39;int&#39; = 500000, window_key: &#39;str | None&#39; = None, ttl_seconds: &#39;float | None&#39; = None) -&gt; &#39;WebResourceRef&#39;
+  ref(self, key: &#39;str&#39;, *, window_key: &#39;str | None&#39; = None) -&gt; &#39;WebResourceRef&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebBridgeState"><summary>WebBridgeState</summary><figure class="code-block"><figcaption><span>WebBridgeState</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-9" aria-label="Copy WebBridgeState">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeState"><code id="sample-code-9">class WebBridgeState (Protocol):
+  __call__(self, key: &#39;str&#39;, handler: &#39;WebStateHandler | None&#39; = None, *, shape: &#39;WebStateShape&#39; = &#39;item&#39;, fields: &#39;Mapping[str, WebStateFieldSchema] | None&#39; = None, default_fields: &#39;tuple[str, ...]&#39; = (), filterable: &#39;tuple[str, ...]&#39; = (), sortable: &#39;tuple[str, ...]&#39; = (), default_limit: &#39;int | None&#39; = None, max_limit: &#39;int | None&#39; = None, permissions: &#39;tuple[str, ...]&#39; = (&#39;nexus_web.state.plugin.read&#39;,), sensitivity: &#39;WebStateSensitivity&#39; = &#39;safe_metadata&#39;) -&gt; &#39;WebStateHandler | Callable[[WebStateHandler], WebStateHandler]&#39;
+  invalidate(self, key: &#39;str&#39;) -&gt; &#39;None&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebBrowser"><summary>WebBrowser</summary><figure class="code-block"><figcaption><span>WebBrowser</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-10" aria-label="Copy WebBrowser">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBrowser"><code id="sample-code-10">class WebBrowser (dataclass frozen slots):
+  back(self) -&gt; &#39;WebWindowState&#39;
+  forward(self) -&gt; &#39;WebWindowState&#39;
+  navigate(self, url: &#39;str&#39;) -&gt; &#39;WebWindowState&#39;
+  reload(self) -&gt; &#39;WebWindowState&#39;
+  state(self) -&gt; &#39;WebWindowState&#39;
+  stop(self) -&gt; &#39;WebWindowState&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebDragFeedback"><summary>WebDragFeedback</summary><figure class="code-block"><figcaption><span>WebDragFeedback</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-11" aria-label="Copy WebDragFeedback">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebDragFeedback"><code id="sample-code-11">class WebDragFeedback (dataclass frozen slots):
+  __init__(allowed: &#39;bool&#39;, label: &#39;str&#39; = &#39;&#39;, marker: &#39;tuple[float, float] | None&#39; = None, bounds: &#39;tuple[float, float, float, float] | None&#39; = None) -&gt; None
+  allowed: bool
+  label: str = &#39;&#39;
+  marker: tuple[float, float] | None = None
+  bounds: tuple[float, float, float, float] | None = None</code></pre></figure></details><details class="source-file article-details" id="type-WebDragPreview"><summary>WebDragPreview</summary><figure class="code-block"><figcaption><span>WebDragPreview</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-12" aria-label="Copy WebDragPreview">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebDragPreview"><code id="sample-code-12">class WebDragPreview (dataclass frozen slots):
+  __init__(path: &#39;Path | str&#39;, size: &#39;tuple[float, float]&#39; = (180.0, 180.0), opacity: &#39;float&#39; = 0.65, offset: &#39;tuple[float, float]&#39; = (18.0, -18.0)) -&gt; None
+  path: Path | str
+  size: tuple[float, float] = (180.0, 180.0)
+  opacity: float = 0.65
+  offset: tuple[float, float] = (18.0, -18.0)</code></pre></figure></details><details class="source-file article-details" id="type-WebDragState"><summary>WebDragState</summary><figure class="code-block"><figcaption><span>WebDragState</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-13" aria-label="Copy WebDragState">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebDragState"><code id="sample-code-13">class WebDragState (dataclass frozen slots):
+  __init__(drag_id: &#39;str&#39;, phase: &quot;Literal[&#39;dragging&#39;, &#39;dropped&#39;, &#39;cancelled&#39;]&quot;, target: &#39;WebDragTarget | None&#39; = None, reason: &#39;str&#39; = &#39;&#39;) -&gt; None
+  drag_id: str
+  phase: Literal[&#39;dragging&#39;, &#39;dropped&#39;, &#39;cancelled&#39;]
+  target: WebDragTarget | None = None
+  reason: str = &#39;&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebDragTarget"><summary>WebDragTarget</summary><figure class="code-block"><figcaption><span>WebDragTarget</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-14" aria-label="Copy WebDragTarget">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebDragTarget"><code id="sample-code-14">class WebDragTarget (dataclass frozen slots):
+  __init__(window_pointer: &#39;int&#39;, area_pointer: &#39;int&#39;, area_type: &#39;str&#39;, x: &#39;float&#39;, y: &#39;float&#39;, over_web: &#39;bool&#39; = False, window_key: &#39;str | None&#39; = None, web_x: &#39;float | None&#39; = None, web_y: &#39;float | None&#39; = None, region_pointer: &#39;int | None&#39; = None) -&gt; None
+  window_pointer: int
+  area_pointer: int
+  area_type: str
+  x: float
+  y: float
+  over_web: bool = False
+  window_key: str | None = None
+  web_x: float | None = None
+  web_y: float | None = None
+  region_pointer: int | None = None</code></pre></figure></details><details class="source-file article-details" id="type-WebDragValidator"><summary>WebDragValidator</summary><figure class="code-block"><figcaption><span>WebDragValidator</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-15" aria-label="Copy WebDragValidator">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebDragValidator"><code id="sample-code-15">WebDragValidator = collections.abc.Callable[[nexus_web.contracts.drag.WebDragTarget | None], nexus_web.contracts.drag.WebDragFeedback]</code></pre></figure></details><details class="source-file article-details" id="type-WebErrorInfo"><summary>WebErrorInfo</summary><figure class="code-block"><figcaption><span>WebErrorInfo</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-16" aria-label="Copy WebErrorInfo">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebErrorInfo"><code id="sample-code-16">class WebErrorInfo (dataclass frozen slots):
+  __init__(kind: &#39;WebErrorKind&#39;, message: &#39;str&#39;, hint: &#39;str | None&#39; = None) -&gt; None
+  kind: WebErrorKind
+  message: str
+  hint: str | None = None</code></pre></figure></details><details class="source-file article-details" id="type-WebErrorKind"><summary>WebErrorKind</summary><figure class="code-block"><figcaption><span>WebErrorKind</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-17" aria-label="Copy WebErrorKind">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebErrorKind"><code id="sample-code-17">class WebErrorKind (StrEnum):
+  INVALID_INPUT = &#39;invalid_input&#39;
+  PERMISSION_DENIED = &#39;permission_denied&#39;
+  NOT_FOUND = &#39;not_found&#39;
+  ALREADY_EXISTS = &#39;already_exists&#39;
+  RESOURCE_EXHAUSTED = &#39;resource_exhausted&#39;
+  RUNTIME_MISSING = &#39;runtime_missing&#39;
+  RUNTIME_INCOMPATIBLE = &#39;runtime_incompatible&#39;
+  HELPER_FAILED = &#39;helper_failed&#39;
+  RENDER_FAILED = &#39;render_failed&#39;
+  NAVIGATION_BLOCKED = &#39;navigation_blocked&#39;
+  INTERNAL_ERROR = &#39;internal_error&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebEventPayload"><summary>WebEventPayload</summary><figure class="code-block"><figcaption><span>WebEventPayload</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-18" aria-label="Copy WebEventPayload">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebEventPayload"><code id="sample-code-18">WebEventPayload = str | int | float | bool | None | list[&#39;WebJSONValue&#39;] | dict[str, &#39;WebJSONValue&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebJSONScalar"><summary>WebJSONScalar</summary><figure class="code-block"><figcaption><span>WebJSONScalar</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-19" aria-label="Copy WebJSONScalar">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebJSONScalar"><code id="sample-code-19">WebJSONScalar = str | int | float | bool | None</code></pre></figure></details><details class="source-file article-details" id="type-WebJSONValue"><summary>WebJSONValue</summary><figure class="code-block"><figcaption><span>WebJSONValue</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-20" aria-label="Copy WebJSONValue">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebJSONValue"><code id="sample-code-20">WebJSONValue = str | int | float | bool | None | list[&#39;WebJSONValue&#39;] | dict[str, &#39;WebJSONValue&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebOperationError"><summary>WebOperationError</summary><figure class="code-block"><figcaption><span>WebOperationError</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-21" aria-label="Copy WebOperationError">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebOperationError"><code id="sample-code-21">class WebOperationError(NexusWebError):
+  __init__(info: &#39;WebErrorInfo&#39;) -&gt; &#39;None&#39;
+  hint: str | None
+  info: WebErrorInfo
+  kind: WebErrorKind</code></pre></figure></details><details class="source-file article-details" id="type-WebPlugin"><summary>WebPlugin</summary><figure class="code-block"><figcaption><span>WebPlugin</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-22" aria-label="Copy WebPlugin">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebPlugin"><code id="sample-code-22">class WebPlugin:
+  begin_drag(self, window_key: &#39;str&#39;, *, preview: &#39;WebDragPreview&#39;, mode: &quot;Literal[&#39;release&#39;, &#39;click&#39;]&quot; = &#39;release&#39;, hide_source: &#39;bool&#39; = False, validate_target: &#39;WebDragValidator | None&#39; = None) -&gt; &#39;WebDragState&#39;
+  bridge(self) -&gt; &#39;WebBridge&#39;
+  browser(self, window_key: &#39;str&#39;) -&gt; &#39;WebBrowser&#39;
+  cancel_drag(self, drag_id: &#39;str&#39;) -&gt; &#39;WebDragState | None&#39;
+  @property client_key(self) -&gt; &#39;str&#39;
+  close_window(self, window_key: &#39;str&#39;, *, reason: &#39;str&#39; = &#39;window_close&#39;) -&gt; &#39;WebWindowCloseResult&#39;
+  close_windows(self, logical_window_key: &#39;str&#39;, *, reason: &#39;str&#39; = &#39;window_close&#39;) -&gt; &#39;WebWindowCloseResult&#39;
+  dispose(self) -&gt; &#39;None&#39;
+  @property disposed(self) -&gt; &#39;bool&#39;
+  drag_state(self, drag_id: &#39;str&#39;) -&gt; &#39;WebDragState | None&#39;
+  is_window_hidden(self, window_key: &#39;str&#39;) -&gt; &#39;bool&#39;
+  open_window(self, window_key: &#39;str&#39;, spec: &#39;WebWindowSpec&#39;, *, target: &#39;WebAreaTarget | None&#39; = None, replace_existing: &#39;bool&#39; = False) -&gt; &#39;WebWindowOpenResult&#39;
+  @property plugin_id(self) -&gt; &#39;str&#39;
+  @property root(self) -&gt; &#39;Path | None&#39;
+  show_window(self, window_key: &#39;str&#39;) -&gt; &#39;bool&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceFileKind"><summary>WebResourceFileKind</summary><figure class="code-block"><figcaption><span>WebResourceFileKind</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-23" aria-label="Copy WebResourceFileKind">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceFileKind"><code id="sample-code-23">WebResourceFileKind = typing.Literal[&#39;binary&#39;, &#39;text&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceImageFormat"><summary>WebResourceImageFormat</summary><figure class="code-block"><figcaption><span>WebResourceImageFormat</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-24" aria-label="Copy WebResourceImageFormat">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceImageFormat"><code id="sample-code-24">WebResourceImageFormat = typing.Literal[&#39;bytes&#39;, &#39;rgba32f&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceImagePixels"><summary>WebResourceImagePixels</summary><figure class="code-block"><figcaption><span>WebResourceImagePixels</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-25" aria-label="Copy WebResourceImagePixels">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceImagePixels"><code id="sample-code-25">class WebResourceImagePixels (Protocol):
+  foreach_get(self, target: &#39;MutableSequence[float]&#39;) -&gt; &#39;None&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceImageSource"><summary>WebResourceImageSource</summary><figure class="code-block"><figcaption><span>WebResourceImageSource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-26" aria-label="Copy WebResourceImageSource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceImageSource"><code id="sample-code-26">class WebResourceImageSource (Protocol):
+  @property pixels(self) -&gt; &#39;WebResourceImagePixels&#39;
+  @property size(self) -&gt; &#39;Sequence[int]&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceMeshObjectSource"><summary>WebResourceMeshObjectSource</summary><figure class="code-block"><figcaption><span>WebResourceMeshObjectSource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-27" aria-label="Copy WebResourceMeshObjectSource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceMeshObjectSource"><code id="sample-code-27">class WebResourceMeshObjectSource (Protocol):
+  evaluated_get(self, depsgraph: &#39;object&#39;) -&gt; &#39;object&#39;
+  @property matrix_world(self) -&gt; &#39;object&#39;
+  to_mesh(self) -&gt; &#39;object&#39;
+  to_mesh_clear(self) -&gt; &#39;None&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceMeshSource"><summary>WebResourceMeshSource</summary><figure class="code-block"><figcaption><span>WebResourceMeshSource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-28" aria-label="Copy WebResourceMeshSource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceMeshSource"><code id="sample-code-28">class WebResourceMeshSource (Protocol):
+  calc_loop_triangles(self) -&gt; &#39;None&#39;
+  @property corner_normals(self) -&gt; &#39;object&#39;
+  @property loop_triangles(self) -&gt; &#39;object&#39;
+  @property loops(self) -&gt; &#39;object&#39;
+  @property uv_layers(self) -&gt; &#39;object&#39;
+  @property vertices(self) -&gt; &#39;object&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceRef"><summary>WebResourceRef</summary><figure class="code-block"><figcaption><span>WebResourceRef</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-29" aria-label="Copy WebResourceRef">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceRef"><code id="sample-code-29">WebResourceRef = dict[str, str | int | float | bool | None | list[&#39;WebJSONValue&#39;] | dict[str, &#39;WebJSONValue&#39;]]</code></pre></figure></details><details class="source-file article-details" id="type-WebRuntimeStatus"><summary>WebRuntimeStatus</summary><figure class="code-block"><figcaption><span>WebRuntimeStatus</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-30" aria-label="Copy WebRuntimeStatus">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebRuntimeStatus"><code id="sample-code-30">class WebRuntimeStatus (dataclass frozen slots):
+  __init__(available: &#39;bool&#39;, status: &#39;str&#39;, reason: &#39;str&#39;, hint: &#39;str | None&#39; = None, can_retry: &#39;bool&#39; = False) -&gt; None
+  available: bool
+  status: str
+  reason: str
+  hint: str | None = None
+  can_retry: bool = False</code></pre></figure></details><details class="source-file article-details" id="type-WebStateContext"><summary>WebStateContext</summary><figure class="code-block"><figcaption><span>WebStateContext</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-31" aria-label="Copy WebStateContext">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebStateContext"><code id="sample-code-31">class WebStateContext (dataclass frozen slots):
+  __init__(origin: &#39;str&#39;, window_key: &#39;str | None&#39; = None) -&gt; None
+  origin: str
+  window_key: str | None = None</code></pre></figure></details><details class="source-file article-details" id="type-WebStateFieldSchema"><summary>WebStateFieldSchema</summary><figure class="code-block"><figcaption><span>WebStateFieldSchema</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-32" aria-label="Copy WebStateFieldSchema">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebStateFieldSchema"><code id="sample-code-32">class WebStateFieldSchema:
+  __init__(&lt;signature-unavailable: ValueError&gt;)
+  enum: ForwardRef(&#39;NotRequired[tuple[WebJSONScalar, ...]]&#39;, module=&#39;nexus_web.public&#39;)
+  nullable: ForwardRef(&#39;NotRequired[bool]&#39;, module=&#39;nexus_web.public&#39;)
+  permissions: ForwardRef(&#39;NotRequired[tuple[str, ...]]&#39;, module=&#39;nexus_web.public&#39;)
+  sensitivity: ForwardRef(&#39;NotRequired[WebStateSensitivity]&#39;, module=&#39;nexus_web.public&#39;)
+  type: ForwardRef(&#39;NotRequired[WebStateFieldType]&#39;, module=&#39;nexus_web.public&#39;)</code></pre></figure></details><details class="source-file article-details" id="type-WebStateFieldType"><summary>WebStateFieldType</summary><figure class="code-block"><figcaption><span>WebStateFieldType</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-33" aria-label="Copy WebStateFieldType">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebStateFieldType"><code id="sample-code-33">WebStateFieldType = typing.Literal[&#39;string&#39;, &#39;number&#39;, &#39;integer&#39;, &#39;boolean&#39;, &#39;object&#39;, &#39;array&#39;, &#39;null&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebStateHandler"><summary>WebStateHandler</summary><figure class="code-block"><figcaption><span>WebStateHandler</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-34" aria-label="Copy WebStateHandler">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebStateHandler"><code id="sample-code-34">WebStateHandler = collections.abc.Callable[[nexus_web.public.WebStateQuery, nexus_web.public.WebStateContext], str | int | float | bool | None | list[&#39;WebJSONValue&#39;] | dict[str, &#39;WebJSONValue&#39;]]</code></pre></figure></details><details class="source-file article-details" id="type-WebStateQuery"><summary>WebStateQuery</summary><figure class="code-block"><figcaption><span>WebStateQuery</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-35" aria-label="Copy WebStateQuery">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebStateQuery"><code id="sample-code-35">class WebStateQuery (dataclass frozen slots):
+  __init__(fields: &#39;tuple[str, ...]&#39;, filter: &#39;Mapping[str, WebJSONValue]&#39;, sort: &#39;tuple[WebJSONValue, ...]&#39;, limit: &#39;int | None&#39;, raw: &#39;Mapping[str, WebJSONValue]&#39;) -&gt; None
+  fields: tuple[str, ...]
+  filter: Mapping[str, WebJSONValue]
+  sort: tuple[WebJSONValue, ...]
+  limit: int | None
+  raw: Mapping[str, WebJSONValue]</code></pre></figure></details><details class="source-file article-details" id="type-WebStateSensitivity"><summary>WebStateSensitivity</summary><figure class="code-block"><figcaption><span>WebStateSensitivity</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-36" aria-label="Copy WebStateSensitivity">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebStateSensitivity"><code id="sample-code-36">WebStateSensitivity = typing.Literal[&#39;safe_metadata&#39;, &#39;user_content&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebStateShape"><summary>WebStateShape</summary><figure class="code-block"><figcaption><span>WebStateShape</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-37" aria-label="Copy WebStateShape">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebStateShape"><code id="sample-code-37">WebStateShape = typing.Literal[&#39;item&#39;, &#39;list&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebTakenResource"><summary>WebTakenResource</summary><figure class="code-block"><figcaption><span>WebTakenResource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-38" aria-label="Copy WebTakenResource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebTakenResource"><code id="sample-code-38">class WebTakenResource (dataclass frozen slots):
+  __init__(resource_id: &#39;str&#39;, path: &#39;Path&#39;, mime: &#39;str&#39;, byte_length: &#39;int&#39;) -&gt; None
+  resource_id: str
+  path: Path
+  mime: str
+  byte_length: int</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowCloseInstance"><summary>WebWindowCloseInstance</summary><figure class="code-block"><figcaption><span>WebWindowCloseInstance</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-39" aria-label="Copy WebWindowCloseInstance">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowCloseInstance"><code id="sample-code-39">class WebWindowCloseInstance (dataclass frozen slots):
+  __init__(ok: &#39;bool&#39;, logical_window_key: &#39;str&#39;, window_key: &#39;str&#39;, closed: &#39;bool&#39;, error: &#39;WebErrorKind | None&#39; = None, message: &#39;str&#39; = &#39;&#39;, hint: &#39;str | None&#39; = None) -&gt; None
+  ok: bool
+  logical_window_key: str
+  window_key: str
+  closed: bool
+  error: WebErrorKind | None = None
+  message: str = &#39;&#39;
+  hint: str | None = None</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowCloseResult"><summary>WebWindowCloseResult</summary><figure class="code-block"><figcaption><span>WebWindowCloseResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-40" aria-label="Copy WebWindowCloseResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowCloseResult"><code id="sample-code-40">class WebWindowCloseResult (dataclass frozen slots):
+  __init__(ok: &#39;bool&#39;, window_key: &#39;str&#39;, closed: &#39;bool&#39;, error: &#39;WebErrorKind | None&#39; = None, message: &#39;str&#39; = &#39;&#39;, hint: &#39;str | None&#39; = None, logical_window_key: &#39;str | None&#39; = None, instances: &#39;tuple[WebWindowCloseInstance, ...]&#39; = ()) -&gt; None
+  ok: bool
+  window_key: str
+  closed: bool
+  error: WebErrorKind | None = None
+  message: str = &#39;&#39;
+  hint: str | None = None
+  logical_window_key: str | None = None
+  instances: tuple[WebWindowCloseInstance, ...] = ()</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowInstance"><summary>WebWindowInstance</summary><figure class="code-block"><figcaption><span>WebWindowInstance</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-41" aria-label="Copy WebWindowInstance">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowInstance"><code id="sample-code-41">class WebWindowInstance (dataclass frozen slots):
+  __init__(ok: &#39;bool&#39;, logical_window_key: &#39;str&#39;, window_key: &#39;str&#39;, state: &#39;WebWindowState | None&#39;, target_index: &#39;int&#39;, target: &#39;WebAreaSummary | None&#39;, action: &#39;WebWindowInstanceAction | None&#39; = None, error: &#39;WebErrorKind | None&#39; = None, message: &#39;str&#39; = &#39;&#39;) -&gt; None
+  ok: bool
+  logical_window_key: str
+  window_key: str
+  state: WebWindowState | None
+  target_index: int
+  target: WebAreaSummary | None
+  action: WebWindowInstanceAction | None = None
+  error: WebErrorKind | None = None
+  message: str = &#39;&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowInstanceAction"><summary>WebWindowInstanceAction</summary><figure class="code-block"><figcaption><span>WebWindowInstanceAction</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-42" aria-label="Copy WebWindowInstanceAction">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowInstanceAction"><code id="sample-code-42">WebWindowInstanceAction = typing.Literal[&#39;opened&#39;, &#39;reused&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowOpenResult"><summary>WebWindowOpenResult</summary><figure class="code-block"><figcaption><span>WebWindowOpenResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-43" aria-label="Copy WebWindowOpenResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowOpenResult"><code id="sample-code-43">class WebWindowOpenResult (dataclass frozen slots):
+  __init__(ok: &#39;bool&#39;, window_key: &#39;str&#39;, state: &#39;WebWindowState | None&#39;, error: &#39;WebErrorKind | None&#39; = None, message: &#39;str&#39; = &#39;&#39;, hint: &#39;str | None&#39; = None, logical_window_key: &#39;str | None&#39; = None, instances: &#39;tuple[WebWindowInstance, ...]&#39; = ()) -&gt; None
+  ok: bool
+  window_key: str
+  state: WebWindowState | None
+  error: WebErrorKind | None = None
+  message: str = &#39;&#39;
+  hint: str | None = None
+  logical_window_key: str | None = None
+  instances: tuple[WebWindowInstance, ...] = ()</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowState"><summary>WebWindowState</summary><figure class="code-block"><figcaption><span>WebWindowState</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-44" aria-label="Copy WebWindowState">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowState"><code id="sample-code-44">class WebWindowState (dataclass frozen slots):
+  __init__(status: &#39;str&#39;, url: &#39;str | None&#39;, title: &#39;str | None&#39;, loading: &#39;bool&#39;, can_go_back: &#39;bool&#39;, can_go_forward: &#39;bool&#39;, error: &#39;WebErrorKind | None&#39;, message: &#39;str&#39;, hint: &#39;str | None&#39; = None) -&gt; None
+  status: str
+  url: str | None
+  title: str | None
+  loading: bool
+  can_go_back: bool
+  can_go_forward: bool
+  error: WebErrorKind | None
+  message: str
+  hint: str | None = None</code></pre></figure></details><details class="source-file article-details" id="type-bind"><summary>bind</summary><figure class="code-block"><figcaption><span>bind</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-45" aria-label="Copy bind">Copy </button></div></figcaption><pre tabindex="0" aria-label="bind"><code id="sample-code-45">def bind(plugin_id: &#39;str&#39;, *, root: &#39;Path | str | None&#39; = None, client_key: &#39;str | None&#39; = None) -&gt; &#39;WebPlugin&#39;</code></pre></figure></details><details class="source-file article-details" id="type-probe_web_runtime_availability"><summary>probe_web_runtime_availability</summary><figure class="code-block"><figcaption><span>probe_web_runtime_availability</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-46" aria-label="Copy probe_web_runtime_availability">Copy </button></div></figcaption><pre tabindex="0" aria-label="probe_web_runtime_availability"><code id="sample-code-46">def probe_web_runtime_availability() -&gt; &#39;WebRuntimeStatus&#39;</code></pre></figure></details><details class="source-file article-details" id="type-register_provider"><summary>register_provider</summary><figure class="code-block"><figcaption><span>register_provider</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-47" aria-label="Copy register_provider">Copy </button></div></figcaption><pre tabindex="0" aria-label="register_provider"><code id="sample-code-47">def register_provider() -&gt; &#39;None&#39;</code></pre></figure></details><details class="source-file article-details" id="type-require_web_runtime_available"><summary>require_web_runtime_available</summary><figure class="code-block"><figcaption><span>require_web_runtime_available</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-48" aria-label="Copy require_web_runtime_available">Copy </button></div></figcaption><pre tabindex="0" aria-label="require_web_runtime_available"><code id="sample-code-48">def require_web_runtime_available() -&gt; &#39;None&#39;</code></pre></figure></details><details class="source-file article-details" id="type-unregister_provider"><summary>unregister_provider</summary><figure class="code-block"><figcaption><span>unregister_provider</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-49" aria-label="Copy unregister_provider">Copy </button></div></figcaption><pre tabindex="0" aria-label="unregister_provider"><code id="sample-code-49">def unregister_provider() -&gt; &#39;None&#39;</code></pre></figure></details><details class="source-file article-details" id="type-web"><summary>web</summary><figure class="code-block"><figcaption><span>web</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-50" aria-label="Copy web">Copy </button></div></figcaption><pre tabindex="0" aria-label="web"><code id="sample-code-50">web = &lt;module &#39;nexus_web.web&#39;&gt;</code></pre></figure></details><details class="source-file article-details" id="type-area_target"><summary>area_target</summary><figure class="code-block"><figcaption><span>area_target</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-51" aria-label="Copy area_target">Copy </button></div></figcaption><pre tabindex="0" aria-label="area_target"><code id="sample-code-51">def area_target(scope: &#39;WebAreaScope&#39; = &#39;current&#39;, *, area_type: &#39;str | None&#39; = None, space_type: &#39;str | None&#39; = None, tree_type: &#39;str | None&#39; = None, existing: &#39;WebExistingPolicy&#39; = &#39;error&#39;) -&gt; &#39;WebAreaTarget&#39;</code></pre></figure></details><details class="source-file article-details" id="type-browser_state"><summary>browser_state</summary><figure class="code-block"><figcaption><span>browser_state</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-52" aria-label="Copy browser_state">Copy </button></div></figcaption><pre tabindex="0" aria-label="browser_state"><code id="sample-code-52">def browser_state(kind: &#39;WebBrowserStateKind&#39; = &#39;plugin&#39;, name: &#39;str | None&#39; = None) -&gt; &#39;WebBrowserStateSpec&#39;</code></pre></figure></details><details class="source-file article-details" id="type-dev_server"><summary>dev_server</summary><figure class="code-block"><figcaption><span>dev_server</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-53" aria-label="Copy dev_server">Copy </button></div></figcaption><pre tabindex="0" aria-label="dev_server"><code id="sample-code-53">def dev_server(url: &#39;str&#39;) -&gt; &#39;WebDevServerApp&#39;</code></pre></figure></details><details class="source-file article-details" id="type-external_files"><summary>external_files</summary><figure class="code-block"><figcaption><span>external_files</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-54" aria-label="Copy external_files">Copy </button></div></figcaption><pre tabindex="0" aria-label="external_files"><code id="sample-code-54">def external_files(*, accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;), gestures: &#39;tuple[WebExternalFileGesture, ...]&#39; = (&#39;drop&#39;, &#39;paste&#39;), max_files: &#39;int&#39; = 16, max_file_bytes: &#39;int&#39; = 10485760, max_batch_bytes: &#39;int&#39; = 67108864) -&gt; &#39;WebExternalFilesSpec&#39;</code></pre></figure></details><details class="source-file article-details" id="type-local_app"><summary>local_app</summary><figure class="code-block"><figcaption><span>local_app</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-55" aria-label="Copy local_app">Copy </button></div></figcaption><pre tabindex="0" aria-label="local_app"><code id="sample-code-55">def local_app(path: &#39;str&#39;, *, root: &#39;Path | str | None&#39; = None, auto_reload: &#39;bool&#39; = False) -&gt; &#39;WebLocalApp&#39;</code></pre></figure></details><details class="source-file article-details" id="type-remote_page"><summary>remote_page</summary><figure class="code-block"><figcaption><span>remote_page</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-56" aria-label="Copy remote_page">Copy </button></div></figcaption><pre tabindex="0" aria-label="remote_page"><code id="sample-code-56">def remote_page(url: &#39;str&#39;) -&gt; &#39;WebRemotePageApp&#39;</code></pre></figure></details><details class="source-file article-details" id="type-resource_exports"><summary>resource_exports</summary><figure class="code-block"><figcaption><span>resource_exports</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-57" aria-label="Copy resource_exports">Copy </button></div></figcaption><pre tabindex="0" aria-label="resource_exports"><code id="sample-code-57">def resource_exports(*, accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;application/json&#39;, &#39;text/plain&#39;, &#39;application/octet-stream&#39;), max_file_bytes: &#39;int&#39; = 67108864, max_batch_bytes: &#39;int&#39; = 201326592, overwrite: &#39;WebResourceOverwritePolicy&#39; = &#39;confirm&#39;) -&gt; &#39;WebResourceExportsSpec&#39;</code></pre></figure></details><details class="source-file article-details" id="type-resource_imports"><summary>resource_imports</summary><figure class="code-block"><figcaption><span>resource_imports</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-58" aria-label="Copy resource_imports">Copy </button></div></figcaption><pre tabindex="0" aria-label="resource_imports"><code id="sample-code-58">def resource_imports(*, accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;), sources: &#39;tuple[WebResourceImportSource, ...]&#39; = (&#39;drop&#39;, &#39;paste_files&#39;), max_files: &#39;int&#39; = 16, max_file_bytes: &#39;int&#39; = 10485760, max_batch_bytes: &#39;int&#39; = 67108864, directory_recursive: &#39;bool&#39; = False, max_directory_files: &#39;int&#39; = 256) -&gt; &#39;WebResourceImportsSpec&#39;</code></pre></figure></details><details class="source-file article-details" id="type-resource_io"><summary>resource_io</summary><figure class="code-block"><figcaption><span>resource_io</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-59" aria-label="Copy resource_io">Copy </button></div></figcaption><pre tabindex="0" aria-label="resource_io"><code id="sample-code-59">def resource_io(*, imports: &#39;WebResourceImportsSpec | None&#39; = None, exports: &#39;WebResourceExportsSpec | None&#39; = None) -&gt; &#39;WebResourceIOSpec&#39;</code></pre></figure></details><details class="source-file article-details" id="type-window"><summary>window</summary><figure class="code-block"><figcaption><span>window</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-60" aria-label="Copy window">Copy </button></div></figcaption><pre tabindex="0" aria-label="window"><code id="sample-code-60">def window(app: &#39;WebWindowApp&#39;, *, size: &#39;WebWindowSize&#39;, title: &#39;str | None&#39; = None, placement: &#39;WebWindowPlacement | None&#39; = None, browser_state: &#39;WebBrowserStateSpec | None&#39; = None, transparent: &#39;bool | None&#39; = None, external_files: &#39;WebExternalFilesSpec | None&#39; = None, resource_io: &#39;WebResourceIOSpec | None&#39; = None, debug_label: &#39;str | None&#39; = None) -&gt; &#39;WebWindowSpec&#39;</code></pre></figure></details><details class="source-file article-details" id="type-window_placement"><summary>window_placement</summary><figure class="code-block"><figcaption><span>window_placement</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-61" aria-label="Copy window_placement">Copy </button></div></figcaption><pre tabindex="0" aria-label="window_placement"><code id="sample-code-61">def window_placement(placement: &#39;str&#39;, *, margin: &#39;int | float | tuple[int | float, int | float]&#39; = 0, offset: &#39;tuple[int | float, int | float]&#39; = (0, 0), padding: &#39;int | float&#39; = 8, overflow: &#39;WebWindowOverflowMode&#39; = &#39;shift&#39;, stick: &#39;bool&#39; = False) -&gt; &#39;WebWindowPlacement&#39;</code></pre></figure></details><details class="source-file article-details" id="type-window_position"><summary>window_position</summary><figure class="code-block"><figcaption><span>window_position</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-62" aria-label="Copy window_position">Copy </button></div></figcaption><pre tabindex="0" aria-label="window_position"><code id="sample-code-62">def window_position(x: &#39;int | float&#39;, y: &#39;int | float&#39;, *, padding: &#39;int | float&#39; = 8, overflow: &#39;WebWindowOverflowMode&#39; = &#39;shift&#39;, stick: &#39;bool&#39; = False) -&gt; &#39;WebWindowPlacement&#39;</code></pre></figure></details><details class="source-file article-details" id="type-window_size"><summary>window_size</summary><figure class="code-block"><figcaption><span>window_size</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-63" aria-label="Copy window_size">Copy </button></div></figcaption><pre tabindex="0" aria-label="window_size"><code id="sample-code-63">def window_size(initial: &#39;tuple[int, int]&#39;, *, minimum: &#39;tuple[int, int] | None&#39; = None, maximum: &#39;tuple[int, int] | None&#39; = None, resizable: &#39;bool&#39; = False, auto_fit: &#39;bool&#39; = False) -&gt; &#39;WebWindowSize&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebUINotice"><summary>WebUINotice</summary><figure class="code-block"><figcaption><span>WebUINotice</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-64" aria-label="Copy WebUINotice">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUINotice"><code id="sample-code-64">class WebUINotice (dataclass frozen slots):
+  __init__(code: &#39;str&#39;, severity: &#39;WebUINoticeSeverity&#39;, message: &#39;str&#39;, title: &#39;str&#39; = &#39;&#39;, retryable: &#39;bool&#39; = False) -&gt; None
+  code: str
+  severity: WebUINoticeSeverity
+  message: str
+  title: str = &#39;&#39;
+  retryable: bool = False</code></pre></figure></details><details class="source-file article-details" id="type-WebUINoticeSeverity"><summary>WebUINoticeSeverity</summary><figure class="code-block"><figcaption><span>WebUINoticeSeverity</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-65" aria-label="Copy WebUINoticeSeverity">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUINoticeSeverity"><code id="sample-code-65">WebUINoticeSeverity = typing.Literal[&#39;info&#39;, &#39;warning&#39;, &#39;error&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-draw_ui_message"><summary>draw_ui_message</summary><figure class="code-block"><figcaption><span>draw_ui_message</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-66" aria-label="Copy draw_ui_message">Copy </button></div></figcaption><pre tabindex="0" aria-label="draw_ui_message"><code id="sample-code-66">def draw_ui_message(layout: &#39;object&#39;, message: &#39;str&#39;, *, code: &#39;str&#39; = &#39;ui_message&#39;, severity: &#39;WebUINoticeSeverity&#39; = &#39;info&#39;, title: &#39;str&#39; = &#39;&#39;, width: &#39;int&#39; = 72, max_lines: &#39;int | None&#39; = None, boxed: &#39;bool&#39; = True) -&gt; &#39;bool&#39;</code></pre></figure></details><details class="source-file article-details" id="type-draw_ui_notice"><summary>draw_ui_notice</summary><figure class="code-block"><figcaption><span>draw_ui_notice</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-67" aria-label="Copy draw_ui_notice">Copy </button></div></figcaption><pre tabindex="0" aria-label="draw_ui_notice"><code id="sample-code-67">def draw_ui_notice(layout: &#39;object&#39;, notice: &#39;WebUINotice&#39;, *, width: &#39;int&#39; = 72, max_lines: &#39;int | None&#39; = None, boxed: &#39;bool&#39; = True) -&gt; &#39;bool&#39;</code></pre></figure></details><details class="source-file article-details" id="type-draw_web_runtime_notice"><summary>draw_web_runtime_notice</summary><figure class="code-block"><figcaption><span>draw_web_runtime_notice</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-68" aria-label="Copy draw_web_runtime_notice">Copy </button></div></figcaption><pre tabindex="0" aria-label="draw_web_runtime_notice"><code id="sample-code-68">def draw_web_runtime_notice(layout: &#39;object&#39;, status: &#39;WebRuntimeStatus | None&#39; = None, *, width: &#39;int&#39; = 72, max_lines: &#39;int | None&#39; = None, boxed: &#39;bool&#39; = True) -&gt; &#39;bool&#39;</code></pre></figure></details><details class="source-file article-details" id="type-ui_notice"><summary>ui_notice</summary><figure class="code-block"><figcaption><span>ui_notice</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-69" aria-label="Copy ui_notice">Copy </button></div></figcaption><pre tabindex="0" aria-label="ui_notice"><code id="sample-code-69">def ui_notice(message: &#39;str&#39;, *, code: &#39;str&#39; = &#39;ui_notice&#39;, severity: &#39;WebUINoticeSeverity&#39; = &#39;info&#39;, title: &#39;str&#39; = &#39;&#39;, retryable: &#39;bool&#39; = False) -&gt; &#39;WebUINotice&#39;</code></pre></figure></details><details class="source-file article-details" id="type-web_runtime_notice"><summary>web_runtime_notice</summary><figure class="code-block"><figcaption><span>web_runtime_notice</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-70" aria-label="Copy web_runtime_notice">Copy </button></div></figcaption><pre tabindex="0" aria-label="web_runtime_notice"><code id="sample-code-70">def web_runtime_notice(status: &#39;WebRuntimeStatus | None&#39; = None) -&gt; &#39;WebUINotice | None&#39;</code></pre></figure></details><details class="source-file article-details" id="type-wrap_ui_text"><summary>wrap_ui_text</summary><figure class="code-block"><figcaption><span>wrap_ui_text</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-71" aria-label="Copy wrap_ui_text">Copy </button></div></figcaption><pre tabindex="0" aria-label="wrap_ui_text"><code id="sample-code-71">def wrap_ui_text(text: &#39;str&#39;, *, width: &#39;int&#39; = 72, max_lines: &#39;int | None&#39; = None, placeholder: &#39;str&#39; = &#39;...&#39;) -&gt; &#39;tuple[str, ...]&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebDevServerApp"><summary>WebDevServerApp</summary><figure class="code-block"><figcaption><span>WebDevServerApp</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-72" aria-label="Copy WebDevServerApp">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebDevServerApp"><code id="sample-code-72">class WebDevServerApp (dataclass frozen slots):
+  __init__(url: &#39;str&#39;) -&gt; None
+  url: str</code></pre></figure></details><details class="source-file article-details" id="type-WebLocalApp"><summary>WebLocalApp</summary><figure class="code-block"><figcaption><span>WebLocalApp</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-73" aria-label="Copy WebLocalApp">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebLocalApp"><code id="sample-code-73">class WebLocalApp (dataclass frozen slots):
+  __init__(path: &#39;str&#39;, root: &#39;Path | str | None&#39; = None, auto_reload: &#39;bool&#39; = False) -&gt; None
+  path: str
+  root: Path | str | None = None
+  auto_reload: bool = False</code></pre></figure></details><details class="source-file article-details" id="type-WebRemotePageApp"><summary>WebRemotePageApp</summary><figure class="code-block"><figcaption><span>WebRemotePageApp</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-74" aria-label="Copy WebRemotePageApp">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebRemotePageApp"><code id="sample-code-74">class WebRemotePageApp (dataclass frozen slots):
+  __init__(url: &#39;str&#39;) -&gt; None
+  url: str</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowApp"><summary>WebWindowApp</summary><figure class="code-block"><figcaption><span>WebWindowApp</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-75" aria-label="Copy WebWindowApp">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowApp"><code id="sample-code-75">WebWindowApp = nexus_web.contracts.source.WebLocalApp | nexus_web.contracts.source.WebDevServerApp | nexus_web.contracts.source.WebRemotePageApp</code></pre></figure></details><details class="source-file article-details" id="type-WebAreaScope"><summary>WebAreaScope</summary><figure class="code-block"><figcaption><span>WebAreaScope</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-76" aria-label="Copy WebAreaScope">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebAreaScope"><code id="sample-code-76">WebAreaScope = typing.Literal[&#39;current&#39;, &#39;same_type&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebAreaTarget"><summary>WebAreaTarget</summary><figure class="code-block"><figcaption><span>WebAreaTarget</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-77" aria-label="Copy WebAreaTarget">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebAreaTarget"><code id="sample-code-77">class WebAreaTarget (dataclass frozen slots):
+  __init__(scope: &#39;WebAreaScope&#39; = &#39;current&#39;, area_type: &#39;str | None&#39; = None, space_type: &#39;str | None&#39; = None, tree_type: &#39;str | None&#39; = None, existing: &#39;WebExistingPolicy&#39; = &#39;error&#39;) -&gt; None
+  scope: WebAreaScope = &#39;current&#39;
+  area_type: str | None = None
+  space_type: str | None = None
+  tree_type: str | None = None
+  existing: WebExistingPolicy = &#39;error&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebBrowserStateKind"><summary>WebBrowserStateKind</summary><figure class="code-block"><figcaption><span>WebBrowserStateKind</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-78" aria-label="Copy WebBrowserStateKind">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBrowserStateKind"><code id="sample-code-78">WebBrowserStateKind = typing.Literal[&#39;plugin&#39;, &#39;client&#39;, &#39;window&#39;, &#39;ephemeral&#39;, &#39;named&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebBrowserStateSpec"><summary>WebBrowserStateSpec</summary><figure class="code-block"><figcaption><span>WebBrowserStateSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-79" aria-label="Copy WebBrowserStateSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBrowserStateSpec"><code id="sample-code-79">class WebBrowserStateSpec (dataclass frozen slots):
+  __init__(kind: &#39;WebBrowserStateKind&#39; = &#39;plugin&#39;, name: &#39;str | None&#39; = None) -&gt; None
+  kind: WebBrowserStateKind = &#39;plugin&#39;
+  name: str | None = None</code></pre></figure></details><details class="source-file article-details" id="type-WebExistingPolicy"><summary>WebExistingPolicy</summary><figure class="code-block"><figcaption><span>WebExistingPolicy</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-80" aria-label="Copy WebExistingPolicy">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebExistingPolicy"><code id="sample-code-80">WebExistingPolicy = typing.Literal[&#39;error&#39;, &#39;reuse&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebExternalFileGesture"><summary>WebExternalFileGesture</summary><figure class="code-block"><figcaption><span>WebExternalFileGesture</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-81" aria-label="Copy WebExternalFileGesture">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebExternalFileGesture"><code id="sample-code-81">WebExternalFileGesture = typing.Literal[&#39;drop&#39;, &#39;paste&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebExternalFilesSpec"><summary>WebExternalFilesSpec</summary><figure class="code-block"><figcaption><span>WebExternalFilesSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-82" aria-label="Copy WebExternalFilesSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebExternalFilesSpec"><code id="sample-code-82">class WebExternalFilesSpec (dataclass frozen slots):
+  __init__(accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;), gestures: &#39;tuple[WebExternalFileGesture, ...]&#39; = (&#39;drop&#39;, &#39;paste&#39;), max_files: &#39;int&#39; = 16, max_file_bytes: &#39;int&#39; = 10485760, max_batch_bytes: &#39;int&#39; = 67108864) -&gt; None
+  accept: tuple[str, ...] = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;)
+  gestures: tuple[WebExternalFileGesture, ...] = (&#39;drop&#39;, &#39;paste&#39;)
+  max_files: int = 16
+  max_file_bytes: int = 10485760
+  max_batch_bytes: int = 67108864</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceExportsSpec"><summary>WebResourceExportsSpec</summary><figure class="code-block"><figcaption><span>WebResourceExportsSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-83" aria-label="Copy WebResourceExportsSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceExportsSpec"><code id="sample-code-83">class WebResourceExportsSpec (dataclass frozen slots):
+  __init__(accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;application/json&#39;, &#39;text/plain&#39;, &#39;application/octet-stream&#39;), max_file_bytes: &#39;int&#39; = 67108864, max_batch_bytes: &#39;int&#39; = 201326592, overwrite: &#39;WebResourceOverwritePolicy&#39; = &#39;confirm&#39;) -&gt; None
+  accept: tuple[str, ...] = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;application/json&#39;, &#39;text/plain&#39;, &#39;application/octet-stream&#39;)
+  max_file_bytes: int = 67108864
+  max_batch_bytes: int = 201326592
+  overwrite: WebResourceOverwritePolicy = &#39;confirm&#39;</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceIOSpec"><summary>WebResourceIOSpec</summary><figure class="code-block"><figcaption><span>WebResourceIOSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-84" aria-label="Copy WebResourceIOSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceIOSpec"><code id="sample-code-84">class WebResourceIOSpec (dataclass frozen slots):
+  __init__(imports: &#39;WebResourceImportsSpec | None&#39; = None, exports: &#39;WebResourceExportsSpec | None&#39; = None) -&gt; None
+  imports: WebResourceImportsSpec | None = None
+  exports: WebResourceExportsSpec | None = None</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceImportSource"><summary>WebResourceImportSource</summary><figure class="code-block"><figcaption><span>WebResourceImportSource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-85" aria-label="Copy WebResourceImportSource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceImportSource"><code id="sample-code-85">WebResourceImportSource = typing.Literal[&#39;drop&#39;, &#39;paste_files&#39;, &#39;paste_image&#39;, &#39;pick_files&#39;, &#39;import_directory&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceImportsSpec"><summary>WebResourceImportsSpec</summary><figure class="code-block"><figcaption><span>WebResourceImportsSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-86" aria-label="Copy WebResourceImportsSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceImportsSpec"><code id="sample-code-86">class WebResourceImportsSpec (dataclass frozen slots):
+  __init__(accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;), sources: &#39;tuple[WebResourceImportSource, ...]&#39; = (&#39;drop&#39;, &#39;paste_files&#39;), max_files: &#39;int&#39; = 16, max_file_bytes: &#39;int&#39; = 10485760, max_batch_bytes: &#39;int&#39; = 67108864, directory_recursive: &#39;bool&#39; = False, max_directory_files: &#39;int&#39; = 256) -&gt; None
+  accept: tuple[str, ...] = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;)
+  sources: tuple[WebResourceImportSource, ...] = (&#39;drop&#39;, &#39;paste_files&#39;)
+  max_files: int = 16
+  max_file_bytes: int = 10485760
+  max_batch_bytes: int = 67108864
+  directory_recursive: bool = False
+  max_directory_files: int = 256</code></pre></figure></details><details class="source-file article-details" id="type-WebResourceOverwritePolicy"><summary>WebResourceOverwritePolicy</summary><figure class="code-block"><figcaption><span>WebResourceOverwritePolicy</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-87" aria-label="Copy WebResourceOverwritePolicy">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceOverwritePolicy"><code id="sample-code-87">WebResourceOverwritePolicy = typing.Literal[&#39;confirm&#39;, &#39;overwrite&#39;, &#39;rename&#39;, &#39;error&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowOverflowMode"><summary>WebWindowOverflowMode</summary><figure class="code-block"><figcaption><span>WebWindowOverflowMode</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-88" aria-label="Copy WebWindowOverflowMode">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowOverflowMode"><code id="sample-code-88">WebWindowOverflowMode = typing.Literal[&#39;none&#39;, &#39;shift&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowPlacement"><summary>WebWindowPlacement</summary><figure class="code-block"><figcaption><span>WebWindowPlacement</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-89" aria-label="Copy WebWindowPlacement">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowPlacement"><code id="sample-code-89">class WebWindowPlacement (dataclass frozen slots):
+  __init__(mode: &#39;WebWindowPlacementMode&#39;, placement: &#39;WebWindowPlacementName | None&#39; = None, position: &#39;tuple[float, float] | None&#39; = None, container: &#39;WebWindowPlacementContainer&#39; = &#39;area&#39;, margin: &#39;tuple[float, float]&#39; = (0.0, 0.0), offset: &#39;tuple[float, float]&#39; = (0.0, 0.0), padding: &#39;float&#39; = 8.0, overflow: &#39;WebWindowOverflowMode&#39; = &#39;shift&#39;, stick: &#39;bool&#39; = False) -&gt; None
+  mode: WebWindowPlacementMode
+  placement: WebWindowPlacementName | None = None
+  position: tuple[float, float] | None = None
+  container: WebWindowPlacementContainer = &#39;area&#39;
+  margin: tuple[float, float] = (0.0, 0.0)
+  offset: tuple[float, float] = (0.0, 0.0)
+  padding: float = 8.0
+  overflow: WebWindowOverflowMode = &#39;shift&#39;
+  stick: bool = False</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowPlacementContainer"><summary>WebWindowPlacementContainer</summary><figure class="code-block"><figcaption><span>WebWindowPlacementContainer</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-90" aria-label="Copy WebWindowPlacementContainer">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowPlacementContainer"><code id="sample-code-90">WebWindowPlacementContainer = typing.Literal[&#39;area&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowPlacementMode"><summary>WebWindowPlacementMode</summary><figure class="code-block"><figcaption><span>WebWindowPlacementMode</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-91" aria-label="Copy WebWindowPlacementMode">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowPlacementMode"><code id="sample-code-91">WebWindowPlacementMode = typing.Literal[&#39;placement&#39;, &#39;position&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowPlacementName"><summary>WebWindowPlacementName</summary><figure class="code-block"><figcaption><span>WebWindowPlacementName</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-92" aria-label="Copy WebWindowPlacementName">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowPlacementName"><code id="sample-code-92">WebWindowPlacementName = typing.Literal[&#39;top_left&#39;, &#39;top&#39;, &#39;top_right&#39;, &#39;left&#39;, &#39;center&#39;, &#39;right&#39;, &#39;bottom_left&#39;, &#39;bottom&#39;, &#39;bottom_right&#39;]</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowSize"><summary>WebWindowSize</summary><figure class="code-block"><figcaption><span>WebWindowSize</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-93" aria-label="Copy WebWindowSize">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowSize"><code id="sample-code-93">class WebWindowSize (dataclass frozen slots):
+  __init__(initial: &#39;tuple[int, int]&#39;, minimum: &#39;tuple[int, int] | None&#39; = None, maximum: &#39;tuple[int, int] | None&#39; = None, resizable: &#39;bool&#39; = False, auto_fit: &#39;bool&#39; = False) -&gt; None
+  initial: tuple[int, int]
+  minimum: tuple[int, int] | None = None
+  maximum: tuple[int, int] | None = None
+  resizable: bool = False
+  auto_fit: bool = False</code></pre></figure></details><details class="source-file article-details" id="type-WebWindowSpec"><summary>WebWindowSpec</summary><figure class="code-block"><figcaption><span>WebWindowSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-94" aria-label="Copy WebWindowSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowSpec"><code id="sample-code-94">class WebWindowSpec (dataclass frozen slots):
+  __init__(app: &#39;WebWindowApp&#39;, size: &#39;WebWindowSize&#39;, title: &#39;str | None&#39; = None, placement: &#39;WebWindowPlacement | None&#39; = None, browser_state: &#39;WebBrowserStateSpec | None&#39; = None, transparent: &#39;bool | None&#39; = None, external_files: &#39;WebExternalFilesSpec | None&#39; = None, resource_io: &#39;WebResourceIOSpec | None&#39; = None, debug_label: &#39;str | None&#39; = None) -&gt; None
+  app: WebWindowApp
+  size: WebWindowSize
+  title: str | None = None
+  placement: WebWindowPlacement | None = None
+  browser_state: WebBrowserStateSpec | None = None
+  transparent: bool | None = None
+  external_files: WebExternalFilesSpec | None = None
+  resource_io: WebResourceIOSpec | None = None
+  debug_label: str | None = None</code></pre></figure></details>
+      </section>
+      <section class="article-section">
+        <h2 id="ownership" aria-label="Callbacks, results, and lifecycle">Callbacks, results, and lifecycle<a class="chapter-link" href="articles/api-api-types.html#ownership" aria-label="Callbacks, results, and lifecycle section link">#</a></h2>
+        <p>
+          Action callbacks receive payload/context; state callbacks receive query/context. JSON results must not contain Blender objects or file handles. Inspect per-instance window results. The framework returns public protocol objects. WebPlugin.dispose and bridge cleanup must respect ownership. See <a href="articles/guide-lifecycle.html">Lifecycle tutorial</a>. Frozen page-navigation boundaries also apply to listed WebBrowser and remote_page definitions. Listing a name does not enable new usage.
+        </p>
+      </section>
+      <div class="pager"><a href="articles/index.html#api">← All topics</a> <a href="articles/index.html">All topics →</a></div>
+      <p class="article-directory"><a href="articles/index.html#api">Back to API reference</a> · <a href="articles/index.html">All topics</a></p>
+    </article></div></main>
+        <aside id="page-toc" class="page-toc" aria-label="On this page" data-site-zh-aria-label="本页目录"></aside>
+      </div>
+      <footer>
+        <a href="articles/index.html" data-site-zh="文章索引">Article index</a>
+        <p>
+          Nexus UI Web <span data-site-zh="复用 Web 界面，扩展 Blender 工作流。">Reuse your Web UI. Extend your Blender workflow.</span>
+        </p>
+        <div>
+          <a href="#/guide/license" data-site-zh="许可与第三方归属">Licensing and third-party attribution</a><a href="#/guide/architecture" data-site-zh="深入原理">How it works</a><a href="#/map" data-site-zh="全部目录">All topics</a><a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/website" data-site-zh="网站源码">Website source</a>
+        </div>
+      </footer>
+    </div>
+    <noscript
+       data-site-zh="切换语言、搜索和交互演示需要启用 JavaScript。">Enable JavaScript to switch languages, search, and use the interactive demos.</noscript>
+  </body>
+</html>

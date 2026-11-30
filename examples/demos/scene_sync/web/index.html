@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="nexus-web-window-transparent" content="true">
+    <title>Nexus UI Web · Scene Sync</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main class="shell" data-nexus-window data-nexus-hit="rect">
+      <header class="titlebar" data-nexus-drag>
+        <div class="titlebar-mark" aria-hidden="true"></div>
+        <strong data-i18n="header.title">Scene Sync</strong>
+        <div class="status" id="bridgeStatus" data-state="connecting">Connecting</div>
+      </header>
+
+      <div class="stream">
+        <section class="card" data-card="connection">
+          <div class="card-head">
+            <span class="card-idx">1</span>
+            <h2 class="card-title" data-i18n="connection.title">Connection</h2>
+            <span class="card-verify" data-i18n="connection.verify">Connection / reconnection / expiry</span>
+          </div>
+          <div class="card-body">
+            <dl class="kv-grid kv-grid--split">
+              <dt data-i18n="connection.epoch">Connection number</dt>
+              <dd id="connEpoch">-</dd>
+              <dt data-i18n="connection.features">Available features</dt>
+              <dd id="connFeatures">-</dd>
+            </dl>
+            <p class="section-label" data-i18n="connection.timeline">Connection history</p>
+            <ol class="timeline" id="connTimeline">
+              <li class="empty" data-i18n="connection.waiting">Waiting for connection…</li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="card" data-card="scene">
+          <div class="card-head">
+            <span class="card-idx">2</span>
+            <h2 class="card-title" data-i18n="scene.title">Scene</h2>
+            <span class="card-verify" data-i18n="scene.verify">Live scene overview</span>
+          </div>
+          <div class="card-body">
+            <p class="scene-name" id="sceneName">Waiting for scene…</p>
+            <div class="summary">
+              <div>
+                <span class="metric" id="objectCount">0</span>
+                <span class="label" data-i18n="scene.objectCount">Objects</span>
+              </div>
+              <div>
+                <span class="metric" id="selectionCount">0</span>
+                <span class="label" data-i18n="scene.selectedCount">Selected</span>
+              </div>
+              <div>
+                <span class="metric" id="activeType">None</span>
+                <span class="label" data-i18n="scene.activeType">Active type</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" data-card="objects">
+          <div class="card-head">
+            <span class="card-idx">3</span>
+            <h2 class="card-title" data-i18n="objects.title">Objects</h2>
+            <span class="card-verify" data-i18n="objects.verify">Live updates</span>
+          </div>
+          <div class="card-body">
+            <div class="object-grid" id="objectGrid"></div>
+          </div>
+        </section>
+
+        <section class="card" data-card="active">
+          <div class="card-head">
+            <span class="card-idx">4</span>
+            <h2 class="card-title" data-i18n="active.title">Active Object</h2>
+            <span class="card-verify" data-i18n="active.verify">Two-way editing</span>
+          </div>
+          <div class="card-body">
+            <dl class="kv-grid kv-grid--split" id="activeBasics"></dl>
+            <div class="xform" id="activeTransform" hidden>
+              <div class="xform-grid">
+                <span class="xform-corner" aria-hidden="true"></span>
+                <span class="xform-axis xform-axis--x" aria-hidden="true">X</span>
+                <span class="xform-axis xform-axis--y" aria-hidden="true">Y</span>
+                <span class="xform-axis xform-axis--z" aria-hidden="true">Z</span>
+
+                <span class="xform-name" data-i18n="transform.location">Location</span>
+                <div class="xform-slider" data-field="location" data-axis="0" tabindex="0" role="spinbutton" aria-valuenow="0" aria-label="Location X">
+                  <span class="xform-slider-value">0</span>
+                  <input class="xform-slider-edit" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Location X value input" hidden>
+                  <span class="xform-slider-band" aria-hidden="true"></span>
+                </div>
+                <div class="xform-slider" data-field="location" data-axis="1" tabindex="0" role="spinbutton" aria-valuenow="0" aria-label="Location Y">
+                  <span class="xform-slider-value">0</span>
+                  <input class="xform-slider-edit" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Location Y value input" hidden>
+                  <span class="xform-slider-band" aria-hidden="true"></span>
+                </div>
+                <div class="xform-slider" data-field="location" data-axis="2" tabindex="0" role="spinbutton" aria-valuenow="0" aria-label="Location Z">
+                  <span class="xform-slider-value">0</span>
+                  <input class="xform-slider-edit" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Location Z value input" hidden>
+                  <span class="xform-slider-band" aria-hidden="true"></span>
+                </div>
+
+                <span class="xform-name" data-i18n="transform.rotation">Rotation</span>
+                <div class="xform-slider" data-field="rotation" data-axis="0" tabindex="0" role="spinbutton" aria-valuenow="0" aria-label="Rotation X">
+                  <span class="xform-slider-value">0</span>
+                  <input class="xform-slider-edit" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Rotation X value input" hidden>
+                  <span class="xform-slider-band" aria-hidden="true"></span>
+                </div>
+                <div class="xform-slider" data-field="rotation" data-axis="1" tabindex="0" role="spinbutton" aria-valuenow="0" aria-label="Rotation Y">
+                  <span class="xform-slider-value">0</span>
+                  <input class="xform-slider-edit" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Rotation Y value input" hidden>
+                  <span class="xform-slider-band" aria-hidden="true"></span>
+                </div>
+                <div class="xform-slider" data-field="rotation" data-axis="2" tabindex="0" role="spinbutton" aria-valuenow="0" aria-label="Rotation Z">
+                  <span class="xform-slider-value">0</span>
+                  <input class="xform-slider-edit" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Rotation Z value input" hidden>
+                  <span class="xform-slider-band" aria-hidden="true"></span>
+                </div>
+
+                <span class="xform-name" data-i18n="transform.scale">Scale</span>
+                <div class="xform-slider" data-field="scale" data-axis="0" tabindex="0" role="spinbutton" aria-valuenow="0" aria-label="Scale X">
+                  <span class="xform-slider-value">0</span>
+                  <input class="xform-slider-edit" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Scale X value input" hidden>
+                  <span class="xform-slider-band" aria-hidden="true"></span>
+                </div>
+                <div class="xform-slider" data-field="scale" data-axis="1" tabindex="0" role="spinbutton" aria-valuenow="0" aria-label="Scale Y">
+                  <span class="xform-slider-value">0</span>
+                  <input class="xform-slider-edit" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Scale Y value input" hidden>
+                  <span class="xform-slider-band" aria-hidden="true"></span>
+                </div>
+                <div class="xform-slider" data-field="scale" data-axis="2" tabindex="0" role="spinbutton" aria-valuenow="0" aria-label="Scale Z">
+                  <span class="xform-slider-value">0</span>
+                  <input class="xform-slider-edit" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" aria-label="Scale Z value input" hidden>
+                  <span class="xform-slider-band" aria-hidden="true"></span>
+                </div>
+              </div>
+              <p class="xform-readout" id="xformReadout" hidden></p>
+            </div>
+            <p class="empty" id="activeEmpty" data-i18n="basic.noActive">No active object</p>
+          </div>
+        </section>
+
+        <section class="card" data-card="danger">
+          <div class="card-head">
+            <span class="card-idx">6</span>
+            <h2 class="card-title" data-i18n="danger.title">Deletion Protection</h2>
+            <span class="card-verify" data-i18n="danger.verify">Outdated-state protection</span>
+          </div>
+          <div class="card-body">
+            <div class="button-row">
+              <button type="button" class="action-button is-danger" id="deleteBtn" data-i18n="danger.delete">Delete Active Object</button>
+              <button type="button" class="action-button is-danger" id="guardBtn" data-i18n="danger.guard">Test Outdated Action Protection</button>
+            </div>
+            <div class="delete-confirm" id="deleteConfirm" role="alert" hidden>
+              <p><span data-i18n="danger.confirmPrefix">Permanently delete “</span><strong id="deleteTarget">Active Object</strong><span data-i18n="danger.confirmSuffix">”? This cannot be undone.</span></p>
+              <div class="button-row">
+                <button type="button" class="action-button" id="deleteCancelBtn" data-i18n="danger.cancel">Cancel</button>
+                <button type="button" class="action-button is-danger" id="deleteConfirmBtn" data-i18n="danger.confirmDelete">Confirm Delete</button>
+              </div>
+            </div>
+            <p class="guard-result" id="guardResult" data-kind="idle" data-i18n="danger.notTested">Protection has not been tested.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div class="xform-hud" id="xformHud" hidden>
+      <span class="xform-hud-title" id="xformHudTitle">Location X</span>
+      <span class="xform-hud-value" id="xformHudValue">0</span>
+      <span class="xform-hud-delta" id="xformHudDelta" data-sign="plus">Δ +0</span>
+      <span class="xform-hud-hint" data-i18n="transform.hint">Esc Cancel · Shift Fine Tune</span>
+    </div>
+    <script src="./app.js"></script>
+  </body>
+</html>

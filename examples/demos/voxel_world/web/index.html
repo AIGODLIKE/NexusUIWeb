@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="nexus-web-window-transparent" content="true">
+    <title>Nexus UI Web · Voxel World</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <section class="terrain-card" data-nexus-window data-nexus-hit="rounded" aria-label="Voxel world controls" data-i18n-aria-label="panel.aria">
+      <header class="card-header" data-nexus-drag>
+        <div class="identity">
+          <span class="terrain-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div>
+            <p class="eyebrow" data-i18n="header.eyebrow">Procedural Landscape</p>
+            <h1><span data-i18n="header.title">Voxel World</span> <span data-i18n="header.subtitle">World Generator</span></h1>
+          </div>
+        </div>
+        <button class="reset-button" id="reset" type="button" data-nexus-no-drag title="Restore defaults" data-i18n="reset" data-i18n-title="reset.title">Reset</button>
+      </header>
+
+      <main class="card-content">
+        <section class="preview-panel" aria-labelledby="preview-title">
+          <div class="preview-heading">
+            <div>
+              <p class="eyebrow" data-i18n="preview.eyebrow">Live Preview</p>
+              <h2 id="preview-title" data-i18n="preview.title">Terrain Profile</h2>
+            </div>
+            <span class="preview-note" data-i18n="preview.note">Preview</span>
+          </div>
+          <canvas id="terrain-preview" width="640" height="176" aria-label="Terrain profile preview" data-i18n-aria-label="preview.aria"></canvas>
+          <div class="preview-legend"><span><b class="land-dot"></b><span data-i18n="preview.land">Terrain</span></span><span><b class="water-dot"></b><span data-i18n="preview.water">Waterline</span></span><span id="extent-readout">128 × 128 cells</span></div>
+        </section>
+
+        <section class="control-group seed-group" aria-labelledby="seed-title">
+          <div class="group-title"><span>01</span><h2 id="seed-title" data-i18n="seed.title">World Seed</h2></div>
+          <label class="seed-field" for="seed"><span data-i18n="seed.label">Seed Value</span>
+            <input id="seed" name="seed" type="number" min="1" max="2147483646" step="1" inputmode="numeric">
+          </label>
+          <button id="randomize" class="small-action" type="button" data-nexus-no-drag data-i18n="seed.randomize">Randomize</button>
+        </section>
+
+        <section class="control-group" aria-labelledby="scale-title">
+          <div class="group-title"><span>02</span><h2 id="scale-title" data-i18n="scale.title">Terrain &amp; Water</h2></div>
+          <label class="select-field" for="extent_idx"><span data-i18n="scale.extent">World Size</span>
+            <select id="extent_idx" name="extent_idx">
+              <option value="0">64 × 64</option><option value="1">96 × 96</option><option value="2">128 × 128</option><option value="3">192 × 192</option><option value="4">256 × 256</option>
+            </select>
+          </label>
+          <label class="range-field" for="waterline"><span><span data-i18n="scale.waterline">Water Level</span> <output for="waterline" id="waterline-value"></output></span>
+            <input id="waterline" name="waterline" type="range" min="6" max="48" step="1">
+          </label>
+          <label class="range-field" for="min_height"><span><span data-i18n="scale.minHeight">Minimum Height</span> <output for="min_height" id="min_height-value"></output></span>
+            <input id="min_height" name="min_height" type="range" min="0" max="80" step="1">
+          </label>
+          <label class="range-field" for="max_height"><span><span data-i18n="scale.maxHeight">Maximum Height</span> <output for="max_height" id="max_height-value"></output></span>
+            <input id="max_height" name="max_height" type="range" min="16" max="160" step="1">
+          </label>
+          <button id="show_water" name="show_water" class="toggle-field" type="button" role="switch" aria-checked="true" data-nexus-no-drag><span data-i18n="scale.showWater">Show Water</span><i aria-hidden="true"></i></button>
+        </section>
+
+        <section class="control-group" aria-labelledby="shape-title">
+          <div class="group-title"><span>03</span><h2 id="shape-title" data-i18n="shape.title">Landform</h2></div>
+          <label class="range-field" for="relief"><span><span data-i18n="shape.relief">Overall Relief</span> <output for="relief" id="relief-value"></output></span>
+            <input id="relief" name="relief" type="range" min="0.15" max="1" step="0.01">
+          </label>
+          <label class="range-field" for="broadness"><span><span data-i18n="shape.broadness">Landform Scale</span> <output for="broadness" id="broadness-value"></output></span>
+            <input id="broadness" name="broadness" type="range" min="0.2" max="1" step="0.01">
+          </label>
+          <label class="range-field" for="roughness"><span><span data-i18n="shape.roughness">Local Detail</span> <output for="roughness" id="roughness-value"></output></span>
+            <input id="roughness" name="roughness" type="range" min="0" max="1" step="0.01">
+          </label>
+          <label class="range-field" for="step_bias"><span><span data-i18n="shape.stepBias">Terracing</span> <output for="step_bias" id="step_bias-value"></output></span>
+            <input id="step_bias" name="step_bias" type="range" min="0" max="0.75" step="0.01">
+          </label>
+        </section>
+
+        <section class="control-group" aria-labelledby="flora-title">
+          <div class="group-title"><span>04</span><h2 id="flora-title" data-i18n="flora.title">Vegetation</h2></div>
+          <label class="range-field" for="plant_density"><span><span data-i18n="flora.density">Vegetation Density</span> <output for="plant_density" id="plant_density-value"></output></span>
+            <input id="plant_density" name="plant_density" type="range" min="0" max="0.8" step="0.01">
+          </label>
+          <label class="range-field" for="tree_spacing"><span><span data-i18n="flora.spacing">Minimum Tree Spacing</span> <output for="tree_spacing" id="tree_spacing-value"></output></span>
+            <input id="tree_spacing" name="tree_spacing" type="range" min="2" max="16" step="1">
+          </label>
+          <div class="tree-mix" role="group" aria-label="Vegetation mix" data-i18n-aria-label="flora.mixAria">
+            <p data-i18n="flora.mix">Vegetation Mix</p>
+            <label class="tree-row" for="tree_broad"><i class="tree-swatch broad"></i><span data-i18n="flora.broad">Broadleaf</span><input id="tree_broad" name="tree_broad" type="range" min="0" max="120" step="1"><output id="tree_broad-value" for="tree_broad"></output></label>
+            <label class="tree-row" for="tree_spire"><i class="tree-swatch spire"></i><span data-i18n="flora.spire">Conifer</span><input id="tree_spire" name="tree_spire" type="range" min="0" max="120" step="1"><output id="tree_spire-value" for="tree_spire"></output></label>
+            <label class="tree-row" for="tree_red"><i class="tree-swatch red"></i><span data-i18n="flora.red">Red Leaf</span><input id="tree_red" name="tree_red" type="range" min="0" max="120" step="1"><output id="tree_red-value" for="tree_red"></output></label>
+            <label class="tree-row" for="tree_violet"><i class="tree-swatch violet"></i><span data-i18n="flora.violet">Violet Leaf</span><input id="tree_violet" name="tree_violet" type="range" min="0" max="120" step="1"><output id="tree_violet-value" for="tree_violet"></output></label>
+            <label class="tree-row" for="tree_gold"><i class="tree-swatch gold"></i><span data-i18n="flora.gold">Gold Leaf</span><input id="tree_gold" name="tree_gold" type="range" min="0" max="120" step="1"><output id="tree_gold-value" for="tree_gold"></output></label>
+            <label class="tree-row" for="tree_teal"><i class="tree-swatch teal"></i><span data-i18n="flora.teal">Teal Leaf</span><input id="tree_teal" name="tree_teal" type="range" min="0" max="120" step="1"><output id="tree_teal-value" for="tree_teal"></output></label>
+          </div>
+          <button id="show_plants" name="show_plants" class="toggle-field" type="button" role="switch" aria-checked="true" data-nexus-no-drag><span data-i18n="flora.show">Include Vegetation</span><i aria-hidden="true"></i></button>
+        </section>
+      </main>
+
+      <footer class="card-footer">
+        <p id="status" role="status">Ready to generate a voxel world.</p>
+        <div class="actions">
+          <button id="roam" class="secondary-action" type="button" data-nexus-no-drag data-i18n="roam">Enter Roam</button>
+          <button id="generate" class="primary-action" type="button" data-nexus-no-drag><span data-i18n="generate">Generate World</span> <span aria-hidden="true">↗</span></button>
+        </div>
+      </footer>
+    </section>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,5 @@
+# AUTO-GENERATED; use build_scripts/generators/provider_build.py.
+FORMAT_VERSION = 1
+RELEASE_VERSION = "0.2.3"
+COMPATIBILITY_GENERATION = 342
+CONTENT_SHA256 = "d27f8ba2a49ac960fc0f4a09eb60aa4fe13ce1771ff718ec9b629b56121d09cd"

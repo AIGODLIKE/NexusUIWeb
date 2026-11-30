@@ -1,0 +1,130 @@
+Nexus Agent Demo - Third-Party Notices
+
+This notice covers packages included in the generated production web bundle.
+Build-only packages are not copied into the distributed bundle.
+
+============================================================
+
+React 19.2.7
+React DOM 19.2.7
+scheduler 0.27.0
+
+Source:
+https://github.com/facebook/react/tree/v19.2.7
+
+MIT License
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+============================================================
+
+lucide-react 1.23.0
+
+Source:
+https://github.com/lucide-icons/lucide/tree/1.23.0
+
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+airplay, alert-circle, alert-octagon, alert-triangle, aperture,
+arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down,
+arrow-left-circle, arrow-left, arrow-right-circle, arrow-right,
+arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar,
+cast, check, chevron-down, chevron-left, chevron-right, chevron-up,
+chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard,
+clock, code, columns, command, compass, corner-down-left, corner-down-right,
+corner-left-down, corner-left-up, corner-right-down, corner-right-up,
+corner-up-left, corner-up-right, crosshair, database, divide-circle,
+divide-square, dollar-sign, download, external-link, feather, frown, hash,
+headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link,
+loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2,
+minus-circle, minus-square, minus, monitor, moon, more-horizontal,
+more-vertical, move, music, navigation-2, navigation, octagon, pause-circle,
+percent, plus-circle, plus-square, plus, power, radio, rss, search, server,
+share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet,
+target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle,
+x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+============================================================
+
+This optional example connects to a user-configured Chat Completions-compatible
+API. No AI provider, model, provider logo or provider SDK is preconfigured or
+bundled. Model identifiers are entered by the user or returned by that service;
+they do not imply affiliation, endorsement or sponsorship.
+
+The framework, official examples and runtime downloads are free. Users supply
+their own service address, API key and model. The project supplies no service
+accounts or AI credits and does not collect service charges. Users pay their
+selected provider directly, including multiple calls for a tool request.
+
+Prompts, current chat history and necessary Blender tool results go to the
+configured address; results may include object names and local file paths.
+There is no ACGGIT data relay. Credentials use the system password vault;
+chats and continuation context stay in window memory, not local chat files.
+The selected service has its own retention rules. Before connecting, review
+its terms, privacy policy and prices on its official website. Stopping does
+not undo dispatched scene operations or charges already incurred.
+
+Get models contacts only the entered service after a user action. Model
+listing does not verify chat or tool compatibility. Manual model entry is
+available; changing the service URL requires entering its key again.
+
+The optional Blender lab MCP source, add-on and dependencies are obtained
+separately and retain their upstream licenses:
+https://projects.blender.org/lab/blender_mcp

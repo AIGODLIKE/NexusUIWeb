@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="../index.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Find page resource readers, import/export tools, and resource attachment operations."
+    />
+    <meta property="og:title" content="Resource readers and file tools · Nexus UI Web" />
+    <meta
+      property="og:description"
+      content="Find page resource readers, import/export tools, and resource attachment operations."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <title>Resource readers and file tools · Nexus UI Web</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <script src="locales/en.js?v=4786d25bffa8d45e"></script>
+    <script src="shared/i18n.js?v=35a2b39a4a8588e2"></script>
+    <script src="shared/theme.js?v=2a200db5ee334c32"></script>
+    <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
+    <link rel="stylesheet" href="shared/site.css?v=f5e603117dfb64b3" />
+    <link rel="stylesheet" href="shared/document.css?v=2350014315fe390b" />
+    <link rel="stylesheet" href="pages/home/home.css?v=47c1ff7c8500a3a0" />
+    <link rel="stylesheet" href="pages/ai/ai.css?v=0cf7dc18c1affe83" />
+    <link rel="stylesheet" href="demos/blender/lab.css?v=e8bfc8c652457863" />
+    <link
+      rel="stylesheet"
+      href="demos/blender/floating.css?v=215a65d338ae5591"
+    />
+    <script src="content/product.js?v=c3d8543af8a3a685" defer></script>
+    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
+    <script src="pages/ai/ai.js?v=a6bc45ac576b3320" defer></script>
+    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script
+      src="content/generated/starter-sources.js?v=cc07a1aeafab1d28"
+      defer
+    ></script>
+    <script
+      src="content/generated/api-sources.js?v=74d1aa6b84cce912"
+      defer
+    ></script>
+    <script src="shared/document.js?v=2354688533131e70" defer></script>
+    <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
+    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
+    <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
+    <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
+    <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
+    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script
+      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      defer
+    ></script>
+    <script src="content/faq/open.js?v=7c98ea03a1864cfe" defer></script>
+    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
+    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
+    <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
+    <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
+    <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
+    <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
+    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
+    <script
+      src="content/guides/architecture.js?v=16e48e1f3adea8c5"
+      defer
+    ></script>
+    <script src="content/guides/security.js?v=76d4cefe6d056104" defer></script>
+    <script src="content/guides/license.js?v=4f8e060aae988802" defer></script>
+    <script src="content/guides/overview.js?v=0522604b58c39ed9" defer></script>
+    <script
+      src="content/guides/requirements.js?v=88e9aaee21f6e711"
+      defer
+    ></script>
+    <script src="content/guides/obtain.js?v=c45e662c6e7b40f4" defer></script>
+    <script src="content/guides/runtime.js?v=60acaa5f5a1860af" defer></script>
+    <script
+      src="content/guides/first-addon.js?v=7f2fd273512e2812"
+      defer
+    ></script>
+    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
+    <script
+      defer
+      src="content/guides/entry-points.js?v=a8420bdca8d6b410"
+    ></script>
+    <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
+    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script
+      defer
+      src="content/guides/transparent.js?v=f7ef7c5272188b14"
+    ></script>
+    <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
+    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script
+      defer
+      src="content/guides/action-state.js?v=5a939c095cea0adf"
+    ></script>
+    <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
+    <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
+    <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
+    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script
+      defer
+      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+    ></script>
+    <script
+      defer
+      src="content/guides/file-export.js?v=0239acfcd60a8ed4"
+    ></script>
+    <script defer src="content/guides/frontend.js?v=aaae7375240275a9"></script>
+    <script
+      defer
+      src="content/guides/page-resources.js?v=b0c532fdfa6739e7"
+    ></script>
+    <script defer src="content/guides/preview.js?v=c17ecde954e195a2"></script>
+    <script defer src="content/guides/develop.js?v=a4d6bc62efc7add8"></script>
+    <script
+      defer
+      src="content/guides/compatibility.js?v=dab56b3b4ba9def4"
+    ></script>
+    <script defer src="content/guides/package.js?v=bcb9e18c7d510767"></script>
+    <script src="shared/search.js?v=ef454037240f246a" defer></script>
+    <script src="demos/blender/renderer.js?v=8bc9c23b21c3c399" defer></script>
+    <script src="demos/blender/floating.js?v=3fc9e10ad24161a5" defer></script>
+    <script src="demos/blender/layout.js?v=4e31297031537782" defer></script>
+    <script
+      src="demos/blender/viewport-controls.js?v=e9ad888fb7bbdbe4"
+      defer
+    ></script>
+    <script src="demos/blender/lab.js?v=a6fbfa77443414ba" defer></script>
+    <script
+      src="pages/home/hero-animation.js?v=4101abb084f79d21"
+      defer
+    ></script>
+    <script src="pages/home/home.js?v=9392c13e1e6ddce0" defer></script>
+    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
+    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
+    <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
+    <script src="app.js?v=1a510e45a8f589d5" defer></script>
+  </head>
+  <body data-route="/api/api-page-files" data-page="article">
+    <a class="skip" href="articles/api-api-page-files.html#main" data-site-zh="跳到正文">Skip to content</a>
+    <div id="copy-status" class="sr-only" role="status"></div>
+    <dialog id="support-dialog" aria-labelledby="support-title">
+      <div class="support-card">
+        <form method="dialog">
+          <button class="support-close" aria-label="Close " data-site-zh-aria-label="关闭" autofocus>×</button>
+        </form>
+        <div class="support-mark" aria-hidden="true">♥︎</div>
+        <h2 id="support-title" data-site-zh="赞助 Blender">Support Blender</h2>
+        <div class="support-message">
+          <p lang="zh-CN" translate="no">虽然我们也在面临生存的挑战，但我们希望你能将这份慷慨捐赠给Blender官方。</p>
+          <p lang="en" translate="no">Although we ourselves are also struggling to survive, we hope you can donate this generous contribution to the official Blender (Foundation).</p>
+        </div>
+        <a class="support-link" href="https://fund.blender.org/donate-once/" target="_blank" rel="noopener">
+          <span data-site-zh="前往 Blender 官方捐赠页">Donate to the Blender Foundation</span><span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </dialog>
+    <aside class="site-sidebar" id="site-sidebar" aria-label="Site navigation" data-site-zh-aria-label="网站目录">
+      <div class="sidebar-head">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        ><button
+          id="close-menu"
+          class="mobile-only icon-button"
+          aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+         data-site-zh="
+          关闭
+        ">
+          Close
+        </button>
+      </div>
+      <div class="directory-search">
+        <label for="directory-query" data-site-zh="搜索文档">Search docs</label><input
+          id="directory-query"
+          type="search"
+          aria-label="Search docs" data-site-zh-aria-label="搜索文档"
+          placeholder="Search articles, APIs, problems…" data-site-zh-placeholder="搜索正文、接口、问题…"
+          autocomplete="off"
+          aria-controls="search-results"
+          maxlength="160"
+        />
+        <div id="search-status" class="sr-only" role="status"></div>
+      </div>
+      <div class="sidebar-scroll" id="sidebar-scroll">
+        <div id="search-results" hidden></div>
+        <div id="browse-tree">
+          <nav aria-label="Main navigation" data-site-zh-aria-label="主导航" id="site-navigation"></nav>
+          <div id="topic-tree"></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <a href="#/map" data-site-zh="全部目录 ↗">All topics ↗</a>
+        <button type="button" class="language-switch" data-language-switch data-site-zh="
+          中文
+        ">
+          中文
+        </button>
+        <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+          <button
+            class="theme-toggle"
+            type="button"
+            role="switch"
+            aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+            aria-checked="false"
+            data-theme-toggle
+          >
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              /></svg
+            ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+              /></svg
+            ><span class="theme-thumb" aria-hidden="true"></span></button
+          ><button
+            class="theme-auto"
+            type="button"
+            aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+            aria-pressed="true"
+            data-theme-auto
+            title="Use system theme" data-site-zh-title="跟随系统主题"
+           data-site-zh="
+            自动
+          ">
+            Auto
+          </button>
+        </div>
+      </div>
+    </aside>
+    <button
+      class="menu-backdrop"
+      id="menu-backdrop"
+      aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+      hidden
+      tabindex="-1"
+    ></button>
+    <div class="page-shell" id="page-shell">
+      <header class="home-header" id="home-header" hidden>
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        >
+        <nav aria-label="Home navigation" data-site-zh-aria-label="首页导航">
+          <a class="nav-start" href="#/home?at=web-to-blender" data-site-zh="迁入 Web 界面">Bring your Web UI</a>
+          <a href="#/home?at=experience" data-site-zh="交互演示">Interactive demos</a>
+          <a href="#/guide" data-site-zh="使用指南">User guide</a>
+          <a href="#/api" data-site-zh="接口参考">API reference</a>
+          <a href="#/faq" data-site-zh="常见问题">FAQ</a>
+          <a class="home-search" href="#/guide?search=1" data-site-zh="搜索文档">Search docs</a>
+        </nav>
+        <div class="home-controls">
+          <button type="button" class="language-switch" data-language-switch data-site-zh="
+            中文
+          ">
+            中文
+          </button>
+          <button type="button" id="ai-content-switch" class="ai-switch" role="switch"
+            aria-label="Show AI content" data-site-zh-aria-label="显示 AI 内容" aria-checked="false" title="Open the AI guide" data-site-zh-title="查看 AI 导览">
+            <span class="ai-mark" aria-hidden="true">AI</span>
+          </button>
+          <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+            <button
+              class="theme-toggle"
+              type="button"
+              role="switch"
+              aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+              aria-checked="false"
+              data-theme-toggle
+            >
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path
+                  d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                /></svg
+              ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                /></svg
+              ><span class="theme-thumb" aria-hidden="true"></span></button
+            ><button
+              class="theme-auto"
+              type="button"
+              aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+              aria-pressed="true"
+              data-theme-auto
+              title="Use system theme" data-site-zh-title="跟随系统主题"
+             data-site-zh="
+              自动
+            ">
+              Auto
+            </button>
+          </div>
+        </div>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <header class="review-bar">
+        <button
+          id="open-menu"
+          class="mobile-only icon-button"
+          aria-expanded="false"
+          aria-controls="site-sidebar"
+         data-site-zh="
+          ☰ 目录">
+          ☰ Contents</button><button
+          type="button"
+          class="language-switch mobile-only"
+          data-language-switch
+         data-site-zh="
+          中文">
+          中文</button><strong id="review-section" data-site-zh="中文文档">Documentation</strong><span data-site-zh="使用文档">Documentation</span>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
+      <div class="workspace">
+        <main id="main" tabindex="-1"><div class="wrap doc-layout reading-sample"><article>
+      <div class="crumb"><a href="articles/index.html#api">API reference</a><span>/</span>Page API</div>
+      <div class="article-meta"><span class="sample-badge">API reference</span><span>Applies to  0.2.3</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
+      <h1 id="article-title">Resource readers and file tools</h1><p class="article-lead">Find page resource readers, import/export tools, and resource attachment operations.</p>
+      <section class="article-section">
+        <h2 id="layers" aria-label="Choose the layer you need">Choose the layer you need<a class="chapter-link" href="articles/api-api-page-files.html#layers" aria-label="Choose the layer you need section link">#</a></h2>
+        <p>
+          These interfaces run in trusted local pages with the bridge. Basic resource and externalFiles APIs are injected by the host. resourceIO, image readers, and DOM interception need additional helper scripts. File interaction has defaults even without an explicit Python window policy; explicit declarations constrain types and budgets, while screenshot pasting must be enabled separately. Page filters cannot loosen host policy.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Usage comparison"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Basic resource API</td>
+                <td>Resource references, byte transport, and low-level pick/save transactions.</td>
+              </tr>
+              <tr>
+                <td>resourceIO</td>
+                <td>Combines import classification, file picking, and saving into common operations.</td>
+              </tr>
+              <tr>
+                <td>DOM and interception scripts</td>
+                <td>Connect buttons, file inputs, download links, or components to the same resource operations.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>For loading order, see <a href="articles/api-api-page-markers.html">Page markers and script loading</a>. </p>
+      </section>
+      <section class="article-section">
+        <h2 id="read" aria-label="References, bytes, and attachments">References, bytes, and attachments<a class="chapter-link" href="articles/api-api-page-files.html#read" aria-label="References, bytes, and attachments section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebUIResourceRef</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-1" aria-label="Copy WebUIResourceRef">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIResourceRef"><code id="sample-code-1">export interface WebUIResourceRef {
+  resourceId: string;
+  kind: string;
+  mime: string;
+  byteLength: number;
+  revision: number;
+  [extra: string]: WebUIJSONValue;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIResourceInfoResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-2" aria-label="Copy WebUIResourceInfoResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIResourceInfoResult"><code id="sample-code-2">export interface WebUIResourceInfoResult {
+  resourceRef: WebUIResourceRef;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIResourceUrlResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-3" aria-label="Copy WebUIResourceUrlResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIResourceUrlResult"><code id="sample-code-3">export interface WebUIResourceUrlResult {
+  resourceRef: WebUIResourceRef;
+  url: string;
+  expiresAtUnix: number;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIResourceUploadBody</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-4" aria-label="Copy WebUIResourceUploadBody">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIResourceUploadBody"><code id="sample-code-4">export type WebUIResourceUploadBody = Blob | ArrayBuffer | ArrayBufferView;</code></pre></figure><figure class="code-block"><figcaption><span>WebUIResourceUploadOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-5" aria-label="Copy WebUIResourceUploadOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIResourceUploadOptions"><code id="sample-code-5">export interface WebUIResourceUploadOptions extends WebUIRequestOptions {
+  mime?: string;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIResourceUploadResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-6" aria-label="Copy WebUIResourceUploadResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIResourceUploadResult"><code id="sample-code-6">export interface WebUIResourceUploadResult {
+  uploadUrl: string;
+  resourceId: string;
+  expiresAtUnix: number;
+  byteLength: number;
+  mime: string;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIActionWithResourceInput</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-7" aria-label="Copy WebUIActionWithResourceInput">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIActionWithResourceInput"><code id="sample-code-7">export interface WebUIActionWithResourceInput {
+  resource: WebUIResourceUploadBody;
+  mime?: string;
+  params?: Record&lt;string, WebUIJSONValue&gt;;
+}</code></pre></figure>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Usage comparison"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>resource.info(resourceId, options?)</td>
+                <td>Returns an object containing resourceRef, not the reference itself or file content.</td>
+              </tr>
+              <tr>
+                <td>resource.url(ref, options?)</td>
+                <td>
+                  Returns a temporary URL, expiry, and reference for displayable resources such as images. Do not store it as a permanent address.
+                </td>
+              </tr>
+              <tr>
+                <td>resource.arrayBuffer(ref, options?)</td>
+                <td>
+                  Reads bytes. Interpret RGBA floating-point pixels, HDR, and mesh data according to their actual formats.
+                </td>
+              </tr>
+              <tr>
+                <td>resource.upload(bytes, options?)</td>
+                <td>
+                  Uploads a Blob, ArrayBuffer, or view and returns upload information including resourceId. Does not automatically write to Blender.
+                </td>
+              </tr>
+              <tr>
+                <td>action.callWithResource(name, input, options?)</td>
+                <td>
+                  Uploads an attachment and invokes an action. Put application arguments in params; the framework adds resourceId for the Python handler.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Attachments are scoped resources. Do not mix in references from another add-on. Renew expired URLs from valid references; republish if the reference itself expired. <a href="articles/api-api-resources.html">Python resource reference</a> explains reading and consuming uploads.
+        </p>
+        <p>For video resources on a trusted virtual-local page, call resource.url(ref, {mode: "media"}) and assign the returned temporary URL to video.src. This requires a matching runtime and a video/* MIME type. Media mode supports byte-range reads without transcoding. Playback depends on the actual CEF package’s codecs; a file extension or range-read support does not prove it can play. When the URL expires or the resource changes, stop the old playback and obtain a valid reference according to current business state.</p>
+        <figure class="code-block"><figcaption><span>After obtaining a valid video reference; the caller handles errors and URL expiry</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-8" aria-label="Copy After obtaining a valid video reference; the caller handles errors and URL expiry">Copy </button></div></figcaption><pre tabindex="0" aria-label="After obtaining a valid video reference; the caller handles errors and URL expiry"><code id="sample-code-8"><span class="syntax-keyword">async</span> function setVideoSource(webui, video, resourceRef) {
+  <span class="syntax-keyword">const</span> media = <span class="syntax-keyword">await</span> webui.resource.url(resourceRef, { mode: <span class="syntax-string">&quot;media&quot;</span> });
+  video.src = media.url;
+}</code></pre></figure>
+      </section>
+      <section class="article-section">
+        <h2 id="kit" aria-label="Image and HDR reading helpers">Image and HDR reading helpers<a class="chapter-link" href="articles/api-api-page-files.html#kit" aria-label="Image and HDR reading helpers section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>NexusResourceKitMethods</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-9" aria-label="Copy NexusResourceKitMethods">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceKitMethods"><code id="sample-code-9">export interface NexusResourceKitMethods {
+  loadImage(resourceRef: WebUIResourceRef, options?: WebUIRequestOptions): Promise&lt;NexusResourceImageResult&gt;;
+  loadImageBitmap(
+    resourceRef: WebUIResourceRef,
+    options?: WebUIRequestOptions,
+  ): Promise&lt;NexusResourceImageBitmapResult&gt;;
+  loadHDRBytes(resourceRef: WebUIResourceRef, options?: WebUIRequestOptions): Promise&lt;NexusResourceHDRBytesResult&gt;;
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusResourceImageResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-10" aria-label="Copy NexusResourceImageResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceImageResult"><code id="sample-code-10">export interface NexusResourceImageResult {
+  image: HTMLImageElement;
+  ref: WebUIResourceRef;
+  meta: NexusResourceMeta;
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusResourceImageBitmapResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-11" aria-label="Copy NexusResourceImageBitmapResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceImageBitmapResult"><code id="sample-code-11">export interface NexusResourceImageBitmapResult {
+  bitmap: ImageBitmap;
+  ref: WebUIResourceRef;
+  meta: NexusResourceMeta;
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusResourceHDRBytesResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-12" aria-label="Copy NexusResourceHDRBytesResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceHDRBytesResult"><code id="sample-code-12">export interface NexusResourceHDRBytesResult {
+  buffer: ArrayBuffer;
+  ref: WebUIResourceRef;
+  meta: NexusResourceMeta;
+}</code></pre></figure>
+        <p>
+          After loading kit, loadImage returns image/ref/meta, loadImageBitmap returns bitmap/ref/meta, and loadHDRBytes returns buffer/ref/meta. Check meta.format, dimensions, and color information. HDR bytes still need an appropriate parser. Close ImageBitmap objects you own and remove unused display references.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="io" aria-label="High-level picking, import, and saving">High-level picking, import, and saving<a class="chapter-link" href="articles/api-api-page-files.html#io" aria-label="High-level picking, import, and saving section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>NexusResourceIO</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-13" aria-label="Copy NexusResourceIO">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceIO"><code id="sample-code-13">export interface NexusResourceIO {
+  onImport(handler: NexusImportEventCallback): Promise&lt;NexusResourceIOSubscriptionHandle&gt;;
+  /** Fires only when the delivered event has at least one file. */
+  onFiles(handler: NexusImportEventCallback): Promise&lt;NexusResourceIOSubscriptionHandle&gt;;
+  /** Fires only when the delivered event has at least one image. */
+  onImages(handler: NexusImportEventCallback): Promise&lt;NexusResourceIOSubscriptionHandle&gt;;
+  /** Fires only when the delivered event has at least one text item. */
+  onText(handler: NexusImportEventCallback): Promise&lt;NexusResourceIOSubscriptionHandle&gt;;
+  /** Resolves null (not an error) when the user cancels the native dialog. */
+  pickFiles(options?: NexusPickOptions): Promise&lt;NexusImportEvent | null&gt;;
+  pickImages(options?: NexusPickOptions): Promise&lt;NexusImportEvent | null&gt;;
+  importDirectory(options?: NexusPickOptions): Promise&lt;NexusImportEvent | null&gt;;
+  pickSaveDirectory(options?: NexusPickOptions): Promise&lt;WebUICancelledOutcome | { destinationRef: WebUIDestinationRef }&gt;;
+  saveFile(bytes: WebUIResourceUploadBody, options?: NexusSaveOptions): Promise&lt;NexusSaveResult&gt;;
+  saveFiles(items: readonly NexusSaveFilesItem[], options?: NexusSaveOptions): Promise&lt;NexusSaveResult[]&gt;;
+  saveText(text: string, options?: NexusSaveOptions): Promise&lt;NexusSaveResult&gt;;
+  saveJSON(value: WebUIJSONValue, options?: NexusSaveOptions): Promise&lt;NexusSaveResult&gt;;
+  saveCanvas(canvas: HTMLCanvasElement, options?: NexusSaveOptions): Promise&lt;NexusSaveResult&gt;;
+  callActionWithResource(
+    actionName: string,
+    options: WebUIActionWithResourceInput &amp; { requestOptions?: WebUIRequestOptions },
+  ): Promise&lt;WebUIJSONValue&gt;;
+  /** Rejects with code &#39;unsupported_feature&#39; unless nexus-resource-dom.js was also loaded. */
+  registerAdapter(adapter: NexusResourceAdapter): Promise&lt;NexusResourceAdapterHandle&gt;;
+  /** Rejects with code &#39;unsupported_feature&#39; unless nexus-resource-dom.js was also loaded. */
+  enableDOM(options?: NexusEnableDOMOptions): Promise&lt;boolean&gt;;
+  dispose(): void;
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusPickOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-14" aria-label="Copy NexusPickOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusPickOptions"><code id="sample-code-14">export interface NexusPickOptions extends WebUIRequestOptions {
+  /** Extensions (&quot;[&#39;.png&#39;]&quot;), mime types (&quot;image/png&quot;), or &quot;image/*&quot;; narrows the native dialog filter only. */
+  accept?: string | readonly string[];
+  initialPath?: string;
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusImportEventMeta</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-15" aria-label="Copy NexusImportEventMeta">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEventMeta"><code id="sample-code-15">export type NexusImportEventMeta = WebUIEventMeta | {
+  name: &#39;nexus.external_files.import&#39;;
+  subscriptionId: null;
+  dropped: false;
+};</code></pre></figure><figure class="code-block"><figcaption><span>NexusSaveOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-16" aria-label="Copy NexusSaveOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveOptions"><code id="sample-code-16">export interface NexusSaveOptions extends WebUIRequestOptions {
+  name?: string;
+  mime?: string;
+  accept?: string | readonly string[];
+  initialPath?: string;
+  onConflict?: WebUISaveConflictPolicy;
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusSaveFilesItem</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-17" aria-label="Copy NexusSaveFilesItem">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveFilesItem"><code id="sample-code-17">export interface NexusSaveFilesItem {
+  bytes: WebUIResourceUploadBody;
+  mime?: string;
+  name?: string;
+  onConflict?: WebUISaveConflictPolicy;
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusSaveResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-18" aria-label="Copy NexusSaveResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveResult"><code id="sample-code-18">export interface NexusSaveResult {
+  ok: boolean;
+  /** True when the user dismissed the save-target dialog; the other fields are then all null/default. */
+  cancelled: boolean;
+  fileName: string | null;
+  byteLength: number | null;
+  code: string | null;
+  message: string;
+}</code></pre></figure>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Usage comparison"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>onImport / onFiles / onImages / onText</td>
+                <td>
+                  Asynchronously returns a listener handle. onImport receives the complete result; the other three callbacks run when files, images, or texts are nonempty. files may include resources that failed decoding and does not prove usable content. Completing a pick also notifies the listeners, with meta.subscriptionId set to null.
+                </td>
+              </tr>
+              <tr>
+                <td>pickFiles / pickImages / importDirectory</td>
+                <td>
+                  Returns a classified import event; cancelling the native picker returns null. pickSaveDirectory instead returns {cancelled:true} on cancellation.
+                </td>
+              </tr>
+              <tr>
+                <td>saveFile / saveText / saveJSON / saveCanvas</td>
+                <td>
+                  Returns a save result. Check cancelled first, then ok. Type filters do not replace format or permission checks.
+                </td>
+              </tr>
+              <tr>
+                <td>saveFiles</td>
+                <td>
+                  Normal submission returns per-item results. Cancelling selection returns only one cancelled result, so array length need not match input. Upload and other steps may reject directly. Catch exceptions, then inspect each save result.
+                </td>
+              </tr>
+              <tr>
+                <td>callActionWithResource</td>
+                <td>
+                  Combines attachment upload and action calls. Accepts resource, mime, and params; validate application results according to the action contract.
+                </td>
+              </tr>
+              <tr>
+                <td>registerAdapter / enableDOM</td>
+                <td>Requires the DOM extension; rejects with unsupported_feature if absent.</td>
+              </tr>
+              <tr>
+                <td>dispose</td>
+                <td>
+                  Ends this shared file-tool instance, clearing all its import listeners and DOM adapters. Only the page owner should call it when the page is done with the instance. Independent core-state and event subscriptions are outside its cleanup scope.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <figure class="code-block"><figcaption><span>External script function; await from an existing button handler and display its result</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-19" aria-label="Copy External script function; await from an existing button handler and display its result">Copy </button></div></figcaption><pre tabindex="0" aria-label="External script function; await from an existing button handler and display its result"><code id="sample-code-19"><span class="syntax-keyword">async</span> function saveSettings(settings) {
+  <span class="syntax-keyword">const</span> webui = window.acquireNexusWebUI();
+  <span class="syntax-keyword">await</span> webui.ready();
+  <span class="syntax-keyword">const</span> result = <span class="syntax-keyword">await</span> webui.resourceIO.saveJSON(settings, {name: <span class="syntax-string">&quot;settings.json&quot;</span>});
+  <span class="syntax-keyword">if</span> (result.cancelled) <span class="syntax-keyword">return</span> <span class="syntax-string">&quot;已取消&quot;</span>;
+  <span class="syntax-keyword">if</span> (!result.ok) throw new Error(result.message || result.code || <span class="syntax-string">&quot;保存失败&quot;</span>);
+  <span class="syntax-keyword">return</span> <span class="syntax-string">&quot;已保存：&quot;</span> + result.fileName;
+}</code></pre></figure>
+        <p>
+          Load io → dom → kit as described in the marker guide. settings must be JSON data. Catch and display errors in the user-triggered handler; do not automatically repeat saves.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="imports" aria-label="Import events and coordinates">Import events and coordinates<a class="chapter-link" href="articles/api-api-page-files.html#imports" aria-label="Import events and coordinates section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>NexusImportEvent</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-20" aria-label="Copy NexusImportEvent">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEvent"><code id="sample-code-20">export interface NexusImportEvent {
+  importId: string | null;
+  /** Derived by the kit (defaults to importId); the host never sends one. */
+  traceId: string;
+  source: WebUIExternalFileSource;
+  /** Shorthand for placement.fallbackPoint. */
+  point: NexusImportPoint;
+  placement: NexusImportPlacement;
+  /** Raw wire items, unclassified. */
+  files: WebUIExternalFileItem[];
+  /** Successfully decoded images in their relative order from files. */
+  images: NexusImportedImage[];
+  /** Successfully decoded text in its relative order from files. */
+  texts: NexusImportedText[];
+  binaries: NexusImportedBinary[];
+  rejected: WebUIExternalFileRejectedItem[];
+  /** Nearest ancestor with [data-nexus-import] (or a bare &lt;canvas&gt;) at `point`; computed by the kit, never sent by the host. */
+  targetElement: Element | null;
+  /** The untouched (already-sanitized) wire payload this event was built from. */
+  raw: WebUIJSONValue;
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusImportPlacement</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-21" aria-label="Copy NexusImportPlacement">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportPlacement"><code id="sample-code-21">export interface NexusImportPlacement {
+  coordinateSpace: &#39;css&#39;;
+  clientPoint: NexusImportPoint | null;
+  viewportCenter: NexusImportPoint;
+  /** Always usable: clientPoint when valid and in-bounds, otherwise viewportCenter. */
+  fallbackPoint: NexusImportPoint;
+  fallbackReason: NexusPlacementFallbackReason;
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusImportedBinary</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-22" aria-label="Copy NexusImportedBinary">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportedBinary"><code id="sample-code-22">export interface NexusImportedBinary {
+  item: WebUIExternalFileItem;
+  ref: WebUIResourceRef;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIExternalFilesImportEvent</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-23" aria-label="Copy WebUIExternalFilesImportEvent">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIExternalFilesImportEvent"><code id="sample-code-23">export interface WebUIExternalFilesImportEvent {
+  importId: string;
+  source: WebUIExternalFileSource;
+  clientPoint: WebUIExternalFilePoint | null;
+  files: WebUIExternalFileItem[];
+  rejected: WebUIExternalFileRejectedItem[];
+}</code></pre></figure>
+        <p>
+          High-level events contain images, texts, binaries, and rejected. Raw events contain files/rejected and transport information. point uses CSS page coordinates, not Blender coordinates. fallbackPoint uses the viewport center when missing or out of bounds. Binary classification means a reference exists, not that bytes were read. Read during the import lease and retain needed content yourself; references are not permanent file paths.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="low-level" aria-label="Low-level transactions and cancellation">Low-level transactions and cancellation<a class="chapter-link" href="articles/api-api-page-files.html#low-level" aria-label="Low-level transactions and cancellation section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebUIResourceOperationEnvelope</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-24" aria-label="Copy WebUIResourceOperationEnvelope">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIResourceOperationEnvelope"><code id="sample-code-24">export interface WebUIResourceOperationEnvelope&lt;TResult&gt; {
+  operationId: string;
+  result: TResult;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIDestinationRef</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-25" aria-label="Copy WebUIDestinationRef">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIDestinationRef"><code id="sample-code-25">export interface WebUIDestinationRef {
+  destinationId: string;
+  kind: &#39;file&#39; | &#39;directory&#39;;
+  /** Selected basename when the file existed at picker completion and the window allows confirming replacement. */
+  existingFileName?: string;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUISaveCommitItem</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-26" aria-label="Copy WebUISaveCommitItem">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveCommitItem"><code id="sample-code-26">export interface WebUISaveCommitItem {
+  destinationId: string;
+  resourceId: string;
+  suggestedName?: string;
+  onConflict?: WebUISaveConflictPolicy;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUISaveCommitOutcome</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-27" aria-label="Copy WebUISaveCommitOutcome">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveCommitOutcome"><code id="sample-code-27">export interface WebUISaveCommitOutcome {
+  ok: boolean;
+  code: string | null;
+  fileName: string | null;
+  byteLength: number | null;
+  message: string;
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIImportReceiptRecord</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-28" aria-label="Copy WebUIImportReceiptRecord">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIImportReceiptRecord"><code id="sample-code-28">export interface WebUIImportReceiptRecord {
+  importId: string;
+  traceId: string;
+  receipt: WebUIImportReceiptKind;
+  itemIds: readonly string[];
+  ok: boolean;
+  message?: string | null;
+  error?: string | null;
+}</code></pre></figure>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Usage comparison"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Usage and limitations</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>pickFiles / importDirectory</td>
+                <td>
+                  Returns operationId and result; result is a raw import event or cancellation result.
+                </td>
+              </tr>
+              <tr>
+                <td>pickSaveTarget / pickSaveDirectory</td>
+                <td>Returns a temporary destination reference or cancellation, not a real disk path.</td>
+              </tr>
+              <tr>
+                <td>commitSaveResource / commitSaveResources</td>
+                <td>
+                  Commits with destinationId and uploaded resourceId. Check ok/code for each item.
+                </td>
+              </tr>
+              <tr>
+                <td>cancelOperation(operationId)</td>
+                <td>
+                  Requests cancellation of an operation. The locally pending original operation rejects with cancelled. A cancellation receipt does not prove application completion.
+                </td>
+              </tr>
+              <tr>
+                <td>reportImport(records)</td>
+                <td>
+                  Reports loaded/failed/released import consumption status. Actual enum values are resource_loaded, failed, and released.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The confirm conflict policy currently behaves like error and returns name_conflict without a host confirmation dialog. A low-level commit takes ownership of the save destination and uploaded content; their old identifiers cannot be submitted again even when a name conflict prevented a file from being written. After the user confirms, select a new destination, upload the content again, then commit with the approved overwrite or rename policy, still subject to the window policy. Calling a high-level save tool again selects and uploads afresh. Do not treat a timeout as cancellation or blindly repeat writes.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="cleanup" aria-label="Completion and troubleshooting">Completion and troubleshooting<a class="chapter-link" href="articles/api-api-page-files.html#cleanup" aria-label="Completion and troubleshooting section link">#</a></h2>
+        <p>Components on one page usually receive the same resourceIO instance; it is not automatically isolated per component. On unmount, release only the component’s own listener handles or call its adapter’s unregister. Do not dispose the page-wide instance, which would also stop other components’ file listeners. The page owner calls dispose when the entire page is done and separately releases independent core-state and event subscriptions.</p>
+        <p>
+          High-level listener release/unsubscribe methods are asynchronous; await or handle failures on unmount. Adapter registration returns a synchronous unregister method. Do not consume the same event through both low- and high-level APIs. See <a href="articles/api-api-adapters.html">Adapter lifecycle</a>, <a href="articles/guide-file-import.html">Import tutorial</a>, <a href="articles/guide-file-export.html">Export tutorial</a>.
+        </p>
+      </section>
+      <div class="pager"><a href="articles/index.html#api">← All topics</a> <a href="articles/index.html">All topics →</a></div>
+      <p class="article-directory"><a href="articles/index.html#api">Back to API reference</a> · <a href="articles/index.html">All topics</a></p>
+    </article></div></main>
+        <aside id="page-toc" class="page-toc" aria-label="On this page" data-site-zh-aria-label="本页目录"></aside>
+      </div>
+      <footer>
+        <a href="articles/index.html" data-site-zh="文章索引">Article index</a>
+        <p>
+          Nexus UI Web <span data-site-zh="复用 Web 界面，扩展 Blender 工作流。">Reuse your Web UI. Extend your Blender workflow.</span>
+        </p>
+        <div>
+          <a href="#/guide/license" data-site-zh="许可与第三方归属">Licensing and third-party attribution</a><a href="#/guide/architecture" data-site-zh="深入原理">How it works</a><a href="#/map" data-site-zh="全部目录">All topics</a><a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/website" data-site-zh="网站源码">Website source</a>
+        </div>
+      </footer>
+    </div>
+    <noscript
+       data-site-zh="切换语言、搜索和交互演示需要启用 JavaScript。">Enable JavaScript to switch languages, search, and use the interactive demos.</noscript>
+  </body>
+</html>

@@ -1,0 +1,103 @@
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: #e6e7ea;
+}
+
+/* The card fills the whole viewport and is the window hit shape. */
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #2b2e36;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 8px 0 16px;
+  background: #343842;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  user-select: none;
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #cfd2d9;
+}
+
+.close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #9a9ea8;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: #c0534b;
+  color: #fff;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  flex: 1;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #a8abb3;
+}
+
+#scene-info {
+  align-self: flex-start;
+  padding: 8px 20px;
+  font-size: 14px;
+  border: none;
+  border-radius: 6px;
+  background: #4f7cc4;
+  color: #fff;
+  cursor: pointer;
+}
+
+#scene-info:hover {
+  background: #5f8ed8;
+}
+
+pre {
+  margin: 0;
+  padding: 12px;
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.5;
+  background: #23252b;
+  border-radius: 8px;
+  white-space: pre-wrap;
+}

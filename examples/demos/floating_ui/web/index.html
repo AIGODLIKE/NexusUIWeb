@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="nexus-web-window-transparent" content="true">
+    <title>Nexus UI Web · Floating UI</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="stage" aria-label="Floating UI preview" data-i18n-aria-label="stage.aria">
+      <section class="window-mark">
+        <div class="window-glow"></div>
+        <img
+          class="logo"
+          data-nexus-window
+          data-nexus-hit="rect"
+          data-nexus-drag
+          src="./assets/nexus-web-logo.png"
+          alt="Nexus logo"
+          draggable="false"
+        >
+        <div
+          class="window"
+          data-nexus-window
+          data-nexus-hit="rounded"
+        >
+        <div
+          class="panel-content"
+          aria-label="Floating UI controls"
+          data-i18n-aria-label="panel.aria"
+        >
+          <div class="panel-topbar">
+            <div class="window-tabs" role="tablist" aria-label="View mode" data-i18n-aria-label="tabs.aria">
+              <button class="tab-button is-active" type="button" role="tab" aria-selected="true" data-i18n="tab.design">Design</button>
+              <button class="tab-button" type="button" role="tab" aria-selected="false" data-i18n="tab.preview">Preview</button>
+              <button class="tab-button" type="button" role="tab" aria-selected="false" data-i18n="tab.export">Export</button>
+            </div>
+            <div class="window-actions" aria-label="Window actions" data-i18n-aria-label="actions.aria">
+              <button class="icon-button" data-icon="grid" type="button" aria-label="Grid" data-i18n-aria-label="action.grid" aria-pressed="false"></button>
+              <button class="icon-button" data-icon="spark" type="button" aria-label="Effects" data-i18n-aria-label="action.magic" aria-pressed="false"></button>
+              <button class="primary-button" data-action="run" type="button" data-i18n="action.run">Preview</button>
+            </div>
+          </div>
+
+          <div class="panel-main">
+            <div class="metric-block">
+              <p class="metric-label" data-i18n="metric.surfaceAlpha">Window Opacity</p>
+              <p class="metric-value">82%</p>
+              <div class="status-row">
+                <span class="status-chip is-hot" aria-live="polite" data-i18n="status.live">Live</span>
+                <span class="status-chip">Nexus UI Web</span>
+              </div>
+            </div>
+
+            <div class="popup-lab" aria-label="Popup interaction preview" data-i18n-aria-label="popup.labAria">
+              <div class="popup-lab-header">
+                <span data-i18n="popup.lab">Popup Controls</span>
+                <span>OSR</span>
+              </div>
+              <select class="native-select" id="popupSelect" name="popupSelect" aria-label="Select popup" data-i18n-aria-label="popup.selectAria">
+                <option value="blend" data-status-key="status.stress" data-i18n="mode.blend">Blend</option>
+                <option value="overlay" data-status-key="status.stress" data-i18n="mode.overlay">Overlay</option>
+                <option value="soft-light" data-status-key="status.stress" data-i18n="mode.softLight">Soft light</option>
+                <option value="multiply" data-status-key="status.stress" data-i18n="mode.multiply">Multiply</option>
+                <option value="screen" data-status-key="status.stress" data-i18n="mode.screen">Screen</option>
+                <option value="color-dodge" data-status-key="status.stress" data-i18n="mode.colorDodge">Color dodge</option>
+                <option value="linear-light" data-status-key="status.stress" data-i18n="mode.linearLight">Linear light</option>
+                <option value="pin-light" data-status-key="status.stress" data-i18n="mode.pinLight">Pin light</option>
+                <option value="high-gloss" data-status-key="status.stress" data-i18n="mode.highGloss">High gloss overlay</option>
+                <option value="alpha-mask" data-status-key="status.stress" data-i18n="mode.alphaMask">Alpha mask</option>
+                <option value="rim-light" data-status-key="status.stress" data-i18n="mode.rimLight">Rim light</option>
+                <option value="shadow-lift" data-status-key="status.stress" data-i18n="mode.shadowLift">Shadow lift</option>
+                <option value="normal-preview" data-status-key="status.stress" data-i18n="mode.normalPreview">Normal preview</option>
+                <option value="depth-blend" data-status-key="status.stress" data-i18n="mode.depthBlend" selected>Depth blend</option>
+                <option value="edge-bloom" data-status-key="status.stress" data-i18n="mode.edgeBloom">Edge bloom</option>
+                <option value="long-transparent-layer-mode" data-status-key="status.stress" data-i18n="mode.longLayer">Extended transparent layer option for popup sizing</option>
+              </select>
+              <input
+                class="native-input drawn-suggest"
+                id="popupSuggestInput"
+                placeholder="Search Effects"
+                data-i18n-placeholder="popup.suggest"
+                data-status-key="status.list"
+                data-suggestion-keys='["suggest.alphaMask","suggest.normalPreview","suggest.depthBlend","suggest.edgeBloom","suggest.longItem"]'
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-label="Suggest popup"
+                data-i18n-aria-label="popup.suggestAria"
+              >
+              <input class="native-input" type="date" data-status-key="status.date" aria-label="Date popup" data-i18n-aria-label="popup.dateAria">
+              <button
+                class="drawn-select"
+                id="popupEdgeSelect"
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-label="Edge popup"
+                data-i18n-aria-label="popup.edgeAria"
+                data-value="right-edge"
+                data-options='[{"value":"right-edge","labelKey":"edge.right","statusKey":"status.edge"},{"value":"bottom-edge","labelKey":"edge.bottom","statusKey":"status.edge"},{"value":"corner-clip","labelKey":"edge.corner","statusKey":"status.edge"},{"value":"outside-close","labelKey":"edge.outside","statusKey":"status.edge"}]'
+              ><span class="drawn-select-label">Align Right</span></button>
+              <input class="native-input color-probe" type="color" value="#e50914" data-status-key="status.color" aria-label="Color picker" data-i18n-aria-label="popup.colorAria">
+              <div class="context-probe" tabindex="0" contenteditable="true" data-status-key="status.menu" aria-label="Context menu preview" data-i18n-aria-label="popup.contextAria" data-i18n="popup.rightClick">Right-click here</div>
+            </div>
+          </div>
+        </div>
+        </div>
+      </section>
+    </main>
+    <script src="./app.js"></script>
+  </body>
+</html>

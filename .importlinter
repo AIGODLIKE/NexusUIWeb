@@ -1,0 +1,260 @@
+[importlinter]
+root_package = nexus_web
+exclude_type_checking_imports = False
+include_external_packages = True
+
+[importlinter:contract:1]
+name = Nexus Web runtime must not import Core
+type = forbidden
+allow_indirect_imports = false
+source_modules =
+    nexus_web
+forbidden_modules =
+    nexus
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:2]
+name = Nexus Web formal runtime must not import examples
+type = forbidden
+allow_indirect_imports = false
+source_modules =
+    nexus_web
+forbidden_modules =
+    examples
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:3]
+name = Nexus Web runtime manager 后端不被子领域直接反向依赖
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.runtime.session
+    nexus_web.runtime.helper
+    nexus_web.runtime.webui
+    nexus_web.runtime.input
+    nexus_web.runtime.source
+    nexus_web.runtime.availability
+forbidden_modules =
+    nexus_web.runtime.manager
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:4]
+name = Nexus Web runtime 会话编排(session)不被下层直接反向依赖
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.runtime.helper
+    nexus_web.runtime.webui
+    nexus_web.runtime.input
+    nexus_web.runtime.source
+    nexus_web.runtime.availability
+forbidden_modules =
+    nexus_web.runtime.session
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:5]
+name = Nexus Web runtime 进程域(helper)不被叶子或 webui 直接反向依赖
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.runtime.webui
+    nexus_web.runtime.input
+    nexus_web.runtime.source
+    nexus_web.runtime.availability
+forbidden_modules =
+    nexus_web.runtime.helper
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:6]
+name = Nexus Web runtime webui 域不被叶子直接反向依赖
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.runtime.input
+    nexus_web.runtime.source
+    nexus_web.runtime.availability
+forbidden_modules =
+    nexus_web.runtime.webui
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:7]
+name = Nexus Web 契约与身份地基不依赖运行上层
+type = forbidden
+allow_indirect_imports = false
+source_modules =
+    nexus_web.contracts
+    nexus_web.identity
+forbidden_modules =
+    nexus_web.host
+    nexus_web.runtime
+    nexus_web.cef
+    nexus_web.native
+    nexus_web.backend
+    nexus_web.sharing
+    nexus_web.app
+    nexus_web.api
+    nexus_web.windowing
+    nexus_web.provider
+    nexus_web.availability
+    nexus_web.client_context
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:8]
+name = Nexus Web host 不依赖顶层 availability 探针承载 runtime 操作
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.host
+forbidden_modules =
+    nexus_web.availability
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:9]
+name = Nexus Web runtime gateway 不反向依赖 host lifecycle
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.runtime.gateway
+forbidden_modules =
+    nexus_web.host
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:10]
+name = Nexus Web 外层 runtime 操作必须经 gateway 而不是 manager
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.host
+    nexus_web.provider
+forbidden_modules =
+    nexus_web.runtime.manager
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:11]
+name = Nexus Web host 不直接依赖 CEF/helper 实现细节
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.host
+forbidden_modules =
+    nexus_web.cef
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:12]
+name = Nexus Web host 不直接依赖 native 桥接实现细节
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.host
+forbidden_modules =
+    nexus_web.native
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:13]
+name = Nexus Web runtime 根工具只依赖地基
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.runtime.timing
+    nexus_web.runtime.geometry
+    nexus_web.runtime.window_target
+forbidden_modules =
+    nexus_web.host
+    nexus_web.runtime.gateway
+    nexus_web.runtime.manager
+    nexus_web.runtime.session
+    nexus_web.runtime.helper
+    nexus_web.runtime.webui
+    nexus_web.runtime.input
+    nexus_web.runtime.source
+    nexus_web.runtime.availability
+    nexus_web.cef
+    nexus_web.native
+    nexus_web.backend
+    nexus_web.sharing
+    nexus_web.provider
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:14]
+name = Nexus Web runtime session 不直接或间接依赖 host 或 backend
+type = forbidden
+allow_indirect_imports = false
+source_modules =
+    nexus_web.runtime.session
+forbidden_modules =
+    nexus_web.host
+    nexus_web.backend
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:15]
+name = Nexus Web runtime webui 不直接依赖 host 或 backend
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.runtime.webui
+forbidden_modules =
+    nexus_web.host
+    nexus_web.backend
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:16]
+name = Nexus Web runtime downloader 不依赖 host、backend、provider 或 Blender API
+type = forbidden
+allow_indirect_imports = true
+source_modules =
+    nexus_web.runtime_downloader
+forbidden_modules =
+    nexus_web.host
+    nexus_web.backend
+    nexus_web.provider
+    bpy
+    gpu
+    blf
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:17]
+name = Nexus Web session 根边界与 state 不依赖上层职责
+type = forbidden
+allow_indirect_imports = false
+source_modules =
+    nexus_web.runtime.session.error_codes
+    nexus_web.runtime.session.host_port
+    nexus_web.runtime.session.refresh_budget
+    nexus_web.runtime.session.state
+forbidden_modules =
+    nexus_web.runtime.session.surface
+    nexus_web.runtime.session.webui
+    nexus_web.runtime.session.visible
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:18]
+name = Nexus Web session surface 不依赖 webui 或 visible
+type = forbidden
+allow_indirect_imports = false
+source_modules =
+    nexus_web.runtime.session.surface
+forbidden_modules =
+    nexus_web.runtime.session.webui
+    nexus_web.runtime.session.visible
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:19]
+name = Nexus Web session webui 不依赖 surface 或 visible
+type = forbidden
+allow_indirect_imports = false
+source_modules =
+    nexus_web.runtime.session.webui
+forbidden_modules =
+    nexus_web.runtime.session.surface
+    nexus_web.runtime.session.visible
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:20]
+name = Nexus Web Blender backend 不直接或间接依赖 host
+type = forbidden
+allow_indirect_imports = false
+source_modules =
+    nexus_web.backend
+forbidden_modules =
+    nexus_web.host
+unmatched_ignore_imports_alerting = none

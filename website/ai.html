@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base data-site-entry="index.html" />
+    <noscript><style>.optional-guide:has(#ai-title:target) > a[href="#ai-title"],
+.optional-guide:has(#ai-prepare:target) > a[href="#ai-prepare"],
+.optional-guide:has(#ai-install:target) > a[href="#ai-install"],
+.optional-guide:has(#ai-recognize:target) > a[href="#ai-recognize"],
+.optional-guide:has(#ai-first:target) > a[href="#ai-first"],
+.optional-guide:has(#ai-ideas:target) > a[href="#ai-ideas"],
+.optional-guide:has(#ai-case-scene:target) > a[href="#ai-case-scene"],
+.optional-guide:has(#ai-case-floating:target) > a[href="#ai-case-floating"],
+.optional-guide:has(#ai-case-material:target) > a[href="#ai-case-material"],
+.optional-guide:has(#ai-continue:target) > a[href="#ai-continue"],
+.optional-guide:has(#ai-assistant:target) > a[href="#ai-assistant"] { display: inline-block !important; }</style></noscript>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Choose whether to open this guide."
+    />
+    <meta property="og:title" content="Optional guide · Nexus UI Web" />
+    <meta
+      property="og:description"
+      content="Choose whether to open this guide."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <title>Optional guide · Nexus UI Web</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <script src="locales/en.js?v=4786d25bffa8d45e"></script>
+    <script src="shared/i18n.js?v=35a2b39a4a8588e2"></script>
+    <script src="shared/theme.js?v=2a200db5ee334c32"></script>
+    <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
+    <link rel="stylesheet" href="shared/site.css?v=f5e603117dfb64b3" />
+    <link rel="stylesheet" href="shared/document.css?v=2350014315fe390b" />
+    <link rel="stylesheet" href="pages/home/home.css?v=47c1ff7c8500a3a0" />
+    <link rel="stylesheet" href="pages/ai/ai.css?v=0cf7dc18c1affe83" />
+    <link rel="stylesheet" href="demos/blender/lab.css?v=e8bfc8c652457863" />
+    <link
+      rel="stylesheet"
+      href="demos/blender/floating.css?v=215a65d338ae5591"
+    />
+    <script src="content/product.js?v=c3d8543af8a3a685" defer></script>
+    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
+    <script src="pages/ai/ai.js?v=a6bc45ac576b3320" defer></script>
+    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script
+      src="content/generated/starter-sources.js?v=cc07a1aeafab1d28"
+      defer
+    ></script>
+    <script
+      src="content/generated/api-sources.js?v=74d1aa6b84cce912"
+      defer
+    ></script>
+    <script src="shared/document.js?v=2354688533131e70" defer></script>
+    <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
+    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
+    <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
+    <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
+    <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
+    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script
+      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      defer
+    ></script>
+    <script src="content/faq/open.js?v=7c98ea03a1864cfe" defer></script>
+    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
+    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
+    <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
+    <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
+    <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
+    <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
+    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
+    <script
+      src="content/guides/architecture.js?v=16e48e1f3adea8c5"
+      defer
+    ></script>
+    <script src="content/guides/security.js?v=76d4cefe6d056104" defer></script>
+    <script src="content/guides/license.js?v=4f8e060aae988802" defer></script>
+    <script src="content/guides/overview.js?v=0522604b58c39ed9" defer></script>
+    <script
+      src="content/guides/requirements.js?v=88e9aaee21f6e711"
+      defer
+    ></script>
+    <script src="content/guides/obtain.js?v=c45e662c6e7b40f4" defer></script>
+    <script src="content/guides/runtime.js?v=60acaa5f5a1860af" defer></script>
+    <script
+      src="content/guides/first-addon.js?v=7f2fd273512e2812"
+      defer
+    ></script>
+    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
+    <script
+      defer
+      src="content/guides/entry-points.js?v=a8420bdca8d6b410"
+    ></script>
+    <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
+    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script
+      defer
+      src="content/guides/transparent.js?v=f7ef7c5272188b14"
+    ></script>
+    <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
+    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script
+      defer
+      src="content/guides/action-state.js?v=5a939c095cea0adf"
+    ></script>
+    <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
+    <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
+    <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
+    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script
+      defer
+      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+    ></script>
+    <script
+      defer
+      src="content/guides/file-export.js?v=0239acfcd60a8ed4"
+    ></script>
+    <script defer src="content/guides/frontend.js?v=aaae7375240275a9"></script>
+    <script
+      defer
+      src="content/guides/page-resources.js?v=b0c532fdfa6739e7"
+    ></script>
+    <script defer src="content/guides/preview.js?v=c17ecde954e195a2"></script>
+    <script defer src="content/guides/develop.js?v=a4d6bc62efc7add8"></script>
+    <script
+      defer
+      src="content/guides/compatibility.js?v=dab56b3b4ba9def4"
+    ></script>
+    <script defer src="content/guides/package.js?v=bcb9e18c7d510767"></script>
+    <script src="shared/search.js?v=ef454037240f246a" defer></script>
+    <script src="demos/blender/renderer.js?v=8bc9c23b21c3c399" defer></script>
+    <script src="demos/blender/floating.js?v=3fc9e10ad24161a5" defer></script>
+    <script src="demos/blender/layout.js?v=4e31297031537782" defer></script>
+    <script
+      src="demos/blender/viewport-controls.js?v=e9ad888fb7bbdbe4"
+      defer
+    ></script>
+    <script src="demos/blender/lab.js?v=a6fbfa77443414ba" defer></script>
+    <script
+      src="pages/home/hero-animation.js?v=4101abb084f79d21"
+      defer
+    ></script>
+    <script src="pages/home/home.js?v=9392c13e1e6ddce0" defer></script>
+    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
+    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
+    <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
+    <script src="app.js?v=1a510e45a8f589d5" defer></script>
+  </head>
+  <body data-route="/ai" data-page="home">
+    <a class="skip" href="#main" data-site-zh="跳到正文">Skip to content</a>
+    <div id="copy-status" class="sr-only" role="status"></div>
+    <dialog id="support-dialog" aria-labelledby="support-title">
+      <div class="support-card">
+        <form method="dialog">
+          <button class="support-close" aria-label="Close " data-site-zh-aria-label="关闭" autofocus>×</button>
+        </form>
+        <div class="support-mark" aria-hidden="true">♥︎</div>
+        <h2 id="support-title" data-site-zh="赞助 Blender">Support Blender</h2>
+        <div class="support-message">
+          <p lang="zh-CN" translate="no">虽然我们也在面临生存的挑战，但我们希望你能将这份慷慨捐赠给Blender官方。</p>
+          <p lang="en" translate="no">Although we ourselves are also struggling to survive, we hope you can donate this generous contribution to the official Blender (Foundation).</p>
+        </div>
+        <a class="support-link" href="https://fund.blender.org/donate-once/" target="_blank" rel="noopener">
+          <span data-site-zh="前往 Blender 官方捐赠页">Donate to the Blender Foundation</span><span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </dialog>
+    <aside class="site-sidebar" id="site-sidebar" hidden aria-label="Site navigation" data-site-zh-aria-label="网站目录">
+      <div class="sidebar-head">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        ><button
+          id="close-menu"
+          class="mobile-only icon-button"
+          aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+         data-site-zh="
+          关闭
+        ">
+          Close
+        </button>
+      </div>
+      <div class="directory-search">
+        <label for="directory-query" data-site-zh="搜索文档">Search docs</label><input
+          id="directory-query"
+          type="search"
+          aria-label="Search docs" data-site-zh-aria-label="搜索文档"
+          placeholder="Search articles, APIs, problems…" data-site-zh-placeholder="搜索正文、接口、问题…"
+          autocomplete="off"
+          aria-controls="search-results"
+          maxlength="160"
+        />
+        <div id="search-status" class="sr-only" role="status"></div>
+      </div>
+      <div class="sidebar-scroll" id="sidebar-scroll">
+        <div id="search-results" hidden></div>
+        <div id="browse-tree">
+          <nav aria-label="Main navigation" data-site-zh-aria-label="主导航" id="site-navigation"></nav>
+          <div id="topic-tree"></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <a href="#/map" data-site-zh="全部目录 ↗">All topics ↗</a>
+        <button type="button" class="language-switch" data-language-switch data-site-zh="
+          中文
+        ">
+          中文
+        </button>
+        <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+          <button
+            class="theme-toggle"
+            type="button"
+            role="switch"
+            aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+            aria-checked="false"
+            data-theme-toggle
+          >
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              /></svg
+            ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+              /></svg
+            ><span class="theme-thumb" aria-hidden="true"></span></button
+          ><button
+            class="theme-auto"
+            type="button"
+            aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+            aria-pressed="true"
+            data-theme-auto
+            title="Use system theme" data-site-zh-title="跟随系统主题"
+           data-site-zh="
+            自动
+          ">
+            Auto
+          </button>
+        </div>
+      </div>
+    </aside>
+    <button
+      class="menu-backdrop"
+      id="menu-backdrop"
+      aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+      hidden
+      tabindex="-1"
+    ></button>
+    <div class="page-shell" id="page-shell">
+      <header class="home-header" id="home-header">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        >
+        <nav aria-label="Home navigation" data-site-zh-aria-label="首页导航">
+          <a class="nav-start" href="#/home?at=web-to-blender" data-site-zh="迁入 Web 界面">Bring your Web UI</a>
+          <a href="#/home?at=experience" data-site-zh="交互演示">Interactive demos</a>
+          <a href="#/guide" data-site-zh="使用指南">User guide</a>
+          <a href="#/api" data-site-zh="接口参考">API reference</a>
+          <a href="#/faq" data-site-zh="常见问题">FAQ</a>
+          <a class="home-search" href="#/guide?search=1" data-site-zh="搜索文档">Search docs</a>
+        </nav>
+        <div class="home-controls">
+          <button type="button" class="language-switch" data-language-switch data-site-zh="
+            中文
+          ">
+            中文
+          </button>
+          <button type="button" id="ai-content-switch" class="ai-switch" role="switch"
+            aria-label="Show AI content" data-site-zh-aria-label="显示 AI 内容" aria-checked="false" title="Open the AI guide" data-site-zh-title="查看 AI 导览">
+            <span class="ai-mark" aria-hidden="true">AI</span>
+          </button>
+          <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+            <button
+              class="theme-toggle"
+              type="button"
+              role="switch"
+              aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+              aria-checked="false"
+              data-theme-toggle
+            >
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path
+                  d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                /></svg
+              ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                /></svg
+              ><span class="theme-thumb" aria-hidden="true"></span></button
+            ><button
+              class="theme-auto"
+              type="button"
+              aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+              aria-pressed="true"
+              data-theme-auto
+              title="Use system theme" data-site-zh-title="跟随系统主题"
+             data-site-zh="
+              自动
+            ">
+              Auto
+            </button>
+          </div>
+        </div>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <header class="review-bar">
+        <button
+          id="open-menu"
+          class="mobile-only icon-button"
+          aria-expanded="false"
+          aria-controls="site-sidebar"
+         data-site-zh="
+          ☰ 目录">
+          ☰ Contents</button><button
+          type="button"
+          class="language-switch mobile-only"
+          data-language-switch
+         data-site-zh="
+          中文">
+          中文</button><strong id="review-section" data-site-zh="中文文档">Documentation</strong><span data-site-zh="使用文档">Documentation</span>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
+      <div class="workspace">
+        <main id="main" tabindex="-1"><noscript><a class="reader-index" href="articles/index.html">Nexus UI Web · Article index</a><input id="show-optional-guide" type="checkbox" autocomplete="off"> <label for="show-optional-guide">Show AI content</label><div class="optional-guide" hidden><a hidden href="#ai-title">Jump to the shared section ↓</a><a hidden href="#ai-prepare">Jump to the shared section ↓</a><a hidden href="#ai-install">Jump to the shared section ↓</a><a hidden href="#ai-recognize">Jump to the shared section ↓</a><a hidden href="#ai-first">Jump to the shared section ↓</a><a hidden href="#ai-ideas">Jump to the shared section ↓</a><a hidden href="#ai-case-scene">Jump to the shared section ↓</a><a hidden href="#ai-case-floating">Jump to the shared section ↓</a><a hidden href="#ai-case-material">Jump to the shared section ↓</a><a hidden href="#ai-continue">Jump to the shared section ↓</a><a hidden href="#ai-assistant">Jump to the shared section ↓</a><div class="home-wrap ai-wrap">
+      <section class="ai-hero" aria-labelledby="ai-title">
+        <div>
+          <p class="eyebrow">NEXUS UI WEB · AI</p>
+          <h1 id="ai-title">From your idea.<br /><em>To your own tool.</em></h1>
+          <p class="ai-lead">Build Blender add-on interfaces from ideas and reference images, one step at a time.</p>
+          <p class="ai-description">AI uses the companion Skill to write and revise code. You check the results in Blender. Start with a small window that opens, reads the scene, closes, and opens again.</p>
+          <div class="buttons">
+            <a class="button primary" href="articles/guide-ai-start.html#request">Start your first add-on ↗</a>
+            <a class="button" href="articles/guide-ai-start.html">Read the AI guide</a>
+          </div>
+          <p class="ai-subnote">An optional way to build · The same framework and public APIs</p>
+        </div>
+        <div class="ai-flow" aria-label="The workflow from a request to checking real results">
+          <p class="ai-flow-label">IDEA → CODE → WORKING TOOL</p>
+          <div><span>01</span><h3>Describe your idea</h3><p>Describe the layout, reference images, and what each button should do.</p></div>
+          <div><span>02</span><h3>Build with AI assistance</h3><p>Use the Skill and template to write code and connect Blender functionality.</p></div>
+          <div><span>03</span><h3>Check it in Blender</h3><p>Check the actual result, then give feedback to refine it.</p></div>
+        </div>
+      </section>
+      <section class="ai-section" id="ai-prepare">
+        <div class="ai-section-heading"><p class="section-kicker">01 / GET READY</p><h2>Prepare your materials.<br />Then build your first window.</h2><p>Requires an AI tool that supports local Skills, can read and write project files, and can run the required build commands, plus the matching framework, template, and Blender. The Skill provides guidance; it does not include the framework or runtime components.</p></div>
+        <p>The project’s GitHub repository contains the framework source, official examples, and starter template.</p>
+        <div class="ai-resource-links">
+          <a href="https://github.com/AIGODLIKE/NexusUIWeb">Get the project source ↗</a>
+          <a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/skill/nexus-ui-web">Get the complete Skill ↗</a>
+          <a href="articles/guide-obtain.html#materials">Check the materials</a>
+          <a href="articles/guide-ai-start.html#other-tools">AI tools and environment requirements</a>
+        </div>
+        <div class="ai-steps">
+
+      <article class="ai-step">
+        <span class="ai-number">01</span><h3>Install the complete Skill</h3><p>Give AI the installation instructions and your available materials to prepare the environment.</p>
+        <button class="button" data-copy="ai-install">Copy instructions</button>
+        <details><summary>Read the full instructions</summary><pre id="ai-install">Please install the Nexus UI Web Skill for me. I want to use it to build attractive Blender add-on interfaces. First confirm that you can access local files and support local Skills. If not, tell me directly.
+
+Official source: https://github.com/AIGODLIKE/NexusUIWeb; complete Skill: https://github.com/AIGODLIKE/NexusUIWeb/tree/main/skill/nexus-ui-web. Use the local copy I provide, or get the complete Skill from the project repository. Before installing, check that the directory contains SKILL.md, LICENSE, NOTICE.md, and the complete references, scripts, assets, and agents directories.
+
+For Codex, install to ~/.agents/skills/nexus-ui-web for the current user. For other tools, first verify their official Skill installation location. If a Skill with the same name exists, compare it with the proposed copy and explain the differences. Do not overwrite it or install a duplicate.
+
+Check files and relative references, confirm you can recognize and read the Skill, and tell me whether a new conversation or restart is required.
+
+This step installs only the Skill. Do not install a Blender add-on or runtime components, modify my project, or commit code.</pre></details>
+      </article>
+
+      <article class="ai-step">
+        <span class="ai-number">02</span><h3>Confirm it is recognized</h3><p>Ask AI to confirm it can read the Skill, framework, and template before building.</p>
+        <button class="button" data-copy="ai-recognize">Copy instructions</button>
+        <details><summary>Read the full instructions</summary><pre id="ai-recognize">I want to build a Blender add-on interface with the Nexus UI Web Skill. Confirm that you recognize it, read its entry point and reference materials, and explain its purpose in one sentence. Check the environment first; do not create an add-on yet. Requires Blender 5.0.0 or later, supporting Apple silicon Mac · Windows x64. Check Python, the available Nexus UI Web framework and templates, and runtime component status.
+The official framework comes from https://github.com/AIGODLIKE/NexusUIWeb under nexus_web/. Check the existing copy first. If the framework or template is missing, get the missing files from the same source revision and report anything still missing. Distinguish files being ready from successful execution in Blender.</pre></details>
+      </article>
+
+      <article class="ai-step">
+        <span class="ai-number">03</span><h3>Build a small window</h3><p>Start with My Scene: a button that reads the scene name and object count.</p>
+        <button class="button" data-copy="ai-first">Copy instructions</button>
+        <details><summary>Read the full instructions</summary><pre id="ai-first">Use the Nexus UI Web Skill to create a standalone Blender add-on for me.
+Confirm where to save it first; do not modify the framework or official examples.
+Interface: a compact dark window titled My Scene, a Read Scene button, and a clear results area.
+Clicking the button should show the current Blender scene name and object count.
+For this first version, implement only opening the window, reading information, closing, and reopening it. Do not modify scene content.
+Check the environment and framework source, then build from the Skill template.
+
+Official source: https://github.com/AIGODLIKE/NexusUIWeb. Use the framework and template from the same source revision. If required files are missing, identify them and wait for them before building. If runtime components are missing, explain and ask me to confirm installation. Tell me where to open the add-on and which operations were actually checked. Do not automatically commit, push, or publish.</pre></details>
+      </article>
+        </div>
+        <p class="ai-subnote">Copying instructions only copies text. Your tool must perform installation and check the real result.</p>
+      </section>
+      <section class="ai-section" id="ai-ideas">
+        <div class="ai-section-heading"><p class="section-kicker">02 / DESCRIBE YOUR IDEA</p><h2>Make your request concrete.</h2><p>Describe the layout to keep, what to change, and what should happen when a button is clicked. Reference images show appearance; describe behavior in words. State explicitly if the window needs edge resizing; using a component library does not enable it automatically.</p></div>
+        <div class="ai-cases">
+          <article class="ai-case"><span class="ai-number">01 / Scene controls</span><h3>Everyday operations. One panel.</h3><blockquote>Build a compact scene tool that lets me select an object, adjust position, rotation, and scale, and see the changes in the interface.</blockquote><details><summary>Read the request to copy</summary><pre id="ai-case-scene">Use the Nexus UI Web Skill to build an interface for my Blender add-on.
+Build a compact scene tool that lets me select an object, adjust position, rotation, and scale, and see the changes in the interface.
+First confirm my project location, framework source, and the actions the buttons should perform. Explain any missing materials. Do not modify the framework or official examples.</pre><button class="button" data-copy="ai-case-scene">Copy this request</button></details><a href="articles/guide-action-state.html">Explore scene integration</a></article>
+          <article class="ai-case"><span class="ai-number">02 / Transparency and floating tools</span><h3>Floating tools you can move.</h3><blockquote>Build a draggable floating tool for adjusting a model&#39;s color and size, with an interface that goes beyond a rectangular box.</blockquote><details><summary>Read the request to copy</summary><pre id="ai-case-floating">Use the Nexus UI Web Skill to build an interface for my Blender add-on.
+Build a draggable floating tool for adjusting a model&#39;s color and size, with an interface that goes beyond a rectangular box.
+First confirm my project location, framework source, and the actions the buttons should perform. Explain any missing materials. Do not modify the framework or official examples.</pre><button class="button" data-copy="ai-case-floating">Copy this request</button></details><a href="articles/guide-transparent.html">Explore transparent shapes and dragging</a></article>
+          <article class="ai-case"><span class="ai-number">03 / Texture studio</span><h3>Preview first. Apply when ready.</h3><blockquote>Build a texture studio where I can switch textures, adjust surface parameters, and apply the result to an object.</blockquote><details><summary>Read the request to copy</summary><pre id="ai-case-material">Use the Nexus UI Web Skill to build an interface for my Blender add-on.
+Build a texture studio where I can switch textures, adjust surface parameters, and apply the result to an object.
+First confirm my project location, framework source, and the actions the buttons should perform. Explain any missing materials. Do not modify the framework or official examples.</pre><button class="button" data-copy="ai-case-material">Copy this request</button></details><a href="articles/guide-resources.html">Explore images and resources</a></article></div>
+        <div class="ai-resource-links"><a href="articles/guide-ai-start.html#cases">More request examples</a> <a href="articles/guide-ai-start.html#reference">Start from a reference image</a> Try the browser demos ↗ (requires JavaScript)</div>
+        <p class="ai-subnote">The requests illustrate possible projects. The demos in this manual are browser simulations; they do not connect to local Blender or show live AI generation.</p>
+      </section>
+      <section class="ai-section" id="ai-continue">
+        <div class="ai-section-heading"><p class="section-kicker">03 / CONTINUE YOUR PROJECT</p><h2>Start where you are.</h2></div>
+        <div class="ai-routes">
+          <article><span>01</span><h3>Create a new add-on</h3><p>First open, read, close, and reopen a window, then add functionality.</p><a href="articles/guide-ai-start.html#request">See the starting workflow ↗</a></article>
+          <article><span>02</span><h3>Integrate into an existing add-on</h3><p>Keep existing functionality and entry points, and add a web interface where it fits your workflow.</p><a href="articles/guide-integrate.html">Read the integration guide ↗</a></article>
+          <article><span>03</span><h3>Refine your interface</h3><p>Describe this change so AI can continue working in your existing project.</p><a href="articles/guide-ai-start.html#iterate">See refinement examples ↗</a></article>
+        </div>
+        <p class="ai-check">Ask AI what it actually checked. Generated files, browser rendering, and working Blender integration are separate results. <a href="articles/guide-ai-start.html#review">Review checks and troubleshooting</a> · <a href="articles/guide-preview.html">Check the real add-on</a></p>
+      </section>
+      <section class="ai-assistant" id="ai-assistant">
+        <p class="section-kicker">OPTIONAL EXAMPLE / ASSISTANT</p><h2>Explore the in-add-on assistant example.</h2>
+        <p>The assistant is an optional integration example inside the add-on, a separate use from building add-ons with AI. It needs uv, an isolated environment, and your own compatible service URL, credentials, and model. You pay third-party service charges. Scene tools also need model tool-calling support and Blender MCP configuration; fetching a model list does not verify chat or scene actions.</p>
+        <p>In the assistant settings, fetch the model list or enter a model name. Choose your own service provider.</p>
+        <a href="https://github.com/AIGODLIKE/NexusUIWeb/blob/main/skill/nexus-ui-web/references/97-example-guide.md">Read the complete example guide ↗</a>
+      </section>
+      <div class="ai-closing"><a class="button" href="articles/index.html">Article index</a><button class="button" data-copy-link>Copy page link</button><p>Return to the main site at any time to explore the framework and development documentation.</p></div>
+    </div></div></noscript></main>
+        <aside id="page-toc" class="page-toc" aria-label="On this page" data-site-zh-aria-label="本页目录"></aside>
+      </div>
+      <footer>
+        <a href="articles/index.html" data-site-zh="文章索引">Article index</a>
+        <p>
+          Nexus UI Web <span data-site-zh="复用 Web 界面，扩展 Blender 工作流。">Reuse your Web UI. Extend your Blender workflow.</span>
+        </p>
+        <div>
+          <a href="#/guide/license" data-site-zh="许可与第三方归属">Licensing and third-party attribution</a><a href="#/guide/architecture" data-site-zh="深入原理">How it works</a><a href="#/map" data-site-zh="全部目录">All topics</a><a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/website" data-site-zh="网站源码">Website source</a>
+        </div>
+      </footer>
+    </div>
+    <noscript
+       data-site-zh="切换语言、搜索和交互演示需要启用 JavaScript。">Enable JavaScript to switch languages, search, and use the interactive demos.</noscript>
+  </body>
+</html>

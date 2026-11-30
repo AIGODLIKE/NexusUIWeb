@@ -1,0 +1,220 @@
+# ============================================================================
+# Root allow list
+# ============================================================================
+/*
+!/.gitattributes
+!/.python-version
+!.gitignore
+!.importlinter
+!/GATE.md
+!/LICENSE
+!/COPYING
+!blender_manifest.toml
+!bootstrap.py
+!pyproject.toml
+!uv.lock
+!__init__.py
+
+!/nexus_web/
+!/docs/
+!/examples/
+!/qa/
+!/assets/
+!/skill/
+!/website/
+
+# ============================================================================
+# Python and tool caches
+# ============================================================================
+__pycache__/
+*.py[cod]
+*.pyd
+*.egg-info/
+.venv/
+venv/
+env/
+.cache/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.import_linter_cache/
+.grimp_cache/
+.hypothesis/
+**/.zig-cache/
+**/.nexus_cache/
+node_modules/
+
+# Nexus Agent demo machine-local private files (API key config, MCP dir pointer)
+agent.local.json
+bridge.local.json
+
+# ============================================================================
+# CEF, helper, native bridge, and local runtime payloads
+# ============================================================================
+/CEF/**
+
+*.app/
+*.exe
+*.dll
+*.dylib
+*.so
+*.pdb
+*.lib
+*.exp
+*.ilk
+*.obj
+*.dat
+*.bin
+*.pak
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+*.tar.bz2
+*.dSYM/
+*.framework/
+CEF.framework/
+Chromium Embedded Framework.framework/
+**/build/
+**/Debug/
+**/Release/
+**/out/
+**/downloads/
+**/backup/
+**/backups/
+**/profile/
+**/cache/
+**/logs/
+**/crash_dumps/
+
+# Windows PDB resolver delivery tools are tracked intentionally.
+!/nexus_web/native/symbols/blender_pdb_resolver/blender_symbol_extractor.exe
+
+# Only the small native bridge files are tracked here. Helper / CEF runtime payloads stay local.
+/nexus_web/bundles/**
+!/nexus_web/bundles/
+!/nexus_web/bundles/**/
+!/nexus_web/bundles/macos/arm64/bridge.json
+!/nexus_web/bundles/macos/arm64/libnexus_web_bridge_macos_arm64.dylib
+!/nexus_web/bundles/windows/x64/bridge.json
+!/nexus_web/bundles/windows/x64/nexus_web_bridge_windows_x64.dll
+
+# ============================================================================
+# Coverage, reports, temporary files
+# ============================================================================
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.tmp
+*.log
+/qa/temp/
+
+# ============================================================================
+# IDE and OS files
+# ============================================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# ============================================================================
+# Markdown policy
+# ============================================================================
+*.md
+*.MD
+!/GATE.md
+!/README.md
+!/README.zh-CN.md
+!/NOTICE.md
+!/THIRD_PARTY_LICENSES.md
+!/docs/README.md
+!/docs/**/
+!/docs/**/*.md
+!/nexus_web/**/*.md
+!/qa/**/*.md
+!/skill/**/*.md
+!/website/**/*.md
+
+# Local-only AI instructions
+/AGENTS.md
+
+# ============================================================================
+# Assets
+# ============================================================================
+*.png
+*.svg
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.bmp
+*.tif
+*.tiff
+*.ico
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.blend
+*.blend1
+*.blend2
+*.blend3
+
+!/assets/**
+!/website/assets/floating-pattern.png
+!/website/assets/logo.png
+!/website/assets/logo.svg
+!/website/assets/share.svg
+!/website/assets/share.jpg
+!/website/assets/share-en.jpg
+!/website/assets/share-en.svg
+/assets/**/.DS_Store
+!/examples/**/*.png
+!/examples/**/*.svg
+!/examples/**/*.jpg
+!/examples/**/*.jpeg
+!/examples/**/*.gif
+!/examples/**/*.webp
+!/examples/**/*.bmp
+!/examples/**/*.tif
+!/examples/**/*.tiff
+!/examples/**/*.ico
+!/examples/**/*.mp4
+!/examples/**/*.webm
+
+# ============================================================================
+# Plain text and config allow list
+# ============================================================================
+*.txt
+!/nexus_web/runtime/preload_resources/local_page_mime.txt
+!/nexus_web/**/CMakeLists.txt
+!/qa/tests/contracts/public_api_baseline.txt
+!/examples/demos/infinite_canvas/web/THIRD_PARTY_LICENSES.txt
+!/examples/demos/infinite_canvas/web/assets/excalidraw.production.min.js.LICENSE.txt
+!/examples/demos/infinite_canvas/web/assets/excalidraw-assets/*.LICENSE.txt
+!/examples/demos/node_studio/web/THIRD_PARTY_LICENSES.txt
+!/examples/demos/nexus_agent/web/THIRD_PARTY_LICENSES.txt
+!/examples/demos/texture_studio/web/THIRD_PARTY_LICENSES.txt
+!/nexus_web/cef/packaging/licenses/NEXUS_UI_WEB_NOTICE.txt
+!/nexus_web/cef/packaging/licenses/WINDOWS_PROJECT_NOTICE.txt
+!/nexus_web/cef/packaging/licenses/WINDOWS_THIRD_PARTY_NOTICES.txt
+!/nexus_web/cef/packaging/licenses/DIRECTX_SHADER_COMPILER_LICENSE.txt
+!/nexus_web/cef/packaging/licenses/DIRECTX_SHADER_COMPILER_THIRD_PARTY_NOTICES.txt
+
+# Blender assets and attribution for the website preview
+!/website/assets/blender-icons/*.svg
+!/website/assets/blender-icons/来源.md
+!/website/assets/blender-icons/GPL-license.txt
+!/website/assets/blender-icons/*.dat
+
+# Complete Skill bundle served by the standalone website.
+!/website/assets/nexus-ui-web-skill.zip
+
+# Portable bridge provenance is part of the framework delivery.
+!/nexus_web/bundles/macos/arm64/bridge.build-proof.json
+!/nexus_web/bundles/windows/x64/bridge.build-proof.json

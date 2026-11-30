@@ -1,0 +1,110 @@
+# Source: 27668d583b7958a763ab360c8e826341ecb4b147:nexus_web/provider/registry.py
+# Function bodies unchanged; imports and host dependencies supplied by the test loader.
+# Capability ABI value from the same commit: nexus_web/contracts/provider.py.
+_CAPABILITY_ABI = 5
+_WEB_API_VERSION = "web-api/v1"
+_WEB_PROTOCOL_VERSION = 1
+_CAPABILITY_SET = (
+    "availability",
+    "browser_control",
+    "client_dispose",
+    "helper_control",
+    "host_activation",
+    "native_responsibility",
+    "owner_maintenance",
+    "runtime_diagnostics",
+    "window_host",
+    "window_source",
+    "webui_bridge",
+)
+_REQUIRED_CAPABILITIES = frozenset(_CAPABILITY_SET)
+
+
+def _converge_registry(*, reason: str = "cold_start") -> ProviderRecoverySnapshot:
+    """Elect the best compatible candidate and publish the bind decision."""
+
+    assert_main_thread("ProviderRegistry", "converge")
+    registry = _registry()
+    snapshot = maybe_transition(reason=reason)
+    target = _select_active_candidate(tuple(_candidates(registry).values()))
+    target_owner = None if target is None else cast(str, target["owner_id"])
+    active_owner = cast(str | None, registry.get("active_owner_id"))
+    if target_owner is not None and active_owner == target_owner and snapshot.transition_state == "idle":
+        registry["convergence_state"] = "converged"
+    elif active_owner is not None and target_owner is not None and active_owner != target_owner:
+        registry["convergence_state"] = "converged"
+    return _snapshot(registry)
+
+
+def maybe_transition(*, reason: str = "lease_change") -> ProviderRecoverySnapshot:
+    """Elect once, preserving a live active owner while client work exists."""
+
+    assert_main_thread("ProviderRegistry", "maybe_transition")
+    registry = _registry()
+    if registry.get("unregister_batch_owner_id") is not None:
+        return _snapshot(registry)
+    state = registry.get("transition_state")
+    if state not in {"idle", "failed"}:
+        return _snapshot(registry)
+    registry["last_recovery_reason"] = _normalize(reason, "reason")
+    if state == "failed" and not recover_stale_failed_residual(registry):
+        _refresh_availability(registry)
+        return _snapshot(registry)
+    current_owner = cast(str | None, registry.get("active_owner_id"))
+    target = _select_active_candidate(tuple(_candidates(registry).values()))
+    target_owner = None if target is None else cast(str, target["owner_id"])
+    if current_owner == target_owner:
+        reset_block_watch(registry)
+        _refresh_availability(registry)
+        return _snapshot(registry)
+    if target_owner is not None:
+        reclaim_orphaned_leases(registry)
+    if current_owner is not None and normal_transition_suppressed(registry, current_owner=current_owner, target=target):
+        _refresh_availability(registry)
+        return _snapshot(registry)
+    transition_provider(registry, current_owner=current_owner, target=target)
+    _refresh_availability(registry)
+    return _snapshot(registry)
+
+
+def _is_compatible_candidate(candidate: dict[str, object]) -> bool:
+    capabilities = candidate.get("capability_set")
+    capability_items = cast(tuple[object, ...], capabilities) if isinstance(capabilities, tuple) else ()
+    return (
+        candidate.get("web_api_version") == _WEB_API_VERSION
+        and candidate.get("web_protocol_version") == _WEB_PROTOCOL_VERSION
+        and candidate.get("capability_abi") == _CAPABILITY_ABI
+        and isinstance(capabilities, tuple)
+        and all(isinstance(item, str) for item in capability_items)
+        and _REQUIRED_CAPABILITIES.issubset(cast(tuple[str, ...], capabilities))
+        and coerce_provider_endpoint(candidate.get("endpoint")) is not None
+    )
+
+
+def _select_active_candidate(candidates: tuple[object, ...]) -> dict[str, object] | None:
+    compatible = tuple(
+        candidate
+        for candidate in (candidate_metadata(value) for value in candidates)
+        if candidate is not None and _is_compatible_candidate(candidate)
+    )
+    return None if not compatible else max(compatible, key=_candidate_sort_key)
+
+
+def _candidate_sort_key(candidate: dict[str, object]) -> tuple[tuple[int, ...], str, int, str, str]:
+    release = cast(str, candidate["release_version"])
+    return (
+        _web_version_sort_key(release),
+        release,
+        cast(int, candidate["priority"]),
+        cast(str, candidate["publisher_id"]),
+        cast(str, candidate["owner_id"]),
+    )
+
+
+def _web_version_sort_key(label: str) -> tuple[int, ...]:
+    parts: list[int] = []
+    for raw_part in label.split("."):
+        if not raw_part.isdecimal():
+            return ()
+        parts.append(int(raw_part))
+    return tuple(parts)

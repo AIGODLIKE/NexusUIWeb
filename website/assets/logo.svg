@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="1254" height="1254" role="img" aria-labelledby="title desc">
+  <title id="title">Refined geometric N logo</title>
+  <desc id="desc">Editable SVG version with transparent background, widened upper-right block, and enlarged mark.</desc>
+  <defs>
+    <style>
+      :root {
+        --red: #e50914;
+        --blender-orange: #ea7600;
+      }
+    </style>
+  </defs>
+
+  <g id="logo-mark" transform="matrix(1.6 0 0 1.6 -376.2 -375.9)">
+    <polygon
+      id="center-diagonal"
+      fill="var(--red)"
+      points="329,330 476.667,330 925,868 925,923 694.833,923 329,484"
+    />
+
+    <polygon
+      id="upper-right-block"
+      fill="var(--red)"
+      points="745,330 925,330 925,766 745,550"
+    />
+
+    <polygon
+      id="lower-left-triangle"
+      fill="var(--blender-orange)"
+      points="329,586 329,923 609.833,923"
+    />
+  </g>
+
+  <g id="measurement-guides" display="none" transform="matrix(1.6 0 0 1.6 -376.2 -375.9)" fill="none" stroke="#2f7dff" stroke-width="4" stroke-linecap="round">
+    <line id="lower-gap-guide" x1="469.5" y1="654.6" x2="520.5" y2="593.4" />
+    <line id="upper-gap-guide" x1="785.5" y1="587.4" x2="836.5" y2="526.2" />
+  </g>
+</svg>

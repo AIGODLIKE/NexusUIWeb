@@ -1,0 +1,1 @@
+"""Floating UI example package."""

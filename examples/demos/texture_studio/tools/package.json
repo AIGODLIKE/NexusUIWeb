@@ -1,0 +1,11 @@
+{
+  "name": "texture-studio-tools",
+  "private": true,
+  "scripts": {
+    "build:texture-studio": "node build_renderer.mjs",
+    "check:texture-studio": "node build_renderer.mjs --check"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.5"
+  }
+}

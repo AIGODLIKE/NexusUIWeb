@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="nexus-web-window-transparent" content="true">
+    <link rel="icon" href="data:,">
+    <title>Nexus UI Web · Interaction Lab</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="dashboard" data-nexus-window data-nexus-hit="rounded">
+      <header class="topbar" data-nexus-drag>
+        <div class="brand">
+          <div class="brand-mark">N</div>
+          <div>
+            <h1>Nexus UI Web</h1>
+            <p class="subtle" data-i18n="page.subtitle">Interaction, input, and Blender commands</p>
+          </div>
+        </div>
+        <div class="live" id="live-status" data-state="pending" data-i18n="status.waitingFirstFrame">Waiting for first frame</div>
+      </header>
+
+      <section class="main">
+        <aside class="hero">
+          <div class="badge-wrap">
+            <div class="badge-surface">
+              <img class="badge" id="blender-badge" alt="Blender">
+              <div class="badge-flash" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="hero-copy">
+            <div class="kicker" data-i18n="hero.kicker">Embedded in Blender</div>
+            <div class="hero-title" data-i18n="hero.title">Interaction Lab</div>
+            <p class="hero-text" data-i18n="hero.description">Watch rendering, window, and input signals update in real time. The buttons below add objects to the current scene without replacing existing content.</p>
+          </div>
+        </aside>
+
+        <section class="right">
+          <div class="stage">
+            <div class="component-panel">
+              <div class="panel-title">
+                <span data-i18n="drag.title">Pointer &amp; Drag</span>
+                <span id="drag-status" data-i18n="state.idle">Idle</span>
+              </div>
+              <div class="drag-pad" id="drag-pad" aria-label="Mouse drag target" data-i18n-aria-label="drag.targetAria">
+                <div class="drag-knob" id="drag-knob"></div>
+              </div>
+              <div class="demo-control is-wide">
+                <div class="demo-label" data-i18n="drag.slider">Range Slider</div>
+                <div class="range-row">
+                  <input id="intensity-range" type="range" min="0" max="100" value="64">
+                  <span class="range-value" id="range-value">64</span>
+                </div>
+              </div>
+              <div class="drag-stats">
+                <div class="drag-stat">
+                  <span data-i18n="drag.pointer">Pointer</span>
+                  <strong id="pointer">--</strong>
+                </div>
+                <div class="drag-stat">
+                  <span data-i18n="drag.mode">Mode</span>
+                  <strong id="mode-state" data-i18n="drag.value">Drag</strong>
+                </div>
+                <div class="drag-stat">
+                  <span data-i18n="drag.input">Input</span>
+                  <strong id="input-state" data-i18n="state.idle">Idle</strong>
+                </div>
+              </div>
+            </div>
+            <div class="input-panel keyboard-panel">
+              <div class="keyboard-title">
+                <span data-i18n="keyboard.title">Keyboard Input</span>
+                <span id="keyboard-status" data-i18n="state.ready">Ready</span>
+              </div>
+              <textarea id="text-probe" aria-label="Keyboard input area" data-i18n-aria-label="keyboard.aria" placeholder="Type here to test keyboard input and line wrapping." data-i18n-placeholder="keyboard.placeholder"></textarea>
+            </div>
+          </div>
+
+          <div class="controls">
+            <div class="control ping-cluster">
+              <button id="ping-button" type="button">
+                <span class="button-text-container"><span class="button-text" data-i18n="button.ping">Check Connection</span></span>
+              </button>
+              <div class="counter" id="event-count">0 events</div>
+            </div>
+            <div class="control command-deck">
+              <button type="button" data-command="create_cube">
+                <span class="button-text-container"><span class="button-text" data-i18n="button.cube">Cube</span></span>
+              </button>
+              <button type="button" data-command="create_sphere">
+                <span class="button-text-container"><span class="button-text" data-i18n="button.sphere">Sphere</span></span>
+              </button>
+              <button type="button" data-command="create_text">
+                <span class="button-text-container"><span class="button-text" data-i18n="button.text">Text</span></span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section class="readouts telemetry-strip">
+        <div class="telemetry-item">
+          <div class="readout-label" data-i18n="telemetry.viewport">Viewport</div>
+          <div class="readout-value" id="viewport-size">--</div>
+        </div>
+        <div class="telemetry-item">
+          <div class="readout-label" data-i18n="telemetry.dpr">DPR</div>
+          <div class="readout-value" id="dpr">--</div>
+        </div>
+        <div class="telemetry-item">
+          <div class="readout-label" data-i18n="telemetry.focus">Focus</div>
+          <div class="readout-value" id="focus-state" data-i18n="state.visible">Visible</div>
+        </div>
+        <div class="telemetry-item">
+          <div class="readout-label" data-i18n="telemetry.command">Blender Command</div>
+          <div class="readout-value" id="command-state" data-i18n="state.ready">Ready</div>
+        </div>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

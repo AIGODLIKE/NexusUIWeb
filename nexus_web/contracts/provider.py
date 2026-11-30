@@ -1,0 +1,34 @@
+"""Cross-copy provider wire constants and internal field validation."""
+
+from __future__ import annotations
+
+PROVIDER_REGISTRY_KEY = "provider_registry_v2"
+PROVIDER_REGISTRY_MARKER = "nexus_web.provider_registry"
+PROVIDER_REGISTRY_SCHEMA = 2
+PROVIDER_CAPABILITY_ABI = 5
+PROVIDER_ENDPOINT_ABI = 2
+
+PROVIDER_HAS_NATIVE_RESPONSIBILITIES_OPERATION = "host_has_native_responsibilities"
+PROVIDER_TRANSITION_WAKE_NAMESPACE = "nexus_web.provider"
+PROVIDER_TRANSITION_WAKE_NAME = "transition_wakeup"
+PROVIDER_TRANSITION_WAKE_ABI = 1
+
+
+def require_provider_int_field(data: dict[str, object], field: str) -> int:
+    value = data.get(field)
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise RuntimeError(f"Nexus Web provider field is invalid: {field}.")
+    return value
+
+
+__all__ = [
+    "PROVIDER_CAPABILITY_ABI",
+    "PROVIDER_ENDPOINT_ABI",
+    "PROVIDER_HAS_NATIVE_RESPONSIBILITIES_OPERATION",
+    "PROVIDER_REGISTRY_KEY",
+    "PROVIDER_REGISTRY_MARKER",
+    "PROVIDER_REGISTRY_SCHEMA",
+    "PROVIDER_TRANSITION_WAKE_ABI",
+    "PROVIDER_TRANSITION_WAKE_NAME",
+    "PROVIDER_TRANSITION_WAKE_NAMESPACE",
+]

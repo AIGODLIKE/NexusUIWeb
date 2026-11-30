@@ -1,0 +1,13 @@
+# Frozen verbatim from 7c6f88d4e423b03d84aa7c716358c4caf3e87616:nexus_web/runtime_downloader/worker.py
+def run_worker(job_dir: Path, parent_pid: int) -> int:
+    """Run the single pipeline for one job directory under its worker lock."""
+
+    paths = JobPaths(job_dir)
+    lock = SystemFileLock(paths.worker_lock_path, diagnostics={"pid": os.getpid(), "schema_version": 1})
+    if not lock.acquire(blocking=False):
+        sys.stderr.write(f"worker lock is already held for job {job_dir}; exiting without touching state\n")
+        return _EXIT_LOCK_HELD
+    try:
+        return _run_locked(paths, parent_pid)
+    finally:
+        lock.release()

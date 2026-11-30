@@ -1,0 +1,16 @@
+[project]
+name = "nexus-agent-bridge"
+version = "0.1.0"
+description = "Local AI service and Blender MCP bridge for the Nexus Agent demo."
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp>=3.14.5",
+    "keyring>=25.7,<26",
+    "mcp[cli]>=1.2.0",
+]
+
+[project.scripts]
+nexus-agent-bridge = "agent_bridge.server:main"
+
+[tool.uv]
+package = true

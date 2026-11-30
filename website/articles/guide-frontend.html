@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="../index.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Reuse HTML, CSS, JavaScript, or a frontend build in a local window, then connect Blender actions, state, and file tools as needed."
+    />
+    <meta property="og:title" content="Bring an existing Web UI into Blender · Nexus UI Web" />
+    <meta
+      property="og:description"
+      content="Reuse HTML, CSS, JavaScript, or a frontend build in a local window, then connect Blender actions, state, and file tools as needed."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <title>Bring an existing Web UI into Blender · Nexus UI Web</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <script src="locales/en.js?v=4786d25bffa8d45e"></script>
+    <script src="shared/i18n.js?v=35a2b39a4a8588e2"></script>
+    <script src="shared/theme.js?v=2a200db5ee334c32"></script>
+    <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
+    <link rel="stylesheet" href="shared/site.css?v=f5e603117dfb64b3" />
+    <link rel="stylesheet" href="shared/document.css?v=2350014315fe390b" />
+    <link rel="stylesheet" href="pages/home/home.css?v=47c1ff7c8500a3a0" />
+    <link rel="stylesheet" href="pages/ai/ai.css?v=0cf7dc18c1affe83" />
+    <link rel="stylesheet" href="demos/blender/lab.css?v=e8bfc8c652457863" />
+    <link
+      rel="stylesheet"
+      href="demos/blender/floating.css?v=215a65d338ae5591"
+    />
+    <script src="content/product.js?v=c3d8543af8a3a685" defer></script>
+    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
+    <script src="pages/ai/ai.js?v=a6bc45ac576b3320" defer></script>
+    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script
+      src="content/generated/starter-sources.js?v=cc07a1aeafab1d28"
+      defer
+    ></script>
+    <script
+      src="content/generated/api-sources.js?v=74d1aa6b84cce912"
+      defer
+    ></script>
+    <script src="shared/document.js?v=2354688533131e70" defer></script>
+    <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
+    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
+    <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
+    <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
+    <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
+    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script
+      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      defer
+    ></script>
+    <script src="content/faq/open.js?v=7c98ea03a1864cfe" defer></script>
+    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
+    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
+    <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
+    <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
+    <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
+    <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
+    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
+    <script
+      src="content/guides/architecture.js?v=16e48e1f3adea8c5"
+      defer
+    ></script>
+    <script src="content/guides/security.js?v=76d4cefe6d056104" defer></script>
+    <script src="content/guides/license.js?v=4f8e060aae988802" defer></script>
+    <script src="content/guides/overview.js?v=0522604b58c39ed9" defer></script>
+    <script
+      src="content/guides/requirements.js?v=88e9aaee21f6e711"
+      defer
+    ></script>
+    <script src="content/guides/obtain.js?v=c45e662c6e7b40f4" defer></script>
+    <script src="content/guides/runtime.js?v=60acaa5f5a1860af" defer></script>
+    <script
+      src="content/guides/first-addon.js?v=7f2fd273512e2812"
+      defer
+    ></script>
+    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
+    <script
+      defer
+      src="content/guides/entry-points.js?v=a8420bdca8d6b410"
+    ></script>
+    <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
+    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script
+      defer
+      src="content/guides/transparent.js?v=f7ef7c5272188b14"
+    ></script>
+    <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
+    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script
+      defer
+      src="content/guides/action-state.js?v=5a939c095cea0adf"
+    ></script>
+    <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
+    <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
+    <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
+    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script
+      defer
+      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+    ></script>
+    <script
+      defer
+      src="content/guides/file-export.js?v=0239acfcd60a8ed4"
+    ></script>
+    <script defer src="content/guides/frontend.js?v=aaae7375240275a9"></script>
+    <script
+      defer
+      src="content/guides/page-resources.js?v=b0c532fdfa6739e7"
+    ></script>
+    <script defer src="content/guides/preview.js?v=c17ecde954e195a2"></script>
+    <script defer src="content/guides/develop.js?v=a4d6bc62efc7add8"></script>
+    <script
+      defer
+      src="content/guides/compatibility.js?v=dab56b3b4ba9def4"
+    ></script>
+    <script defer src="content/guides/package.js?v=bcb9e18c7d510767"></script>
+    <script src="shared/search.js?v=ef454037240f246a" defer></script>
+    <script src="demos/blender/renderer.js?v=8bc9c23b21c3c399" defer></script>
+    <script src="demos/blender/floating.js?v=3fc9e10ad24161a5" defer></script>
+    <script src="demos/blender/layout.js?v=4e31297031537782" defer></script>
+    <script
+      src="demos/blender/viewport-controls.js?v=e9ad888fb7bbdbe4"
+      defer
+    ></script>
+    <script src="demos/blender/lab.js?v=a6fbfa77443414ba" defer></script>
+    <script
+      src="pages/home/hero-animation.js?v=4101abb084f79d21"
+      defer
+    ></script>
+    <script src="pages/home/home.js?v=9392c13e1e6ddce0" defer></script>
+    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
+    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
+    <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
+    <script src="app.js?v=1a510e45a8f589d5" defer></script>
+  </head>
+  <body data-route="/guide/frontend" data-page="article">
+    <a class="skip" href="articles/guide-frontend.html#main" data-site-zh="跳到正文">Skip to content</a>
+    <div id="copy-status" class="sr-only" role="status"></div>
+    <dialog id="support-dialog" aria-labelledby="support-title">
+      <div class="support-card">
+        <form method="dialog">
+          <button class="support-close" aria-label="Close " data-site-zh-aria-label="关闭" autofocus>×</button>
+        </form>
+        <div class="support-mark" aria-hidden="true">♥︎</div>
+        <h2 id="support-title" data-site-zh="赞助 Blender">Support Blender</h2>
+        <div class="support-message">
+          <p lang="zh-CN" translate="no">虽然我们也在面临生存的挑战，但我们希望你能将这份慷慨捐赠给Blender官方。</p>
+          <p lang="en" translate="no">Although we ourselves are also struggling to survive, we hope you can donate this generous contribution to the official Blender (Foundation).</p>
+        </div>
+        <a class="support-link" href="https://fund.blender.org/donate-once/" target="_blank" rel="noopener">
+          <span data-site-zh="前往 Blender 官方捐赠页">Donate to the Blender Foundation</span><span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </dialog>
+    <aside class="site-sidebar" id="site-sidebar" aria-label="Site navigation" data-site-zh-aria-label="网站目录">
+      <div class="sidebar-head">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        ><button
+          id="close-menu"
+          class="mobile-only icon-button"
+          aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+         data-site-zh="
+          关闭
+        ">
+          Close
+        </button>
+      </div>
+      <div class="directory-search">
+        <label for="directory-query" data-site-zh="搜索文档">Search docs</label><input
+          id="directory-query"
+          type="search"
+          aria-label="Search docs" data-site-zh-aria-label="搜索文档"
+          placeholder="Search articles, APIs, problems…" data-site-zh-placeholder="搜索正文、接口、问题…"
+          autocomplete="off"
+          aria-controls="search-results"
+          maxlength="160"
+        />
+        <div id="search-status" class="sr-only" role="status"></div>
+      </div>
+      <div class="sidebar-scroll" id="sidebar-scroll">
+        <div id="search-results" hidden></div>
+        <div id="browse-tree">
+          <nav aria-label="Main navigation" data-site-zh-aria-label="主导航" id="site-navigation"></nav>
+          <div id="topic-tree"></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <a href="#/map" data-site-zh="全部目录 ↗">All topics ↗</a>
+        <button type="button" class="language-switch" data-language-switch data-site-zh="
+          中文
+        ">
+          中文
+        </button>
+        <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+          <button
+            class="theme-toggle"
+            type="button"
+            role="switch"
+            aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+            aria-checked="false"
+            data-theme-toggle
+          >
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              /></svg
+            ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+              /></svg
+            ><span class="theme-thumb" aria-hidden="true"></span></button
+          ><button
+            class="theme-auto"
+            type="button"
+            aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+            aria-pressed="true"
+            data-theme-auto
+            title="Use system theme" data-site-zh-title="跟随系统主题"
+           data-site-zh="
+            自动
+          ">
+            Auto
+          </button>
+        </div>
+      </div>
+    </aside>
+    <button
+      class="menu-backdrop"
+      id="menu-backdrop"
+      aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+      hidden
+      tabindex="-1"
+    ></button>
+    <div class="page-shell" id="page-shell">
+      <header class="home-header" id="home-header" hidden>
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        >
+        <nav aria-label="Home navigation" data-site-zh-aria-label="首页导航">
+          <a class="nav-start" href="#/home?at=web-to-blender" data-site-zh="迁入 Web 界面">Bring your Web UI</a>
+          <a href="#/home?at=experience" data-site-zh="交互演示">Interactive demos</a>
+          <a href="#/guide" data-site-zh="使用指南">User guide</a>
+          <a href="#/api" data-site-zh="接口参考">API reference</a>
+          <a href="#/faq" data-site-zh="常见问题">FAQ</a>
+          <a class="home-search" href="#/guide?search=1" data-site-zh="搜索文档">Search docs</a>
+        </nav>
+        <div class="home-controls">
+          <button type="button" class="language-switch" data-language-switch data-site-zh="
+            中文
+          ">
+            中文
+          </button>
+          <button type="button" id="ai-content-switch" class="ai-switch" role="switch"
+            aria-label="Show AI content" data-site-zh-aria-label="显示 AI 内容" aria-checked="false" title="Open the AI guide" data-site-zh-title="查看 AI 导览">
+            <span class="ai-mark" aria-hidden="true">AI</span>
+          </button>
+          <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+            <button
+              class="theme-toggle"
+              type="button"
+              role="switch"
+              aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+              aria-checked="false"
+              data-theme-toggle
+            >
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path
+                  d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                /></svg
+              ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                /></svg
+              ><span class="theme-thumb" aria-hidden="true"></span></button
+            ><button
+              class="theme-auto"
+              type="button"
+              aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+              aria-pressed="true"
+              data-theme-auto
+              title="Use system theme" data-site-zh-title="跟随系统主题"
+             data-site-zh="
+              自动
+            ">
+              Auto
+            </button>
+          </div>
+        </div>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <header class="review-bar">
+        <button
+          id="open-menu"
+          class="mobile-only icon-button"
+          aria-expanded="false"
+          aria-controls="site-sidebar"
+         data-site-zh="
+          ☰ 目录">
+          ☰ Contents</button><button
+          type="button"
+          class="language-switch mobile-only"
+          data-language-switch
+         data-site-zh="
+          中文">
+          中文</button><strong id="review-section" data-site-zh="中文文档">Documentation</strong><span data-site-zh="使用文档">Documentation</span>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
+      <div class="workspace">
+        <main id="main" tabindex="-1"><div class="wrap doc-layout reading-sample"><article>
+      <div class="crumb"><a href="articles/index.html#guide">User guide</a><span>/</span>Frontend development and delivery</div>
+      <div class="article-meta"><span class="sample-badge">User guide</span><span>Applies to  0.2.3</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
+      <h1 id="article-title">Bring an existing Web UI into Blender</h1><p class="article-lead">Reuse HTML, CSS, JavaScript, or a frontend build in a local window, then connect Blender actions, state, and file tools as needed.</p>
+      <section class="article-section">
+        <h2 id="choose" aria-label="Bring an existing web interface into Blender">Bring an existing web interface into Blender<a class="chapter-link" href="articles/guide-frontend.html#choose" aria-label="Bring an existing web interface into Blender section link">#</a></h2>
+        <p>
+          Reuse your HTML, CSS and JavaScript, or keep the components and build workflow of a React, Vue or Svelte project. Package the browser-ready static output with your add-on and connect the Blender features you need. Your web interface runs inside Blender without rewriting its layout as native panels.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Interface development routes"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Route</th>
+                <th>Requirements</th>
+                <th>Deliverables</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Plain HTML, CSS, and JavaScript</td>
+                <td>Small tools or existing static pages</td>
+                <td>Directly loadable page files.</td>
+              </tr>
+              <tr>
+                <td>Runnable third-party distribution files</td>
+                <td>A real browser-ready entry provided upstream</td>
+                <td>Pinned scripts, styles, and supporting assets.</td>
+              </tr>
+              <tr>
+                <td>Frontend project build</td>
+                <td>Existing framework projects or bundled components</td>
+                <td>Built static pages, with editable source retained for maintenance.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Small tools can use plain web files, while existing projects keep their current toolchain. The page handles layout, styling and components; your add-on's Python handles Blender operations. Connect the two where needed.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="migrate" aria-label="Three steps to bring your page into Blender">Three steps to bring your page into Blender<a class="chapter-link" href="articles/guide-frontend.html#migrate" aria-label="Three steps to bring your page into Blender section link">#</a></h2>
+        <ol class="article-steps">
+          <li>
+            <strong>Prepare the page.</strong>
+            Keep the HTML, CSS, JavaScript and assets of a plain web page. For React, Vue and similar projects, create a production build and include index.html with the files it references. Reuse your existing components, themes and interactions.
+          </li>
+          <li>
+            <strong>Open it in Blender.</strong>
+            Embed the nexus_web framework in your add-on, bind the page's resource root, declare the entry with web.local_app("index.html"), and open it using web.window and your add-on handle. A Vite dist directory can be the resource root directly. If the page sits in a subdirectory of a wider resource root, set base: "./" so built assets resolve relative to the entry page.
+          </li>
+          <li>
+            <strong>Connect the features you need.</strong>
+            Keep the page's buttons and components. Connect operations that need Blender to registered Python actions, then use state subscriptions to bring scene data back to the interface. Ordinary web interactions continue to run in the frontend.
+          </li>
+        </ol>
+        <p>
+          For a minimal add-on and its full lifecycle, see <a href="articles/guide-first-addon.html">Build your first add-on</a>; for an existing add-on, follow <a href="articles/guide-integrate.html">Integrate into an existing add-on</a> to add web windows step by step. You can complete the entire workflow by writing code directly.
+        </p>
+        <p>
+          This workflow reuses frontend pages and build output that can run locally. The Blender bridge is available only to the add-on's trusted local pages; remote URLs and development-server pages do not automatically gain control of Blender. Features that rely on server rendering, databases or online APIs still need their backend and network access.
+        </p>
+        <p>Before migrating a page with sign-in, check whether its provider permits embedded-browser authorization. Ordinary web popups do not inherit the main window’s Blender communication or resource capabilities; providers such as Google may also prohibit embedded authorization. If system-browser sign-in is needed, the add-on author must design authorization and result delivery separately. Do not assume the existing popup flow can migrate unchanged. See <a href="articles/guide-page-resources.html#navigation">Page capabilities and Navigation boundaries</a>. </p>
+      </section>
+      <section class="article-section">
+        <h2 id="extend" aria-label="Extend your tools with existing web components">Extend your tools with existing web components<a class="chapter-link" href="articles/guide-frontend.html#extend" aria-label="Extend your tools with existing web components section link">#</a></h2>
+        <p>
+          Component libraries provide the interface; your add-on provides the functionality. Keep your existing tables, charts, forms, node editors or canvas libraries, and connect them to scenes, files and custom operations through the public APIs.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Combining web components with Blender features"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Existing web capability</th>
+                <th>What you can build in Blender</th>
+                <th>How to connect it</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Tables, search and filters</td>
+                <td>Object lists, asset catalogs and batch-operation panels</td>
+                <td>Subscribe to data published by the add-on and connect buttons to registered Python actions.</td>
+              </tr>
+              <tr>
+                <td>Forms, sliders and charts</td>
+                <td>Parameter panels, scene statistics and task progress</td>
+                <td>Submit input through actions and update the display from state snapshots. Use the dedicated undo API for interactive transforms.</td>
+              </tr>
+              <tr>
+                <td>Canvas and image-editing components</td>
+                <td>Texture workspaces, asset organization and image import/export</td>
+                <td>Use resource and file APIs to receive assets and save results, with adapters that follow the component's data model.</td>
+              </tr>
+              <tr>
+                <td>Node editors and custom interactions</td>
+                <td>Your own workflow editors and specialist tool interfaces</td>
+                <td>Implement the data and operation mapping in Python; web nodes do not automatically become Blender nodes.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          These are ideas you can combine in your own tools. Follow <a href="articles/guide-action-state.html">Actions and state tutorial</a> to connect your functionality. For React, Vue and Svelte state adapters and the Fabric.js resource adapter, see <a href="articles/api-api-adapters.html">Frontend adapters and existing helpers</a>. Supply third-party libraries in your project and check the versions and licenses you use.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="assets" aria-label="Include all page resources">Include all page resources<a class="chapter-link" href="articles/guide-frontend.html#assets" aria-label="Include all page resources section link">#</a></h2>
+        <ol class="article-steps">
+          <li>
+            Verify official entry points, versions, dependencies, and licenses. Do not guess global-script availability from a library name.
+          </li>
+          <li>Bundle the required fonts, icons, images, and assets referenced by CSS with the page as local files.</li>
+          <li>
+            Use relative local paths and configure build asset bases for the deployment location.
+          </li>
+          <li>
+            Libraries handle their own controls; retain host dragging, transparent hit regions, and closing in the shell.
+          </li>
+          <li>Open dropdowns, dialogs, and overlays to check hidden content actually loads.</li>
+        </ol>
+      </section>
+      <section class="article-section">
+        <h2 id="structure" aria-label="Separate development source from shipped files">Separate development source from shipped files<a class="chapter-link" href="articles/guide-frontend.html#structure" aria-label="Separate development source from shipped files section link">#</a></h2>
+        <p>
+          Keep source, dependency manifests, lockfiles, and build configuration for maintenance. Ship only necessary static runtime output. Edit source and rebuild instead of maintaining minified-file edits. Recheck manifests when filenames include content hashes.
+        </p>
+        <p>
+          Use existing adapters for Vue, React, Svelte, or Fabric.js as needed. Adapters neither install third-party libraries nor replace resource-script ordering. See <a href="articles/api-api-adapters.html">Frontend adapters and existing helpers</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="shell" aria-label="Keep closing independent of application initialization">Keep closing independent of application initialization<a class="chapter-link" href="articles/guide-frontend.html#shell" aria-label="Keep closing independent of application initialization section link">#</a></h2>
+        <p>
+          Put essential host operations such as closing in a separate external script so initialization failures do not trap users. Retain window, drag, and exclusion markers. Exclude dragging on custom component hosts using Shadow DOM.
+        </p>
+        <p>
+          Local pages prohibit inline JavaScript and onclick-style attributes. Classic scripts and ES modules are supported. Bare package imports need build resolution before delivery.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="verify" aria-label="Check the actual page after building">Check the actual page after building<a class="chapter-link" href="articles/guide-frontend.html#verify" aria-label="Check the actual page after building section link">#</a></h2>
+        <ul class="check-list">
+          <li>Open the final output with complete styles, fonts, and images.</li>
+          <li>Resource URLs do not point to a developer's absolute paths or development server.</li>
+          <li>Keep Chinese font fallbacks and prevent excessive text overflow.</li>
+          <li>Check actions and input in the real local window; browser previews check only the page.</li>
+        </ul>
+        <p>
+          Read next: <a href="articles/guide-page-resources.html">Page resource restrictions</a> and <a href="articles/guide-package.html">Packaging and delivery</a>.
+        </p>
+      </section>
+      <div class="pager"><a href="articles/index.html#guide">← All topics</a> <a href="articles/index.html">All topics →</a></div>
+      <p class="article-directory"><a href="articles/index.html#guide">Back to User guide</a> · <a href="articles/index.html">All topics</a></p>
+    </article></div></main>
+        <aside id="page-toc" class="page-toc" aria-label="On this page" data-site-zh-aria-label="本页目录"></aside>
+      </div>
+      <footer>
+        <a href="articles/index.html" data-site-zh="文章索引">Article index</a>
+        <p>
+          Nexus UI Web <span data-site-zh="复用 Web 界面，扩展 Blender 工作流。">Reuse your Web UI. Extend your Blender workflow.</span>
+        </p>
+        <div>
+          <a href="#/guide/license" data-site-zh="许可与第三方归属">Licensing and third-party attribution</a><a href="#/guide/architecture" data-site-zh="深入原理">How it works</a><a href="#/map" data-site-zh="全部目录">All topics</a><a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/website" data-site-zh="网站源码">Website source</a>
+        </div>
+      </footer>
+    </div>
+    <noscript
+       data-site-zh="切换语言、搜索和交互演示需要启用 JavaScript。">Enable JavaScript to switch languages, search, and use the interactive demos.</noscript>
+  </body>
+</html>

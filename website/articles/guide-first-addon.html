@@ -1,0 +1,2433 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="../index.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Start from the complete template and build a web interface that opens, responds, and closes correctly."
+    />
+    <meta property="og:title" content="Build your first add-on · Nexus UI Web" />
+    <meta
+      property="og:description"
+      content="Start from the complete template and build a web interface that opens, responds, and closes correctly."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <title>Build your first add-on · Nexus UI Web</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <script src="locales/en.js?v=4786d25bffa8d45e"></script>
+    <script src="shared/i18n.js?v=35a2b39a4a8588e2"></script>
+    <script src="shared/theme.js?v=2a200db5ee334c32"></script>
+    <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
+    <link rel="stylesheet" href="shared/site.css?v=f5e603117dfb64b3" />
+    <link rel="stylesheet" href="shared/document.css?v=2350014315fe390b" />
+    <link rel="stylesheet" href="pages/home/home.css?v=47c1ff7c8500a3a0" />
+    <link rel="stylesheet" href="pages/ai/ai.css?v=0cf7dc18c1affe83" />
+    <link rel="stylesheet" href="demos/blender/lab.css?v=e8bfc8c652457863" />
+    <link
+      rel="stylesheet"
+      href="demos/blender/floating.css?v=215a65d338ae5591"
+    />
+    <script src="content/product.js?v=c3d8543af8a3a685" defer></script>
+    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
+    <script src="pages/ai/ai.js?v=a6bc45ac576b3320" defer></script>
+    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script
+      src="content/generated/starter-sources.js?v=cc07a1aeafab1d28"
+      defer
+    ></script>
+    <script
+      src="content/generated/api-sources.js?v=74d1aa6b84cce912"
+      defer
+    ></script>
+    <script src="shared/document.js?v=2354688533131e70" defer></script>
+    <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
+    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
+    <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
+    <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
+    <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
+    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script
+      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      defer
+    ></script>
+    <script src="content/faq/open.js?v=7c98ea03a1864cfe" defer></script>
+    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
+    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
+    <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
+    <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
+    <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
+    <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
+    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
+    <script
+      src="content/guides/architecture.js?v=16e48e1f3adea8c5"
+      defer
+    ></script>
+    <script src="content/guides/security.js?v=76d4cefe6d056104" defer></script>
+    <script src="content/guides/license.js?v=4f8e060aae988802" defer></script>
+    <script src="content/guides/overview.js?v=0522604b58c39ed9" defer></script>
+    <script
+      src="content/guides/requirements.js?v=88e9aaee21f6e711"
+      defer
+    ></script>
+    <script src="content/guides/obtain.js?v=c45e662c6e7b40f4" defer></script>
+    <script src="content/guides/runtime.js?v=60acaa5f5a1860af" defer></script>
+    <script
+      src="content/guides/first-addon.js?v=7f2fd273512e2812"
+      defer
+    ></script>
+    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
+    <script
+      defer
+      src="content/guides/entry-points.js?v=a8420bdca8d6b410"
+    ></script>
+    <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
+    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script
+      defer
+      src="content/guides/transparent.js?v=f7ef7c5272188b14"
+    ></script>
+    <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
+    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script
+      defer
+      src="content/guides/action-state.js?v=5a939c095cea0adf"
+    ></script>
+    <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
+    <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
+    <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
+    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script
+      defer
+      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+    ></script>
+    <script
+      defer
+      src="content/guides/file-export.js?v=0239acfcd60a8ed4"
+    ></script>
+    <script defer src="content/guides/frontend.js?v=aaae7375240275a9"></script>
+    <script
+      defer
+      src="content/guides/page-resources.js?v=b0c532fdfa6739e7"
+    ></script>
+    <script defer src="content/guides/preview.js?v=c17ecde954e195a2"></script>
+    <script defer src="content/guides/develop.js?v=a4d6bc62efc7add8"></script>
+    <script
+      defer
+      src="content/guides/compatibility.js?v=dab56b3b4ba9def4"
+    ></script>
+    <script defer src="content/guides/package.js?v=bcb9e18c7d510767"></script>
+    <script src="shared/search.js?v=ef454037240f246a" defer></script>
+    <script src="demos/blender/renderer.js?v=8bc9c23b21c3c399" defer></script>
+    <script src="demos/blender/floating.js?v=3fc9e10ad24161a5" defer></script>
+    <script src="demos/blender/layout.js?v=4e31297031537782" defer></script>
+    <script
+      src="demos/blender/viewport-controls.js?v=e9ad888fb7bbdbe4"
+      defer
+    ></script>
+    <script src="demos/blender/lab.js?v=a6fbfa77443414ba" defer></script>
+    <script
+      src="pages/home/hero-animation.js?v=4101abb084f79d21"
+      defer
+    ></script>
+    <script src="pages/home/home.js?v=9392c13e1e6ddce0" defer></script>
+    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
+    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
+    <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
+    <script src="app.js?v=1a510e45a8f589d5" defer></script>
+  </head>
+  <body data-route="/guide/first-addon" data-page="article">
+    <a class="skip" href="articles/guide-first-addon.html#main" data-site-zh="跳到正文">Skip to content</a>
+    <div id="copy-status" class="sr-only" role="status"></div>
+    <dialog id="support-dialog" aria-labelledby="support-title">
+      <div class="support-card">
+        <form method="dialog">
+          <button class="support-close" aria-label="Close " data-site-zh-aria-label="关闭" autofocus>×</button>
+        </form>
+        <div class="support-mark" aria-hidden="true">♥︎</div>
+        <h2 id="support-title" data-site-zh="赞助 Blender">Support Blender</h2>
+        <div class="support-message">
+          <p lang="zh-CN" translate="no">虽然我们也在面临生存的挑战，但我们希望你能将这份慷慨捐赠给Blender官方。</p>
+          <p lang="en" translate="no">Although we ourselves are also struggling to survive, we hope you can donate this generous contribution to the official Blender (Foundation).</p>
+        </div>
+        <a class="support-link" href="https://fund.blender.org/donate-once/" target="_blank" rel="noopener">
+          <span data-site-zh="前往 Blender 官方捐赠页">Donate to the Blender Foundation</span><span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </dialog>
+    <aside class="site-sidebar" id="site-sidebar" aria-label="Site navigation" data-site-zh-aria-label="网站目录">
+      <div class="sidebar-head">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        ><button
+          id="close-menu"
+          class="mobile-only icon-button"
+          aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+         data-site-zh="
+          关闭
+        ">
+          Close
+        </button>
+      </div>
+      <div class="directory-search">
+        <label for="directory-query" data-site-zh="搜索文档">Search docs</label><input
+          id="directory-query"
+          type="search"
+          aria-label="Search docs" data-site-zh-aria-label="搜索文档"
+          placeholder="Search articles, APIs, problems…" data-site-zh-placeholder="搜索正文、接口、问题…"
+          autocomplete="off"
+          aria-controls="search-results"
+          maxlength="160"
+        />
+        <div id="search-status" class="sr-only" role="status"></div>
+      </div>
+      <div class="sidebar-scroll" id="sidebar-scroll">
+        <div id="search-results" hidden></div>
+        <div id="browse-tree">
+          <nav aria-label="Main navigation" data-site-zh-aria-label="主导航" id="site-navigation"></nav>
+          <div id="topic-tree"></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <a href="#/map" data-site-zh="全部目录 ↗">All topics ↗</a>
+        <button type="button" class="language-switch" data-language-switch data-site-zh="
+          中文
+        ">
+          中文
+        </button>
+        <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+          <button
+            class="theme-toggle"
+            type="button"
+            role="switch"
+            aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+            aria-checked="false"
+            data-theme-toggle
+          >
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              /></svg
+            ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+              /></svg
+            ><span class="theme-thumb" aria-hidden="true"></span></button
+          ><button
+            class="theme-auto"
+            type="button"
+            aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+            aria-pressed="true"
+            data-theme-auto
+            title="Use system theme" data-site-zh-title="跟随系统主题"
+           data-site-zh="
+            自动
+          ">
+            Auto
+          </button>
+        </div>
+      </div>
+    </aside>
+    <button
+      class="menu-backdrop"
+      id="menu-backdrop"
+      aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+      hidden
+      tabindex="-1"
+    ></button>
+    <div class="page-shell" id="page-shell">
+      <header class="home-header" id="home-header" hidden>
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        >
+        <nav aria-label="Home navigation" data-site-zh-aria-label="首页导航">
+          <a class="nav-start" href="#/home?at=web-to-blender" data-site-zh="迁入 Web 界面">Bring your Web UI</a>
+          <a href="#/home?at=experience" data-site-zh="交互演示">Interactive demos</a>
+          <a href="#/guide" data-site-zh="使用指南">User guide</a>
+          <a href="#/api" data-site-zh="接口参考">API reference</a>
+          <a href="#/faq" data-site-zh="常见问题">FAQ</a>
+          <a class="home-search" href="#/guide?search=1" data-site-zh="搜索文档">Search docs</a>
+        </nav>
+        <div class="home-controls">
+          <button type="button" class="language-switch" data-language-switch data-site-zh="
+            中文
+          ">
+            中文
+          </button>
+          <button type="button" id="ai-content-switch" class="ai-switch" role="switch"
+            aria-label="Show AI content" data-site-zh-aria-label="显示 AI 内容" aria-checked="false" title="Open the AI guide" data-site-zh-title="查看 AI 导览">
+            <span class="ai-mark" aria-hidden="true">AI</span>
+          </button>
+          <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+            <button
+              class="theme-toggle"
+              type="button"
+              role="switch"
+              aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+              aria-checked="false"
+              data-theme-toggle
+            >
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path
+                  d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                /></svg
+              ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                /></svg
+              ><span class="theme-thumb" aria-hidden="true"></span></button
+            ><button
+              class="theme-auto"
+              type="button"
+              aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+              aria-pressed="true"
+              data-theme-auto
+              title="Use system theme" data-site-zh-title="跟随系统主题"
+             data-site-zh="
+              自动
+            ">
+              Auto
+            </button>
+          </div>
+        </div>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <header class="review-bar">
+        <button
+          id="open-menu"
+          class="mobile-only icon-button"
+          aria-expanded="false"
+          aria-controls="site-sidebar"
+         data-site-zh="
+          ☰ 目录">
+          ☰ Contents</button><button
+          type="button"
+          class="language-switch mobile-only"
+          data-language-switch
+         data-site-zh="
+          中文">
+          中文</button><strong id="review-section" data-site-zh="中文文档">Documentation</strong><span data-site-zh="使用文档">Documentation</span>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
+      <div class="workspace">
+        <main id="main" tabindex="-1"><div class="wrap doc-layout reading-sample"><article>
+      <div class="crumb"><a href="articles/index.html#guide">User guide</a><span>/</span>Getting started</div>
+      <div class="article-meta"><span class="sample-badge">User guide</span><span>Applies to  0.2.3</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
+      <h1 id="article-title">Build your first add-on</h1><p class="article-lead">Start from the complete template and build a web interface that opens, responds, and closes correctly.</p>
+
+      <div class="article-path">
+        <span>Prepare the template</span><i aria-hidden="true">→</i><span>Declare the window</span
+        ><i aria-hidden="true">→</i><span>Connect an action</span
+        ><i aria-hidden="true">→</i><span>Check the result</span>
+      </div>
+      <aside class="callout">
+        <span class="callout-symbol" aria-hidden="true">i</span>
+        <div>
+          <strong>Obtain matching source before building</strong>
+          <p>
+            The project’s GitHub repository contains the framework source, official examples, and starter template.
+            Use the template and framework from the same version for this tutorial. The template files are listed at the end for reference.
+          </p>
+        </div>
+      </aside>
+
+      <section class="article-section">
+        <h2 id="outcome" aria-label="What you will build">What you will build<a class="chapter-link" href="articles/guide-first-addon.html#outcome" aria-label="What you will build section link">#</a></h2>
+        <p>
+          Start with a small tool: open a web window in Blender, click a button, read the current scene name, object count, and frame, and display them in the interface.
+        </p>
+        <div
+          class="learning-diagram"
+          role="img"
+          aria-label="Workflow: a page button sends an action, Python reads the scene, and the page displays the result."
+        >
+          <div>
+            <span>Your web page</span><strong>Click a button</strong
+            ><small>Send an action</small>
+          </div>
+          <b aria-hidden="true">→</b>
+          <div>
+            <span>Blender add-on</span><strong>Read scene</strong
+            ><small>Python performs the work</small>
+          </div>
+          <b aria-hidden="true">→</b>
+          <div>
+            <span>Your web page</span><strong>Show results</strong
+            ><small>Display returned data</small>
+          </div>
+        </div>
+        <p class="figure-caption">
+          Illustrative workflow. The demo does not connect to Blender on your computer.
+        </p>
+        <p>
+          The example only reads the scene and needs no complex application logic. It introduces how windows, pages, and Python work together before you add features.
+        </p>
+      </section>
+
+      <section class="article-section">
+        <h2 id="requirements" aria-label="Prepare three things">Prepare three things<a class="chapter-link" href="articles/guide-first-addon.html#requirements" aria-label="Prepare three things section link">#</a></h2>
+        <p>
+          Add-on source contains the pages and logic you edit. Runtime components run those pages in Blender. Keep the two distinct.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          aria-label="Materials comparison table; scroll horizontally"
+          tabindex="0"
+        >
+          <table>
+            <caption>
+              Materials needed before running
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Prepare materials</th>
+                <th scope="col">Purpose</th>
+                <th scope="col">What to confirm</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Blender</th>
+                <td>Hosts the add-on and web windows</td>
+                <td>
+                  Current minimum version:
+                  5.0.0; runtime platforms:
+                  Apple silicon Mac · Windows x64. Runtime components are not currently available for Intel Macs or Linux. <a href="articles/guide-requirements.html">View requirements →</a>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Starter template and framework</th>
+                <td>Complete integration structure</td>
+                <td>Target your own add-on and copy only manifest-permitted framework files.</td>
+              </tr>
+              <tr>
+                <th scope="row">Matching runtime components</th>
+                <td>Local web execution</td>
+                <td>Installed separately via the download card or a local ZIP.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="article-section">
+        <h2 id="prepare" aria-label="01 · Prepare your add-on directory">01 · Prepare your add-on directory<a class="chapter-link" href="articles/guide-first-addon.html#prepare" aria-label="01 · Prepare your add-on directory section link">#</a></h2>
+        <p>
+          Start from the complete template at
+          <a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/skill/nexus-ui-web/assets/plugin-template"><code>plugin-template/</code></a>. Copy it to a new add-on directory, then use the matching copy tool and template manifest to add
+          <code>nexus_web/</code>.
+        </p>
+        <p>
+          If unsure what to include, read <a href="articles/guide-obtain.html">Obtain the framework and prepare your environment</a>. Otherwise continue below.
+        </p>
+        <figure class="code-block"><figcaption><span>Add-on directory</span><div><span class="code-language">Plain text</span><button type="button" data-copy="sample-code-1" aria-label="Copy Add-on directory">Copy </button></div></figcaption><pre tabindex="0" aria-label="Add-on directory"><code id="sample-code-1">my_addon/
+├── blender_manifest.toml
+├── __init__.py
+├── LICENSE
+├── NOTICE.md
+├── nexus_web/
+└── web/
+    ├── index.html
+    ├── style.css
+    ├── host.js
+    └── app.js</code></pre></figure>
+        <ol class="article-steps">
+          <li>
+            Find
+            <code>plugin-template/</code
+            > in the repository and copy the entire directory outside it, for example to
+            <code>my_addon/</code>. Do not overwrite an existing add-on.
+          </li>
+          <li>
+            Replace names consistently according to the table. Limit folder-wide replacement to the new add-on's code and display text, excluding copyright/license notices. Do not alter the original template.
+          </li>
+          <li>
+            Find copy_framework.py in the source tree. Open a terminal in its scripts folder and run the command below.
+          </li>
+        </ol>
+        <figure class="code-block"><figcaption><span>Copy the framework · Terminal command</span><div><span class="code-language">shell</span><button type="button" data-copy="sample-code-2" aria-label="Copy Copy the framework · Terminal command">Copy </button></div></figcaption><pre tabindex="0" aria-label="Copy the framework · Terminal command"><code id="sample-code-2">python3 copy_framework.py --source &quot;../../../nexus_web&quot; --target &quot;../../../../my_addon&quot;</code></pre></figure>
+        <p>
+          The example puts your add-on beside the repository. For another location, replace
+          <code>../../../../my_addon</code>  with the actual path. Requires Python 3.11 or later. Copies framework files according to the template manifest and refuses to overwrite an existing framework directory.
+        </p>
+        <p>
+          Preserve template copyright and licenses when renaming. Add your authorship for new code without replacing existing attribution.
+        </p>
+        <p>
+          <code>__init__.py</code>  handles registration, entry points, and Python logic; <code
+            >web/</code
+          >
+           contains the page; <code>nexus_web/</code>  is the embedded framework.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          aria-label="Template renaming table; scroll horizontally"
+          tabindex="0"
+        >
+          <table>
+            <caption>
+              Names to keep consistent after copying
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Change</th>
+                <th scope="col">Location</th>
+                <th scope="col">Rule</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Add-on identity</th>
+                <td>Directory, manifest, Python</td>
+                <td>
+                  Replace  <code>nexus_starter</code>  with
+                  <code>my_addon</code> and the class prefix
+                  <code>NEXUS_STARTER</code>  with  <code>MY_ADDON</code>.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Action name</th>
+                <td>Python registration and page call</td>
+                <td>
+                  Change both occurrences of  <code>plugin.nexus_starter.scene_info</code>  consistently to
+                  <code>plugin.my_addon.scene_info</code>.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Display names and attribution</th>
+                <td>Manifest, panel, window</td>
+                <td>
+                  Replace  <code>Nexus Starter</code> Use My First Tool as the display name and replace the manifest's
+                  <code>Your Name</code>
+                   with the actual maintainer. You can label the window button Open / Close Tool and the page button Read Scene Info.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <aside class="callout caution">
+          <span class="callout-symbol" aria-hidden="true">!</span>
+          <div>
+            <strong>Copy precisely the required scope</strong>
+            <p>
+              Use the manifest-driven copy tool, not the entire repository. Official examples are references; their internal helpers, runtime components, and local caches are not framework copy targets.
+            </p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="article-section">
+        <h2 id="window" aria-label="02 · Declare your first window">02 · Declare your first window<a class="chapter-link" href="articles/guide-first-addon.html#window" aria-label="02 · Declare your first window section link">#</a></h2>
+        <p>
+          The template supports Apple silicon Macs and Windows x64 with Blender 5.0.0 or later. Describe how your add-on uses the network, files, and clipboard. Keep the framework and template copyright notices. Enter your own maintainer and contact details and leave unknown URLs blank.
+        </p>
+        <p>
+          Declare page, title, size, and placement in Python. Replace the matching configuration inside the template's existing opening operation with this fragment.
+        </p>
+        <figure class="code-block"><figcaption><span>Configure the window in Python</span><div><span class="code-language">python</span><button type="button" data-copy="sample-code-3" aria-label="Copy Configure the window in Python">Copy </button></div></figcaption><pre tabindex="0" aria-label="Configure the window in Python"><code id="sample-code-3">spec = web.window(
+    web.local_app(<span class="syntax-string">&quot;web/index.html&quot;</span>),
+    title=<span class="syntax-string">&quot;我的第一个工具&quot;</span>,
+    size=web.window_size((<span class="syntax-number">640</span>, <span class="syntax-number">420</span>)),
+    placement=web.window_placement(<span class="syntax-string">&quot;center&quot;</span>),
+    transparent=<span class="syntax-keyword">True</span>,
+)</code></pre></figure>
+        <p>
+          This uses
+          <code>web.local_app</code>
+           to load a local page. Paths are relative to the binding's resource root, which the template sets to the add-on directory.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          aria-label="Window configuration table; scroll horizontally"
+          tabindex="0"
+        >
+          <table>
+            <caption>
+              What each option controls
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Option</th>
+                <th scope="col">Example</th>
+                <th scope="col">Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><code>local_app</code></th>
+                <td><code>web/index.html</code></td>
+                <td>Specifies the local entry page.</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>size</code></th>
+                <td><code>(640, 420)</code></td>
+                <td>Declares width and height.</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>placement</code></th>
+                <td><code>center</code></td>
+                <td>Declares initial placement.</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>transparent</code></th>
+                <td><code>True</code></td>
+                <td>Enables transparency alongside page shape and drag markers.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <aside class="callout">
+          <span class="callout-symbol" aria-hidden="true">i</span>
+          <div>
+            <strong>Declaring a window does not open it</strong>
+            <p>
+              Keep registration, lazy binding, open/close, errors, and disposal from the template. User actions trigger windows. Copying configuration does not replace integration.
+            </p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="article-section">
+        <h2 id="actions" aria-label="03 · Call Python from a page button">03 · Call Python from a page button<a class="chapter-link" href="articles/guide-first-addon.html#actions" aria-label="03 · Call Python from a page button section link">#</a></h2>
+        <p>
+          The template already registers a scene-information action. The page obtains its bridge through
+          <code>window.acquireNexusWebUI()</code>
+           and calls the exact same action name.
+        </p>
+        <p>
+          These explanatory snippets retain original action names for comparison with complete source below. After renaming, use
+          <code>plugin.my_addon.scene_info</code> in your files rather than restoring the original name.
+        </p>
+        <figure class="code-block"><figcaption><span>Read the scene from JavaScript</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-4" aria-label="Copy Read the scene from JavaScript">Copy </button></div></figcaption><pre tabindex="0" aria-label="Read the scene from JavaScript"><code id="sample-code-4"><span class="syntax-keyword">const</span> button = document.getElementById(<span class="syntax-string">&quot;scene-info&quot;</span>);
+<span class="syntax-keyword">const</span> output = document.getElementById(<span class="syntax-string">&quot;output&quot;</span>);
+
+button.addEventListener(<span class="syntax-string">&quot;click&quot;</span>, <span class="syntax-keyword">async</span> () =&gt; {
+  output.textContent = <span class="syntax-string">&quot;正在读取场景…&quot;</span>;
+  <span class="syntax-keyword">try</span> {
+    <span class="syntax-keyword">const</span> webui = window.acquireNexusWebUI();
+    <span class="syntax-keyword">const</span> result = <span class="syntax-keyword">await</span> webui.action.call(
+      <span class="syntax-string">&quot;plugin.nexus_starter.scene_info&quot;</span>
+    );
+    output.textContent = JSON.stringify(result, <span class="syntax-keyword">null</span>, <span class="syntax-number">2</span>);
+  } <span class="syntax-keyword">catch</span> (error) {
+    output.textContent = <span class="syntax-string">&quot;读取失败：&quot;</span> + error.message;
+  }
+});</code></pre></figure>
+        <p>
+          Keep the template’s button, output area, and close handler. Load JavaScript from a separate file and preserve the window markers and script order.
+        </p>
+        <p>
+          Python returns the scene name, object count, and current frame. Display the values from the active scene.
+        </p>
+        <figure class="code-block"><figcaption><span>Return data shape · Illustration</span><div><span class="code-language">json</span><button type="button" data-copy="sample-code-5" aria-label="Copy Return data shape · Illustration">Copy </button></div></figcaption><pre tabindex="0" aria-label="Return data shape · Illustration"><code id="sample-code-5">{
+  <span class="syntax-string">&quot;scene&quot;</span>: <span class="syntax-string">&quot;Scene&quot;</span>,
+  <span class="syntax-string">&quot;objects&quot;</span>: <span class="syntax-number">3</span>,
+  <span class="syntax-string">&quot;frame&quot;</span>: <span class="syntax-number">1</span>
+}</code></pre></figure>
+        <p>
+          Actions express individual operations. For continuous updates, add state queries, subscriptions, and invalidation. <a href="articles/guide-action-state.html">Actions versus state →</a>
+        </p>
+      </section>
+
+      <section class="article-section">
+        <h2 id="install" aria-label="04 · Install your add-on">04 · Install your add-on<a class="chapter-link" href="articles/guide-first-addon.html#install" aria-label="04 · Install your add-on section link">#</a></h2>
+        <p>
+          Run static checks, then create the package with Blender's extension build command. Do not ZIP the entire repository.
+        </p>
+        <figure class="code-block"><figcaption><span>Check the page · Run in the same scripts folder</span><div><span class="code-language">shell</span><button type="button" data-copy="sample-code-6" aria-label="Copy Check the page · Run in the same scripts folder">Copy </button></div></figcaption><pre tabindex="0" aria-label="Check the page · Run in the same scripts folder"><code id="sample-code-6">python3 check_page.py &quot;../../../../my_addon&quot;</code></pre></figure>
+        <p>
+          In the check result,  <code>ok</code>  and  <code>coverage_complete</code>  should all be
+          <code>true</code
+          >. If template names remain, finish consistent renaming. This check does not replace opening a real window.
+        </p>
+        <p>Before packaging, return to the repository root in your terminal.</p>
+        <figure class="code-block"><figcaption><span>Generate and verify the add-on package</span><div><span class="code-language">shell</span><button type="button" data-copy="sample-code-7" aria-label="Copy Generate and verify the add-on package">Copy </button></div></figcaption><pre tabindex="0" aria-label="Generate and verify the add-on package"><code id="sample-code-7">blender --factory-startup --offline-mode --command extension build --source-dir &quot;../my_addon&quot; --output-dir &quot;../dist&quot;
+blender --factory-startup --offline-mode --command extension validate &quot;../dist/my_addon-0.1.0.zip&quot;</code></pre></figure>
+        <p>Keep --factory-startup --offline-mode before --command. Building and validating do not need your normal scene, preferences, enabled add-ons, or network access. Do not save over your normal preferences.</p>
+        <p>
+          Run from repository root; <code>blender</code>  is your Blender executable. If the command is missing, use its quoted absolute path. First create the external
+          <code>dist/</code>
+           output directory, then build. Update the filename in verification commands after version changes.
+        </p>
+        <ol class="article-steps">
+          <li>
+            In Blender preferences, choose Install from Disk, select the generated add-on ZIP, and enable it. If the same add-on exists, confirm whether to update without overwriting unrelated work.
+          </li>
+          <li>
+            Return to the 3D View, move the pointer into it, and press
+            <strong>N</strong>
+             to open the sidebar. Find your My First Tool category and click Open / Close Tool.
+          </li>
+          <li>
+            Without display-name changes, the template category is
+            <code>Nexus Starter</code> and its opening button is
+            <code>Open/Close Demo Window</code>.
+          </li>
+        </ol>
+        <aside class="callout">
+          <span class="callout-symbol" aria-hidden="true">i</span>
+          <div>
+            <strong>Runtime components install separately</strong>
+            <p>
+              If the runtime card appears when you first open the window, choose Download & Install, or choose Local Package… and select the provider's matching ZIP. Downloading starts only after you confirm; local installation does not require a network connection. Obtain runtime components through this card or a matching package from the provider. Keep runtime and add-on ZIPs separate.
+            </p>
+          </div>
+        </aside>
+      </section>
+      <section class="article-section">
+        <h2 id="verify" aria-label="05 · Verify real results">05 · Verify real results<a class="chapter-link" href="articles/guide-first-addon.html#verify" aria-label="05 · Verify real results section link">#</a></h2>
+        <p>
+          Enable your add-on in the target Blender and use its configured entry. For missing or mismatched runtime components, follow <a href="articles/guide-runtime.html">Install and check runtime components</a>.
+        </p>
+        <p>
+          The page reads the scene once on load; the button reads again. Its original label is
+          <code>Get Scene Info</code> and can be changed to Read Scene Info. Move to another timeline frame and read again:
+          <code>frame</code>  should change. After object-count changes, <code>objects</code>
+           should match the scene. These are individual reads, not a continuous subscription.
+        </p>
+        <ul class="check-list">
+          <li>
+            <strong>The window opens.</strong> Check placement, dimensions, and page content.
+          </li>
+          <li>
+            <strong>The button reads data.</strong> Compare scene name, object count, and frame with Blender's actual values.
+          </li>
+          <li>
+            <strong>Failures show a reason.</strong
+            > Errors do not leave the page waiting forever.
+          </li>
+          <li>
+            <strong>The window closes and reopens.</strong
+            > Check the close button, entry-point toggling, and cleanup after disabling.
+          </li>
+        </ul>
+        <details class="article-details">
+          <summary>Why is an ordinary browser preview insufficient?</summary>
+          <p>
+            It checks page layout and local interactions but does not acquire the add-on's Blender bridge. Check real windows, input, resources, and actions in Blender. <a href="articles/guide-preview.html">Understand the two preview modes →</a>
+          </p>
+        </details>
+      </section>
+
+      <section class="article-section">
+        <h2 id="edit-deliver" aria-label="06 · Modify and deliver">06 · Modify and deliver<a class="chapter-link" href="articles/guide-first-addon.html#edit-deliver" aria-label="06 · Modify and deliver section link">#</a></h2>
+        <p>
+          Change titles, labels, or colors first and verify the new page, then change Python logic. During page development, enable reload in
+          <code>web.local_app("web/index.html", auto_reload=True)</code>; remove it or set it to  <code>False</code>. Restart Blender when Python changes need reloading. To update the framework copy actually loaded by Blender, first save and fully exit Blender, then replace the copy, start Blender and verify. This order does not restrict editing unloaded development sources or refreshing page assets; a page refresh does not prove Python changes are active.
+        </p>
+        <p>
+          List every new Python or web resource file individually in the manifest; directories do not include their contents automatically. The template lists four web files; add images, fonts, and scripts too. Inspect the built ZIP for required files and exclude dependency folders, caches, and development projects. Repeat the relevant checks, build, package validation, and target-environment open/read/close/reopen flow. Explain separate runtime installation when delivering.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="troubleshooting" aria-label="Troubleshoot here">Troubleshoot here<a class="chapter-link" href="articles/guide-first-addon.html#troubleshooting" aria-label="Troubleshoot here section link">#</a></h2>
+        <p>
+          Start from symptoms instead of changing the page and add-on simultaneously, which obscures the cause.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          aria-label="Symptom/check table; scroll horizontally"
+          tabindex="0"
+        >
+          <table>
+            <caption>
+              Find the right troubleshooting route
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Symptom</th>
+                <th scope="col">First checks</th>
+                <th scope="col">Read next</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">No window after clicking</th>
+                <td>Runtime, registration/binding, and opening entry.</td>
+                <td><a href="articles/faq-faq-open.html">window did not open</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Blank window</th>
+                <td>Page path, script loading, and built assets.</td>
+                <td><a href="articles/faq-faq-blank.html">Blank page</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Button call fails</th>
+                <td>Matching action names and trusted local page source.</td>
+                <td><a href="articles/faq-faq-action.html">Operation does not respond</a></td>
+              </tr>
+              <tr>
+                <th scope="row">Header cannot drag</th>
+                <td>Transparency and drag markers.</td>
+                <td><a href="articles/faq-faq-drag.html">Drag region</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="article-section">
+        <h2 id="complete-source" aria-label="Complete template source">Complete template source<a class="chapter-link" href="articles/guide-first-addon.html#complete-source" aria-label="Complete template source section link">#</a></h2>
+        <p>
+          These files come directly from the current starter template, including licenses, notices, original identifiers, and code. They are not assembled from explanatory snippets. Rename consistently and add the framework before installation. The manifest is long because it lists framework files individually; do not replace it with directory wildcards.
+        </p>
+        <details class="article-details source-file" id="source--init-py"><summary>__init__.py<span>Complete file · Copyable</span></summary><figure class="code-block"><figcaption><span>__init__.py</span><div><span class="code-language">python</span><button type="button" data-copy="sample-code-8" aria-label="Copy __init__.py">Copy </button></div></figcaption><pre tabindex="0" aria-label="__init__.py"><code id="sample-code-8"><span class="syntax-comment"># SPDX-FileCopyrightText: 2026 ACGGIT</span>
+<span class="syntax-comment"># SPDX-License-Identifier: GPL-3.0-or-later</span>
+
+<span class="syntax-string">&quot;&quot;</span><span class="syntax-string">&quot;Minimal Nexus UI Web demo add-on.&quot;</span><span class="syntax-string">&quot;&quot;</span>
+
+<span class="syntax-keyword">from</span> __future__ <span class="syntax-keyword">import</span> annotations
+
+<span class="syntax-keyword">from</span> pathlib <span class="syntax-keyword">import</span> Path
+
+<span class="syntax-keyword">import</span> bpy
+
+<span class="syntax-keyword">from</span> .nexus_web <span class="syntax-keyword">import</span> WebOperationError, bind, register_provider, ui, unregister_provider, web
+
+PLUGIN_ID = <span class="syntax-string">&quot;nexus_starter&quot;</span>
+WINDOW_KEY = <span class="syntax-string">&quot;main&quot;</span>
+
+_plugin = <span class="syntax-keyword">None</span>
+
+
+def _scene_info(payload, context):
+    <span class="syntax-string">&quot;&quot;</span><span class="syntax-string">&quot;Return a small snapshot of the current scene for the demo page.&quot;</span><span class="syntax-string">&quot;&quot;</span>
+    del context
+    missing = payload.get(<span class="syntax-string">&quot;missingResources&quot;</span>) <span class="syntax-keyword">if</span> isinstance(payload, dict) <span class="syntax-keyword">else</span> <span class="syntax-keyword">None</span>
+    <span class="syntax-keyword">if</span> missing:
+        print(f<span class="syntax-string">&quot;[{PLUGIN_ID}] Self-check: page resources failed to load {missing}&quot;</span>, flush=<span class="syntax-keyword">True</span>)
+    <span class="syntax-keyword">else</span>:
+        print(f<span class="syntax-string">&quot;[{PLUGIN_ID}] scene_info called by the page (page JavaScript connected to the bridge)&quot;</span>, flush=<span class="syntax-keyword">True</span>)
+    scene = bpy.context.scene
+    <span class="syntax-keyword">if</span> scene is <span class="syntax-keyword">None</span>:
+        <span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;scene&quot;</span>: <span class="syntax-string">&quot;&quot;</span>, <span class="syntax-string">&quot;objects&quot;</span>: <span class="syntax-number">0</span>, <span class="syntax-string">&quot;frame&quot;</span>: <span class="syntax-number">0</span>}
+    <span class="syntax-keyword">return</span> {
+        <span class="syntax-string">&quot;scene&quot;</span>: scene.name,
+        <span class="syntax-string">&quot;objects&quot;</span>: len(scene.objects),
+        <span class="syntax-string">&quot;frame&quot;</span>: scene.frame_current,
+    }
+
+
+def _get_plugin():
+    <span class="syntax-string">&quot;&quot;</span><span class="syntax-string">&quot;Bind this add-on lazily and register its bridge actions once.&quot;</span><span class="syntax-string">&quot;&quot;</span>
+    global _plugin
+    <span class="syntax-keyword">if</span> _plugin is <span class="syntax-keyword">None</span> or _plugin.disposed:
+        _plugin = bind(PLUGIN_ID, root=Path(__file__).parent)
+        _plugin.bridge().action(<span class="syntax-string">&quot;plugin.nexus_starter.scene_info&quot;</span>, _scene_info)
+    <span class="syntax-keyword">return</span> _plugin
+
+
+class NEXUS_STARTER_OT_open_window(bpy.types.Operator):
+    <span class="syntax-string">&quot;&quot;</span><span class="syntax-string">&quot;Toggle the Nexus UI Web demo window.&quot;</span><span class="syntax-string">&quot;&quot;</span>
+
+    bl_idname = <span class="syntax-string">&quot;nexus_starter.open_window&quot;</span>
+    bl_label = <span class="syntax-string">&quot;Open/Close Demo Window&quot;</span>
+    bl_description = <span class="syntax-string">&quot;Open or close the Nexus UI Web demo window&quot;</span>
+
+    def execute(self, context):
+        del context
+        operation = <span class="syntax-string">&quot;close&quot;</span>
+        <span class="syntax-keyword">try</span>:
+            plugin = _get_plugin()
+            closed = plugin.close_window(WINDOW_KEY)
+            <span class="syntax-keyword">if</span> not closed.ok:
+                detail = closed.message or <span class="syntax-string">&quot;Failed to close the window&quot;</span>
+                <span class="syntax-keyword">if</span> closed.hint:
+                    detail = f<span class="syntax-string">&quot;{detail} ({closed.hint})&quot;</span>
+                self.report({<span class="syntax-string">&quot;ERROR&quot;</span>}, detail)
+                <span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;CANCELLED&quot;</span>}
+            <span class="syntax-keyword">if</span> closed.closed:
+                <span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;FINISHED&quot;</span>}
+
+            operation = <span class="syntax-string">&quot;open&quot;</span>
+            spec = web.window(
+                <span class="syntax-comment"># For live page reload during development, pass auto_reload=True here (off by default).</span>
+                web.local_app(<span class="syntax-string">&quot;web/index.html&quot;</span>),
+                title=<span class="syntax-string">&quot;Nexus Starter Demo Window&quot;</span>,
+                size=web.window_size((<span class="syntax-number">640</span>, <span class="syntax-number">420</span>)),
+                placement=web.window_placement(<span class="syntax-string">&quot;center&quot;</span>),
+                transparent=<span class="syntax-keyword">True</span>,  <span class="syntax-comment"># CSS drag regions only apply to transparent windows</span>
+            )
+            result = plugin.open_window(WINDOW_KEY, spec)
+        except WebOperationError as exc:
+            detail = exc.info.message or f<span class="syntax-string">&quot;Failed to {operation} the window&quot;</span>
+            <span class="syntax-keyword">if</span> exc.info.hint:
+                detail = f<span class="syntax-string">&quot;{detail} ({exc.info.hint})&quot;</span>
+            self.report({<span class="syntax-string">&quot;ERROR&quot;</span>}, detail)
+            <span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;CANCELLED&quot;</span>}
+        <span class="syntax-keyword">if</span> not result.ok:
+            detail = result.message or <span class="syntax-string">&quot;Failed to open the window&quot;</span>
+            <span class="syntax-keyword">if</span> result.hint:
+                detail = f<span class="syntax-string">&quot;{detail} ({result.hint})&quot;</span>
+            self.report({<span class="syntax-string">&quot;ERROR&quot;</span>}, detail)
+            <span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;CANCELLED&quot;</span>}
+        <span class="syntax-keyword">return</span> {<span class="syntax-string">&quot;FINISHED&quot;</span>}
+
+
+class NEXUS_STARTER_PT_panel(bpy.types.Panel):
+    <span class="syntax-string">&quot;&quot;</span><span class="syntax-string">&quot;Sidebar (N-panel) entry hosting the demo window button.&quot;</span><span class="syntax-string">&quot;&quot;</span>
+
+    bl_space_type = <span class="syntax-string">&quot;VIEW_3D&quot;</span>
+    bl_region_type = <span class="syntax-string">&quot;UI&quot;</span>
+    bl_category = <span class="syntax-string">&quot;Nexus Starter&quot;</span>
+    bl_label = <span class="syntax-string">&quot;Nexus Starter&quot;</span>
+
+    def draw(self, context):
+        del context
+        <span class="syntax-comment"># Show the reason when the runtime component is missing; the button stays visible</span>
+        <span class="syntax-comment"># because clicking it surfaces the runtime component download card.</span>
+        ui.draw_web_runtime_notice(self.layout)
+        self.layout.operator(NEXUS_STARTER_OT_open_window.bl_idname, icon=<span class="syntax-string">&quot;WINDOW&quot;</span>)
+
+
+_CLASSES = (
+    NEXUS_STARTER_OT_open_window,
+    NEXUS_STARTER_PT_panel,
+)
+
+
+def register() -&gt; <span class="syntax-keyword">None</span>:
+    <span class="syntax-comment"># The embedded framework copy must join the provider election before bind()</span>
+    <span class="syntax-comment"># can work; unregister_provider() below is its symmetric counterpart.</span>
+    register_provider()
+    for cls in _CLASSES:
+        bpy.utils.register_class(cls)
+
+
+def unregister() -&gt; <span class="syntax-keyword">None</span>:
+    global _plugin
+    for cls in reversed(_CLASSES):
+        <span class="syntax-keyword">if</span> cls.is_registered:
+            bpy.utils.unregister_class(cls)
+    <span class="syntax-keyword">if</span> _plugin is not <span class="syntax-keyword">None</span>:
+        _plugin.dispose()
+        _plugin = <span class="syntax-keyword">None</span>
+    unregister_provider()
+</code></pre></figure></details><details class="article-details source-file" id="source-blender-manifest-toml"><summary>blender_manifest.toml<span>Complete file · Copyable</span></summary><figure class="code-block"><figcaption><span>blender_manifest.toml</span><div><span class="code-language">toml</span><button type="button" data-copy="sample-code-9" aria-label="Copy blender_manifest.toml">Copy </button></div></figcaption><pre tabindex="0" aria-label="blender_manifest.toml"><code id="sample-code-9">schema_version = &quot;1.0.0&quot;
+
+id = &quot;nexus_starter&quot;
+version = &quot;0.1.0&quot;
+name = &quot;Nexus Starter&quot;
+tagline = &quot;A minimal Nexus UI Web demo window&quot;
+maintainer = &quot;Your Name&quot;
+type = &quot;add-on&quot;
+blender_version_min = &quot;5.0.0&quot;
+platforms = [&quot;macos-arm64&quot;, &quot;windows-x64&quot;]
+
+license = [
+  &quot;SPDX:GPL-3.0-or-later&quot;,
+]
+
+tags = [&quot;User Interface&quot;]
+
+[permissions]
+network = &quot;Check for and download the matching Nexus UI Web runtime&quot;
+files = &quot;Install the runtime and select a local runtime ZIP&quot;
+
+# Build allowlist: list each production page file; directory entries do not
+# recursively include their contents. Sync the framework section with its manifest
+# when the framework file set changes.
+[build]
+paths = [
+  &quot;__init__.py&quot;,
+  &quot;LICENSE&quot;,
+  &quot;NOTICE.md&quot;,
+  &quot;web/index.html&quot;,
+  &quot;web/style.css&quot;,
+  &quot;web/host.js&quot;,
+  &quot;web/app.js&quot;,
+  &quot;nexus_web/LICENSE&quot;,
+  &quot;nexus_web/NOTICE.md&quot;,
+  &quot;nexus_web/THIRD_PARTY_LICENSES.md&quot;,
+  &quot;nexus_web/__init__.py&quot;,
+  &quot;nexus_web/_typing.py&quot;,
+  &quot;nexus_web/identity/__init__.py&quot;,
+  &quot;nexus_web/identity/_release_version.py&quot;,
+  &quot;nexus_web/identity/_provider_build.py&quot;,
+  &quot;nexus_web/identity/build_validation.py&quot;,
+  &quot;nexus_web/identity/provider_build.py&quot;,
+  &quot;nexus_web/identity/preload.py&quot;,
+  &quot;nexus_web/identity/preload_resources.json&quot;,
+  &quot;nexus_web/provider/election.py&quot;,
+  &quot;nexus_web/provider/identity_guard.py&quot;,
+  &quot;nexus_web/identity/cross_copy.py&quot;,
+  &quot;nexus_web/identity/paths.py&quot;,
+  &quot;nexus_web/identity/resolution.py&quot;,
+  &quot;nexus_web/_app_client_lifecycle.py&quot;,
+  &quot;nexus_web/_bridge_resource_facade.py&quot;,
+  &quot;nexus_web/_app_inputs.py&quot;,
+  &quot;nexus_web/_public_conversion.py&quot;,
+  &quot;nexus_web/_public_messages.py&quot;,
+  &quot;nexus_web/_window_target_conversion.py&quot;,
+  &quot;nexus_web/api.py&quot;,
+  &quot;nexus_web/api_resource_io.py&quot;,
+  &quot;nexus_web/app.py&quot;,
+  &quot;nexus_web/_browser_facade.py&quot;,
+  &quot;nexus_web/_drag_facade.py&quot;,
+  &quot;nexus_web/contracts/drag.py&quot;,
+  &quot;nexus_web/provider/drag.py&quot;,
+  &quot;nexus_web/backend/viewport/drag_preview.py&quot;,
+  &quot;nexus_web/host/drag/__init__.py&quot;,
+  &quot;nexus_web/host/drag/session.py&quot;,
+  &quot;nexus_web/host/drag/events.py&quot;,
+  &quot;nexus_web/host/drag/targets.py&quot;,
+  &quot;nexus_web/area_targets.py&quot;,
+  &quot;nexus_web/availability.py&quot;,
+  &quot;nexus_web/public.py&quot;,
+  &quot;nexus_web/client_context.py&quot;,
+  &quot;nexus_web/error_reporter.py&quot;,
+  &quot;nexus_web/extension_lifecycle.py&quot;,
+  &quot;nexus_web/contracts/__init__.py&quot;,
+  &quot;nexus_web/contracts/availability.py&quot;,
+  &quot;nexus_web/contracts/browser.py&quot;,
+  &quot;nexus_web/contracts/client_context.py&quot;,
+  &quot;nexus_web/contracts/codec.py&quot;,
+  &quot;nexus_web/contracts/dynlib.py&quot;,
+  &quot;nexus_web/contracts/errors.py&quot;,
+  &quot;nexus_web/contracts/interaction.py&quot;,
+  &quot;nexus_web/contracts/json.py&quot;,
+  &quot;nexus_web/contracts/native_surface.py&quot;,
+  &quot;nexus_web/contracts/platform.py&quot;,
+  &quot;nexus_web/contracts/provider.py&quot;,
+  &quot;nexus_web/contracts/session.py&quot;,
+  &quot;nexus_web/contracts/source.py&quot;,
+  &quot;nexus_web/contracts/thread_affinity.py&quot;,
+  &quot;nexus_web/contracts/types.py&quot;,
+  &quot;nexus_web/contracts/ui.py&quot;,
+  &quot;nexus_web/contracts/window.py&quot;,
+  &quot;nexus_web/provider/__init__.py&quot;,
+  &quot;nexus_web/provider/bridge.py&quot;,
+  &quot;nexus_web/provider/callbacks.py&quot;,
+  &quot;nexus_web/provider/codec.py&quot;,
+  &quot;nexus_web/provider/hooks.py&quot;,
+  &quot;nexus_web/provider/host_lifecycle.py&quot;,
+  &quot;nexus_web/provider/local_clients.py&quot;,
+  &quot;nexus_web/provider/local_endpoint.py&quot;,
+  &quot;nexus_web/provider/payload_validation.py&quot;,
+  &quot;nexus_web/provider/convergence.py&quot;,
+  &quot;nexus_web/provider/reclamation.py&quot;,
+  &quot;nexus_web/provider/registry.py&quot;,
+  &quot;nexus_web/provider/transition.py&quot;,
+  &quot;nexus_web/py.typed&quot;,
+  &quot;nexus_web/identity/runtime.py&quot;,
+  &quot;nexus_web/ui.py&quot;,
+  &quot;nexus_web/web.py&quot;,
+  &quot;nexus_web/windowing.py&quot;,
+  &quot;nexus_web/backend/__init__.py&quot;,
+  &quot;nexus_web/backend/driver_state.py&quot;,
+  &quot;nexus_web/backend/environment.py&quot;,
+  &quot;nexus_web/backend/registry.py&quot;,
+  &quot;nexus_web/backend/viewport/__init__.py&quot;,
+  &quot;nexus_web/backend/viewport/area.py&quot;,
+  &quot;nexus_web/backend/viewport/draw.py&quot;,
+  &quot;nexus_web/backend/viewport/display/__init__.py&quot;,
+  &quot;nexus_web/backend/viewport/display/common.py&quot;,
+  &quot;nexus_web/backend/viewport/display/macos.py&quot;,
+  &quot;nexus_web/backend/viewport/display/metrics.py&quot;,
+  &quot;nexus_web/backend/viewport/display/windows.py&quot;,
+  &quot;nexus_web/backend/input/__init__.py&quot;,
+  &quot;nexus_web/backend/input/event_operator.py&quot;,
+  &quot;nexus_web/backend/input/pointer/__init__.py&quot;,
+  &quot;nexus_web/backend/input/pointer/cursor.py&quot;,
+  &quot;nexus_web/backend/input/pointer/macos.py&quot;,
+  &quot;nexus_web/backend/input/pointer/windows.py&quot;,
+  &quot;nexus_web/backend/resource_io/__init__.py&quot;,
+  &quot;nexus_web/backend/resource_io/external_file_clipboard.py&quot;,
+  &quot;nexus_web/backend/resource_io/external_file_drop.py&quot;,
+  &quot;nexus_web/backend/resource_io/file_dialog.py&quot;,
+  &quot;nexus_web/backend/resource_io/images.py&quot;,
+  &quot;nexus_web/backend/resource_io/meshes.py&quot;,
+  &quot;nexus_web/backend/resource_io/clipboard/__init__.py&quot;,
+  &quot;nexus_web/backend/resource_io/clipboard/macos.py&quot;,
+  &quot;nexus_web/backend/resource_io/clipboard/windows.py&quot;,
+  &quot;nexus_web/backend/resource_io/clipboard/windows_dib.py&quot;,
+  &quot;nexus_web/backend/resource_io/clipboard/windows_memory.py&quot;,
+  &quot;nexus_web/backend/resource_io/clipboard/windows_wic.py&quot;,
+  &quot;nexus_web/backend/runtime_downloader/__init__.py&quot;,
+  &quot;nexus_web/backend/runtime_downloader/blender.py&quot;,
+  &quot;nexus_web/backend/runtime_downloader/panel.py&quot;,
+  &quot;nexus_web/backend/runtime_downloader/picker.py&quot;,
+  &quot;nexus_web/backend/webui/__init__.py&quot;,
+  &quot;nexus_web/backend/webui/actions.py&quot;,
+  &quot;nexus_web/backend/webui/interaction_transform.py&quot;,
+  &quot;nexus_web/backend/webui/state/__init__.py&quot;,
+  &quot;nexus_web/backend/webui/state/common.py&quot;,
+  &quot;nexus_web/backend/webui/state/context.py&quot;,
+  &quot;nexus_web/backend/webui/state/fingerprints.py&quot;,
+  &quot;nexus_web/backend/webui/state/providers.py&quot;,
+  &quot;nexus_web/backend/webui/state/watchers.py&quot;,
+  &quot;nexus_web/bundles/macos/arm64/bridge.json&quot;,
+  &quot;nexus_web/bundles/macos/arm64/bridge.build-proof.json&quot;,
+  &quot;nexus_web/bundles/macos/arm64/libnexus_web_bridge_macos_arm64.dylib&quot;,
+  &quot;nexus_web/bundles/windows/x64/bridge.json&quot;,
+  &quot;nexus_web/bundles/windows/x64/bridge.build-proof.json&quot;,
+  &quot;nexus_web/bundles/windows/x64/nexus_web_bridge_windows_x64.dll&quot;,
+  &quot;nexus_web/cef/__init__.py&quot;,
+  &quot;nexus_web/cef/args.py&quot;,
+  &quot;nexus_web/cef/cef_version.toml&quot;,
+  &quot;nexus_web/cef/commands.py&quot;,
+  &quot;nexus_web/cef/control.py&quot;,
+  &quot;nexus_web/cef/helper_state.py&quot;,
+  &quot;nexus_web/cef/launcher.py&quot;,
+  &quot;nexus_web/cef/orphans.py&quot;,
+  &quot;nexus_web/cef/process_control.py&quot;,
+  &quot;nexus_web/cef/protocol.py&quot;,
+  &quot;nexus_web/cef/page_data.py&quot;,
+  &quot;nexus_web/cef/secret_keys.py&quot;,
+  &quot;nexus_web/cef/version_config.py&quot;,
+  &quot;nexus_web/cef/windows_lifecycle.py&quot;,
+  &quot;nexus_web/host/__init__.py&quot;,
+  &quot;nexus_web/host/_port_helpers.py&quot;,
+  &quot;nexus_web/host/runtime_downloader.py&quot;,
+  &quot;nexus_web/host/session_port.py&quot;,
+  &quot;nexus_web/host/webui_state.py&quot;,
+  &quot;nexus_web/host/lifecycle/__init__.py&quot;,
+  &quot;nexus_web/host/lifecycle/activation.py&quot;,
+  &quot;nexus_web/host/lifecycle/actions.py&quot;,
+  &quot;nexus_web/host/lifecycle/hooks.py&quot;,
+  &quot;nexus_web/host/lifecycle/runtime.py&quot;,
+  &quot;nexus_web/host/lifecycle/warmup.py&quot;,
+  &quot;nexus_web/host/window/__init__.py&quot;,
+  &quot;nexus_web/host/window/area_lifecycle.py&quot;,
+  &quot;nexus_web/host/window/visibility.py&quot;,
+  &quot;nexus_web/host/window/auto_reload.py&quot;,
+  &quot;nexus_web/host/window/auto_reload_scan.py&quot;,
+  &quot;nexus_web/host/window/browser.py&quot;,
+  &quot;nexus_web/host/window/display_refresh.py&quot;,
+  &quot;nexus_web/host/window/display_scale.py&quot;,
+  &quot;nexus_web/host/window/layer_coordination.py&quot;,
+  &quot;nexus_web/host/window/placement.py&quot;,
+  &quot;nexus_web/host/window/registry.py&quot;,
+  &quot;nexus_web/host/window/session_plan.py&quot;,
+  &quot;nexus_web/host/window/titlebar_recovery.py&quot;,
+  &quot;nexus_web/host/window/visible_session.py&quot;,
+  &quot;nexus_web/host/window/surface_geometry/__init__.py&quot;,
+  &quot;nexus_web/host/window/surface_geometry/geometry.py&quot;,
+  &quot;nexus_web/host/window/surface_geometry/sync.py&quot;,
+  &quot;nexus_web/host/input/__init__.py&quot;,
+  &quot;nexus_web/host/input/cleanup.py&quot;,
+  &quot;nexus_web/host/input/external_files.py&quot;,
+  &quot;nexus_web/host/input/web_cursor.py&quot;,
+  &quot;nexus_web/host/input/events/__init__.py&quot;,
+  &quot;nexus_web/host/input/events/activation.py&quot;,
+  &quot;nexus_web/host/input/events/backend.py&quot;,
+  &quot;nexus_web/host/input/events/dispatch.py&quot;,
+  &quot;nexus_web/host/input/events/pointer_adapter.py&quot;,
+  &quot;nexus_web/host/input/keyboard/__init__.py&quot;,
+  &quot;nexus_web/host/input/keyboard/port.py&quot;,
+  &quot;nexus_web/host/input/keyboard/ledger.py&quot;,
+  &quot;nexus_web/host/input/keyboard/dispatch.py&quot;,
+  &quot;nexus_web/host/input/keyboard/blender_event.py&quot;,
+  &quot;nexus_web/host/input/pointer/__init__.py&quot;,
+  &quot;nexus_web/host/input/pointer/blender_events.py&quot;,
+  &quot;nexus_web/host/input/pointer/button_sampling.py&quot;,
+  &quot;nexus_web/host/input/pointer/clicks.py&quot;,
+  &quot;nexus_web/host/input/pointer/coalescing.py&quot;,
+  &quot;nexus_web/host/input/pointer/commands.py&quot;,
+  &quot;nexus_web/host/input/pointer/dispatch.py&quot;,
+  &quot;nexus_web/host/input/pointer/drag.py&quot;,
+  &quot;nexus_web/host/input/pointer/resize.py&quot;,
+  &quot;nexus_web/host/input/pointer/focus.py&quot;,
+  &quot;nexus_web/host/input/pointer/hit.py&quot;,
+  &quot;nexus_web/host/input/pointer/hover.py&quot;,
+  &quot;nexus_web/host/input/pointer/reconciliation.py&quot;,
+  &quot;nexus_web/host/input/pointer/runtime.py&quot;,
+  &quot;nexus_web/host/input/pointer/scheduling.py&quot;,
+  &quot;nexus_web/host/input/pointer/settlement.py&quot;,
+  &quot;nexus_web/host/input/pointer/state.py&quot;,
+  &quot;nexus_web/host/input/pointer/transactions.py&quot;,
+  &quot;nexus_web/host/input/pointer/types.py&quot;,
+  &quot;nexus_web/host/input/ime/__init__.py&quot;,
+  &quot;nexus_web/host/input/ime/candidate.py&quot;,
+  &quot;nexus_web/host/input/ime/contracts.py&quot;,
+  &quot;nexus_web/host/input/ime/dispatch.py&quot;,
+  &quot;nexus_web/host/input/ime/platform_binding.py&quot;,
+  &quot;nexus_web/host/input/ime/port.py&quot;,
+  &quot;nexus_web/host/input/ime/target.py&quot;,
+  &quot;nexus_web/host/input/text_focus/__init__.py&quot;,
+  &quot;nexus_web/host/input/text_focus/platform.py&quot;,
+  &quot;nexus_web/host/input/text_focus/sync.py&quot;,
+  &quot;nexus_web/host/draw_loop/__init__.py&quot;,
+  &quot;nexus_web/host/draw_loop/animation_redraw.py&quot;,
+  &quot;nexus_web/host/draw_loop/backend.py&quot;,
+  &quot;nexus_web/host/draw_loop/downloader_events.py&quot;,
+  &quot;nexus_web/host/draw_loop/event_pump.py&quot;,
+  &quot;nexus_web/host/draw_loop/port.py&quot;,
+  &quot;nexus_web/host/draw_loop/registration.py&quot;,
+  &quot;nexus_web/host/draw_loop/runtime.py&quot;,
+  &quot;nexus_web/host/draw_loop/scheduler.py&quot;,
+  &quot;nexus_web/host/draw_loop/state.py&quot;,
+  &quot;nexus_web/host/draw_loop/timer_resolution.py&quot;,
+  &quot;nexus_web/host/draw_loop/types.py&quot;,
+  &quot;nexus_web/host/resource_io/__init__.py&quot;,
+  &quot;nexus_web/host/resource_io/buffer.py&quot;,
+  &quot;nexus_web/host/resource_io/diagnostics.py&quot;,
+  &quot;nexus_web/host/resource_io/errors.py&quot;,
+  &quot;nexus_web/host/resource_io/export.py&quot;,
+  &quot;nexus_web/host/resource_io/ids.py&quot;,
+  &quot;nexus_web/host/resource_io/import_.py&quot;,
+  &quot;nexus_web/host/resource_io/mime.py&quot;,
+  &quot;nexus_web/host/resource_io/operations.py&quot;,
+  &quot;nexus_web/host/resource_io/policy.py&quot;,
+  &quot;nexus_web/host/resource_io/publish.py&quot;,
+  &quot;nexus_web/host/resource_io/receipts.py&quot;,
+  &quot;nexus_web/host/resource_io/save_batch.py&quot;,
+  &quot;nexus_web/host/resource_io/tickets.py&quot;,
+  &quot;nexus_web/host/resource_io/wire.py&quot;,
+  &quot;nexus_web/native/__init__.py&quot;,
+  &quot;nexus_web/native/abi.py&quot;,
+  &quot;nexus_web/native/bridge.py&quot;,
+  &quot;nexus_web/native/bridge_contract.py&quot;,
+  &quot;nexus_web/native/bridge_ffi.py&quot;,
+  &quot;nexus_web/native/bridge_load_types.py&quot;,
+  &quot;nexus_web/native/loader.py&quot;,
+  &quot;nexus_web/native/platforms.py&quot;,
+  &quot;nexus_web/native/render_policy.py&quot;,
+  &quot;nexus_web/native/surface_import.py&quot;,
+  &quot;nexus_web/native/windows_bridge_config.py&quot;,
+  &quot;nexus_web/native/symbols/blender_pdb_resolver/blender_symbol_extractor.exe&quot;,
+  &quot;nexus_web/native/symbols/blender_pdb_resolver/THIRD_PARTY_LICENSES.md&quot;,
+  &quot;nexus_web/native/symbols/contract.py&quot;,
+  &quot;nexus_web/native/symbols/payload.py&quot;,
+  &quot;nexus_web/native/symbols/__init__.py&quot;,
+  &quot;nexus_web/native/symbols/atomic_json.py&quot;,
+  &quot;nexus_web/native/symbols/cache.py&quot;,
+  &quot;nexus_web/native/symbols/extractor.py&quot;,
+  &quot;nexus_web/native/symbols/fsutil.py&quot;,
+  &quot;nexus_web/native/symbols/identity.py&quot;,
+  &quot;nexus_web/native/symbols/models.py&quot;,
+  &quot;nexus_web/native/symbols/payload_config.py&quot;,
+  &quot;nexus_web/native/symbols/pdb_dirs.py&quot;,
+  &quot;nexus_web/native/symbols/resolver.py&quot;,
+  &quot;nexus_web/native/symbols/state.py&quot;,
+  &quot;nexus_web/runtime/__init__.py&quot;,
+  &quot;nexus_web/runtime/local_page_mime.py&quot;,
+  &quot;nexus_web/runtime/preload.py&quot;,
+  &quot;nexus_web/runtime/preload_resources/local_app_interaction_defaults.js&quot;,
+  &quot;nexus_web/runtime/preload_resources/local_page_mime.txt&quot;,
+  &quot;nexus_web/runtime/preload_resources/webui_bridge.generated.js&quot;,
+  &quot;nexus_web/runtime/preload_resources/webui_interaction.generated.js&quot;,
+  &quot;nexus_web/runtime/preload_resources/webui_receiver.js&quot;,
+  &quot;nexus_web/runtime/web_limits.py&quot;,
+  &quot;nexus_web/runtime/helper/frame_broker_service.py&quot;,
+  &quot;nexus_web/runtime/gateway/__init__.py&quot;,
+  &quot;nexus_web/runtime/gateway/helper.py&quot;,
+  &quot;nexus_web/runtime/gateway/manager_access.py&quot;,
+  &quot;nexus_web/runtime/gateway/sessions.py&quot;,
+  &quot;nexus_web/runtime/gateway/source.py&quot;,
+  &quot;nexus_web/runtime/input/__init__.py&quot;,
+  &quot;nexus_web/runtime/input/blender_window.py&quot;,
+  &quot;nexus_web/runtime/input/cursor.py&quot;,
+  &quot;nexus_web/runtime/source/__init__.py&quot;,
+  &quot;nexus_web/runtime/availability/__init__.py&quot;,
+  &quot;nexus_web/runtime/availability/checks/__init__.py&quot;,
+  &quot;nexus_web/runtime/webui/__init__.py&quot;,
+  &quot;nexus_web/runtime/webui/action/__init__.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/__init__.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/__init__.py&quot;,
+  &quot;nexus_web/runtime/webui/state/__init__.py&quot;,
+  &quot;nexus_web/runtime/helper/__init__.py&quot;,
+  &quot;nexus_web/runtime/session/__init__.py&quot;,
+  &quot;nexus_web/runtime/session/state/__init__.py&quot;,
+  &quot;nexus_web/runtime/session/surface/__init__.py&quot;,
+  &quot;nexus_web/runtime/session/visible/__init__.py&quot;,
+  &quot;nexus_web/runtime/session/webui/__init__.py&quot;,
+  &quot;nexus_web/runtime/input/ime/readback.py&quot;,
+  &quot;nexus_web/runtime/session/webui/animation.py&quot;,
+  &quot;nexus_web/runtime/session/visible/browser_controller.py&quot;,
+  &quot;nexus_web/runtime/session/surface/diagnostics.py&quot;,
+  &quot;nexus_web/runtime/geometry.py&quot;,
+  &quot;nexus_web/runtime/window_target.py&quot;,
+  &quot;nexus_web/runtime/helper/pool.py&quot;,
+  &quot;nexus_web/runtime/helper/registry.py&quot;,
+  &quot;nexus_web/runtime/source/html_meta.py&quot;,
+  &quot;nexus_web/runtime/input/ime/__init__.py&quot;,
+  &quot;nexus_web/runtime/input/ime/commands.py&quot;,
+  &quot;nexus_web/runtime/input/ime/probe.py&quot;,
+  &quot;nexus_web/runtime/input/ime/text_ranges.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/__init__.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/_type_aliases.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/protocols.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/common/__init__.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/common/binding_state.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/common/callback_ports.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/common/document_snapshot.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/common/opaque_value_coercion.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/__init__.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/_objc_runtime.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/_tic_document.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/_tic_libffi.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/_tic_objc_values.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/_tic_registrars.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/_tic_runtime.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/_tic_struct_registrars.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/native_window_registry.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/platform_api.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/positioning.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/service.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/session_state.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/text_input_client.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/macos/view_patcher.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/__init__.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/handle_values.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/hook_runtime.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/platform_api.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/positioning.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/screen_projection.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/service.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/service_state.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_bridge.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_bridge_composition.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_bridge_helpers.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_com.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_composition.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_geometry.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_status.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_text_store.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_text_store_com.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_text_store_editing.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_text_store_get_text.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_text_store_layout.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_text_store_state.py&quot;,
+  &quot;nexus_web/runtime/input/ime/platform/windows/tsf_types.py&quot;,
+  &quot;nexus_web/runtime/input/protocol.py&quot;,
+  &quot;nexus_web/runtime/input/windows_native_window.py&quot;,
+  &quot;nexus_web/runtime/input/windows_window_identity.py&quot;,
+  &quot;nexus_web/runtime/input/hit_geometry.py&quot;,
+  &quot;nexus_web/runtime/input/router.py&quot;,
+  &quot;nexus_web/runtime/input/keyboard.py&quot;,
+  &quot;nexus_web/runtime/helper/compatibility.py&quot;,
+  &quot;nexus_web/runtime/helper/control_ack_log.py&quot;,
+  &quot;nexus_web/runtime/helper/control_channel.py&quot;,
+  &quot;nexus_web/runtime/helper/control_client.py&quot;,
+  &quot;nexus_web/runtime/helper/control_dispatcher.py&quot;,
+  &quot;nexus_web/runtime/helper/control_results.py&quot;,
+  &quot;nexus_web/runtime/helper/preload.py&quot;,
+  &quot;nexus_web/runtime/helper/event_readback.py&quot;,
+  &quot;nexus_web/runtime/helper/frame_ready.py&quot;,
+  &quot;nexus_web/runtime/helper/lifecycle.py&quot;,
+  &quot;nexus_web/runtime/helper/lifecycle_policy.py&quot;,
+  &quot;nexus_web/runtime/helper/ports.py&quot;,
+  &quot;nexus_web/runtime/helper/page_delivery.py&quot;,
+  &quot;nexus_web/runtime/helper/page_faults.py&quot;,
+  &quot;nexus_web/runtime/availability/checks/lightweight.py&quot;,
+  &quot;nexus_web/runtime/manager.py&quot;,
+  &quot;nexus_web/runtime/manager_protocol.py&quot;,
+  &quot;nexus_web/runtime/native_session.py&quot;,
+  &quot;nexus_web/runtime/native_teardown.py&quot;,
+  &quot;nexus_web/runtime/availability/package/macos.py&quot;,
+  &quot;nexus_web/runtime/availability/package/macos_build_proof.py&quot;,
+  &quot;nexus_web/runtime/availability/package/macos_identity.py&quot;,
+  &quot;nexus_web/runtime/availability/package/metadata.py&quot;,
+  &quot;nexus_web/runtime/availability/package/__init__.py&quot;,
+  &quot;nexus_web/runtime/availability/package/discovery.py&quot;,
+  &quot;nexus_web/runtime/availability/package/cleanup_snapshot.py&quot;,
+  &quot;nexus_web/runtime/availability/package/file_lock.py&quot;,
+  &quot;nexus_web/runtime/availability/package/file_operations.py&quot;,
+  &quot;nexus_web/runtime/availability/package/fsprobe.py&quot;,
+  &quot;nexus_web/runtime/availability/package/install.py&quot;,
+  &quot;nexus_web/runtime/availability/package/install_model.py&quot;,
+  &quot;nexus_web/runtime/availability/package/inventory.py&quot;,
+  &quot;nexus_web/runtime/availability/package/origin.py&quot;,
+  &quot;nexus_web/runtime/availability/package/ownership.py&quot;,
+  &quot;nexus_web/runtime/availability/package/public_runtime.py&quot;,
+  &quot;nexus_web/runtime/availability/package/result.py&quot;,
+  &quot;nexus_web/runtime/availability/package/usage.py&quot;,
+  &quot;nexus_web/runtime/availability/package/versions.py&quot;,
+  &quot;nexus_web/runtime/source/page_validation.py&quot;,
+  &quot;nexus_web/runtime/source/permissions.py&quot;,
+  &quot;nexus_web/runtime/helper/host_policy.py&quot;,
+  &quot;nexus_web/runtime/helper/process_handles.py&quot;,
+  &quot;nexus_web/runtime/helper/process_owner.py&quot;,
+  &quot;nexus_web/runtime/helper/state.py&quot;,
+  &quot;nexus_web/runtime/helper/surface_controller.py&quot;,
+  &quot;nexus_web/runtime/helper/upstream.py&quot;,
+  &quot;nexus_web/runtime/helper/upstream_native.py&quot;,
+  &quot;nexus_web/runtime/helper/upstream_pending.py&quot;,
+  &quot;nexus_web/runtime/availability/checks/preflight.py&quot;,
+  &quot;nexus_web/runtime/session/refresh_budget.py&quot;,
+  &quot;nexus_web/runtime/session/state/records.py&quot;,
+  &quot;nexus_web/runtime/source/remote_url_rules.py&quot;,
+  &quot;nexus_web/runtime/source/resource_resolver.py&quot;,
+  &quot;nexus_web/runtime/availability/checks/full.py&quot;,
+  &quot;nexus_web/runtime/availability/runtime_info.py&quot;,
+  &quot;nexus_web/runtime/availability/static_cache.py&quot;,
+  &quot;nexus_web/runtime/session/state/request_validation.py&quot;,
+  &quot;nexus_web/runtime/session/state/slot_table.py&quot;,
+  &quot;nexus_web/runtime/session/state/snapshots.py&quot;,
+  &quot;nexus_web/runtime/session/state/transitions.py&quot;,
+  &quot;nexus_web/runtime/session/state/store.py&quot;,
+  &quot;nexus_web/runtime/session/state/terminal_history.py&quot;,
+  &quot;nexus_web/runtime/session/visible/startup.py&quot;,
+  &quot;nexus_web/runtime/session/error_codes.py&quot;,
+  &quot;nexus_web/runtime/session/visible/geometry_sync.py&quot;,
+  &quot;nexus_web/runtime/source/size_limits.py&quot;,
+  &quot;nexus_web/runtime/source/value_validation.py&quot;,
+  &quot;nexus_web/runtime/source/window_source.py&quot;,
+  &quot;nexus_web/runtime/session/surface/native_bridge.py&quot;,
+  &quot;nexus_web/runtime/timing.py&quot;,
+  &quot;nexus_web/runtime/session/visible/input_dispatcher.py&quot;,
+  &quot;nexus_web/runtime/session/webui/support.py&quot;,
+  &quot;nexus_web/runtime/session/webui/interaction.py&quot;,
+  &quot;nexus_web/runtime/session/webui/lifecycle.py&quot;,
+  &quot;nexus_web/runtime/session/webui/popup.py&quot;,
+  &quot;nexus_web/runtime/session/visible/coordinator.py&quot;,
+  &quot;nexus_web/runtime/session/visible/state.py&quot;,
+  &quot;nexus_web/runtime/session/visible/page_faults.py&quot;,
+  &quot;nexus_web/runtime/session/surface/frame_channel.py&quot;,
+  &quot;nexus_web/runtime/session/host_port.py&quot;,
+  &quot;nexus_web/runtime/session/surface/draw_monitor.py&quot;,
+  &quot;nexus_web/runtime/session/surface/timing.py&quot;,
+  &quot;nexus_web/runtime/session/visible/surface_assembly.py&quot;,
+  &quot;nexus_web/runtime/session/surface/lifecycle.py&quot;,
+  &quot;nexus_web/runtime/session/surface/model.py&quot;,
+  &quot;nexus_web/runtime/session/visible/surface_transactions.py&quot;,
+  &quot;nexus_web/runtime/session/webui/message.py&quot;,
+  &quot;nexus_web/runtime/session/webui/request_dispatch.py&quot;,
+  &quot;nexus_web/runtime/session/webui/resource.py&quot;,
+  &quot;nexus_web/runtime/session/webui/text_focus.py&quot;,
+  &quot;nexus_web/runtime/session/webui/transform_events.py&quot;,
+  &quot;nexus_web/runtime/session/webui/window.py&quot;,
+  &quot;nexus_web/runtime/webui/action/builtins.py&quot;,
+  &quot;nexus_web/runtime/webui/action/guard.py&quot;,
+  &quot;nexus_web/runtime/webui/action/registry.py&quot;,
+  &quot;nexus_web/runtime/webui/action/resource_scope.py&quot;,
+  &quot;nexus_web/runtime/webui/action/signature.py&quot;,
+  &quot;nexus_web/runtime/webui/animation_protocol.py&quot;,
+  &quot;nexus_web/runtime/webui/bridge.py&quot;,
+  &quot;nexus_web/runtime/webui/bridge_facades.py&quot;,
+  &quot;nexus_web/runtime/webui/budget.py&quot;,
+  &quot;nexus_web/runtime/webui/declaration_tokens.py&quot;,
+  &quot;nexus_web/runtime/webui/event_dispatch.py&quot;,
+  &quot;nexus_web/runtime/webui/helper_event.py&quot;,
+  &quot;nexus_web/runtime/webui/host_message.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/snapshot.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/transform_backend.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/transform_controller.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/transform_controller_runtime.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/transform_controller_support.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/transform_finalize.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/transform_ledger.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/transform_payload.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/transform_protocol.py&quot;,
+  &quot;nexus_web/runtime/webui/interaction/transform_smoothing.py&quot;,
+  &quot;nexus_web/runtime/webui/protocol.py&quot;,
+  &quot;nexus_web/runtime/webui/protocol_base.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/cache_security.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/dispatch.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/file.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/float32.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/image_adapter.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/image_file.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/image_source.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/import_lease.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/io_protocol.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/io_wire.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/issue.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/ledger.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/ledger_file.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/ledger_grooming.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/manifest.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/mesh.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/mesh_adapter.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/protocol.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/public.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/types.py&quot;,
+  &quot;nexus_web/runtime/webui/resource/upload_ledger.py&quot;,
+  &quot;nexus_web/runtime/webui/session_identity.py&quot;,
+  &quot;nexus_web/runtime/webui/state/facade.py&quot;,
+  &quot;nexus_web/runtime/webui/state/guard.py&quot;,
+  &quot;nexus_web/runtime/webui/state/payload.py&quot;,
+  &quot;nexus_web/runtime/webui/state/provider_context.py&quot;,
+  &quot;nexus_web/runtime/webui/state/query.py&quot;,
+  &quot;nexus_web/runtime/webui/state/registry.py&quot;,
+  &quot;nexus_web/runtime/webui/state/scheduler.py&quot;,
+  &quot;nexus_web/runtime/webui/state/scheduler_flush.py&quot;,
+  &quot;nexus_web/runtime/webui/state/scheduler_flush_plan.py&quot;,
+  &quot;nexus_web/runtime/webui/state/scheduler_registry.py&quot;,
+  &quot;nexus_web/runtime/webui/state/scheduler_support.py&quot;,
+  &quot;nexus_web/runtime/webui/state/types.py&quot;,
+  &quot;nexus_web/runtime/session/webui/event_pump.py&quot;,
+  &quot;nexus_web/runtime/availability/package/windows.py&quot;,
+  &quot;nexus_web/runtime/availability/package/windows_build_proof.py&quot;,
+  &quot;nexus_web/runtime/availability/package/windows_sandbox.py&quot;,
+  &quot;nexus_web/runtime_downloader/__init__.py&quot;,
+  &quot;nexus_web/runtime_downloader/__main__.py&quot;,
+  &quot;nexus_web/runtime_downloader/artifact_download.py&quot;,
+  &quot;nexus_web/runtime_downloader/cli.py&quot;,
+  &quot;nexus_web/runtime_downloader/compatible_update.py&quot;,
+  &quot;nexus_web/runtime_downloader/controller.py&quot;,
+  &quot;nexus_web/runtime_downloader/controller_contracts.py&quot;,
+  &quot;nexus_web/runtime_downloader/diagnostics.py&quot;,
+  &quot;nexus_web/runtime_downloader/download_cache.py&quot;,
+  &quot;nexus_web/runtime_downloader/install.py&quot;,
+  &quot;nexus_web/runtime_downloader/install_orchestration.py&quot;,
+  &quot;nexus_web/runtime_downloader/job_manager.py&quot;,
+  &quot;nexus_web/runtime_downloader/job_runtime.py&quot;,
+  &quot;nexus_web/runtime_downloader/model.py&quot;,
+  &quot;nexus_web/runtime_downloader/package.py&quot;,
+  &quot;nexus_web/runtime_downloader/panel.py&quot;,
+  &quot;nexus_web/runtime_downloader/panel_copy.py&quot;,
+  &quot;nexus_web/runtime_downloader/panel_session.py&quot;,
+  &quot;nexus_web/runtime_downloader/platform_identity.py&quot;,
+  &quot;nexus_web/runtime_downloader/prepared_package.py&quot;,
+  &quot;nexus_web/runtime_downloader/recovery.py&quot;,
+  &quot;nexus_web/runtime_downloader/transfer.py&quot;,
+  &quot;nexus_web/runtime_downloader/transactions.py&quot;,
+  &quot;nexus_web/runtime_downloader/update_check.py&quot;,
+  &quot;nexus_web/runtime_downloader/update_coordinator.py&quot;,
+  &quot;nexus_web/runtime_downloader/update_model.py&quot;,
+  &quot;nexus_web/runtime_downloader/worker.py&quot;,
+  &quot;nexus_web/sharing/__init__.py&quot;,
+  &quot;nexus_web/sharing/cross_host.py&quot;,
+  &quot;nexus_web/sharing/leases.py&quot;,
+  &quot;nexus_web/sharing/owner_state.py&quot;,
+  &quot;nexus_web/sharing/records.py&quot;,
+  &quot;nexus_web/sharing/store.py&quot;,
+  &quot;nexus_web/websdk/nexus-webui.d.ts&quot;,
+  &quot;nexus_web/websdk/nexus-download-takeover.js&quot;,
+  &quot;nexus_web/websdk/nexus-file-input-takeover.js&quot;,
+  &quot;nexus_web/websdk/nexus-resource-adapter-fabric.js&quot;,
+  &quot;nexus_web/websdk/nexus-resource-dom.js&quot;,
+  &quot;nexus_web/websdk/nexus-resource-io.d.ts&quot;,
+  &quot;nexus_web/websdk/nexus-resource-io.js&quot;,
+  &quot;nexus_web/websdk/nexus-resource-kit.js&quot;,
+  &quot;nexus_web/websdk/nexus-webui-react.js&quot;,
+  &quot;nexus_web/websdk/nexus-webui-svelte.js&quot;,
+  &quot;nexus_web/websdk/nexus-webui-vue.js&quot;,
+]
+</code></pre></figure></details><details class="article-details source-file" id="source-LICENSE"><summary>LICENSE<span>Complete file · Copyable</span></summary><figure class="code-block"><figcaption><span>LICENSE</span><div><span class="code-language">Plain text</span><button type="button" data-copy="sample-code-10" aria-label="Copy LICENSE">Copy </button></div></figcaption><pre tabindex="0" aria-label="LICENSE"><code id="sample-code-10">                    GNU GENERAL PUBLIC LICENSE
+                       Version 3, 29 June 2007
+
+ Copyright (C) 2007 Free Software Foundation, Inc. &lt;https://fsf.org/&gt;
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+                            Preamble
+
+  The GNU General Public License is a free, copyleft license for
+software and other kinds of works.
+
+  The licenses for most software and other practical works are designed
+to take away your freedom to share and change the works.  By contrast,
+the GNU General Public License is intended to guarantee your freedom to
+share and change all versions of a program--to make sure it remains free
+software for all its users.  We, the Free Software Foundation, use the
+GNU General Public License for most of our software; it applies also to
+any other work released this way by its authors.  You can apply it to
+your programs, too.
+
+  When we speak of free software, we are referring to freedom, not
+price.  Our General Public Licenses are designed to make sure that you
+have the freedom to distribute copies of free software (and charge for
+them if you wish), that you receive source code or can get it if you
+want it, that you can change the software or use pieces of it in new
+free programs, and that you know you can do these things.
+
+  To protect your rights, we need to prevent others from denying you
+these rights or asking you to surrender the rights.  Therefore, you have
+certain responsibilities if you distribute copies of the software, or if
+you modify it: responsibilities to respect the freedom of others.
+
+  For example, if you distribute copies of such a program, whether
+gratis or for a fee, you must pass on to the recipients the same
+freedoms that you received.  You must make sure that they, too, receive
+or can get the source code.  And you must show them these terms so they
+know their rights.
+
+  Developers that use the GNU GPL protect your rights with two steps:
+(1) assert copyright on the software, and (2) offer you this License
+giving you legal permission to copy, distribute and/or modify it.
+
+  For the developers&#39; and authors&#39; protection, the GPL clearly explains
+that there is no warranty for this free software.  For both users&#39; and
+authors&#39; sake, the GPL requires that modified versions be marked as
+changed, so that their problems will not be attributed erroneously to
+authors of previous versions.
+
+  Some devices are designed to deny users access to install or run
+modified versions of the software inside them, although the manufacturer
+can do so.  This is fundamentally incompatible with the aim of
+protecting users&#39; freedom to change the software.  The systematic
+pattern of such abuse occurs in the area of products for individuals to
+use, which is precisely where it is most unacceptable.  Therefore, we
+have designed this version of the GPL to prohibit the practice for those
+products.  If such problems arise substantially in other domains, we
+stand ready to extend this provision to those domains in future versions
+of the GPL, as needed to protect the freedom of users.
+
+  Finally, every program is threatened constantly by software patents.
+States should not allow patents to restrict development and use of
+software on general-purpose computers, but in those that do, we wish to
+avoid the special danger that patents applied to a free program could
+make it effectively proprietary.  To prevent this, the GPL assures that
+patents cannot be used to render the program non-free.
+
+  The precise terms and conditions for copying, distribution and
+modification follow.
+
+                       TERMS AND CONDITIONS
+
+  0. Definitions.
+
+  &quot;This License&quot; refers to version 3 of the GNU General Public License.
+
+  &quot;Copyright&quot; also means copyright-like laws that apply to other kinds of
+works, such as semiconductor masks.
+
+  &quot;The Program&quot; refers to any copyrightable work licensed under this
+License.  Each licensee is addressed as &quot;you&quot;.  &quot;Licensees&quot; and
+&quot;recipients&quot; may be individuals or organizations.
+
+  To &quot;modify&quot; a work means to copy from or adapt all or part of the work
+in a fashion requiring copyright permission, other than the making of an
+exact copy.  The resulting work is called a &quot;modified version&quot; of the
+earlier work or a work &quot;based on&quot; the earlier work.
+
+  A &quot;covered work&quot; means either the unmodified Program or a work based
+on the Program.
+
+  To &quot;propagate&quot; a work means to do anything with it that, without
+permission, would make you directly or secondarily liable for
+infringement under applicable copyright law, except executing it on a
+computer or modifying a private copy.  Propagation includes copying,
+distribution (with or without modification), making available to the
+public, and in some countries other activities as well.
+
+  To &quot;convey&quot; a work means any kind of propagation that enables other
+parties to make or receive copies.  Mere interaction with a user through
+a computer network, with no transfer of a copy, is not conveying.
+
+  An interactive user interface displays &quot;Appropriate Legal Notices&quot;
+to the extent that it includes a convenient and prominently visible
+feature that (1) displays an appropriate copyright notice, and (2)
+tells the user that there is no warranty for the work (except to the
+extent that warranties are provided), that licensees may convey the
+work under this License, and how to view a copy of this License.  If
+the interface presents a list of user commands or options, such as a
+menu, a prominent item in the list meets this criterion.
+
+  1. Source Code.
+
+  The &quot;source code&quot; for a work means the preferred form of the work
+for making modifications to it.  &quot;Object code&quot; means any non-source
+form of a work.
+
+  A &quot;Standard Interface&quot; means an interface that either is an official
+standard defined by a recognized standards body, or, in the case of
+interfaces specified for a particular programming language, one that
+is widely used among developers working in that language.
+
+  The &quot;System Libraries&quot; of an executable work include anything, other
+than the work as a whole, that (a) is included in the normal form of
+packaging a Major Component, but which is not part of that Major
+Component, and (b) serves only to enable use of the work with that
+Major Component, or to implement a Standard Interface for which an
+implementation is available to the public in source code form.  A
+&quot;Major Component&quot;, in this context, means a major essential component
+(kernel, window system, and so on) of the specific operating system
+(if any) on which the executable work runs, or a compiler used to
+produce the work, or an object code interpreter used to run it.
+
+  The &quot;Corresponding Source&quot; for a work in object code form means all
+the source code needed to generate, install, and (for an executable
+work) run the object code and to modify the work, including scripts to
+control those activities.  However, it does not include the work&#39;s
+System Libraries, or general-purpose tools or generally available free
+programs which are used unmodified in performing those activities but
+which are not part of the work.  For example, Corresponding Source
+includes interface definition files associated with source files for
+the work, and the source code for shared libraries and dynamically
+linked subprograms that the work is specifically designed to require,
+such as by intimate data communication or control flow between those
+subprograms and other parts of the work.
+
+  The Corresponding Source need not include anything that users
+can regenerate automatically from other parts of the Corresponding
+Source.
+
+  The Corresponding Source for a work in source code form is that
+same work.
+
+  2. Basic Permissions.
+
+  All rights granted under this License are granted for the term of
+copyright on the Program, and are irrevocable provided the stated
+conditions are met.  This License explicitly affirms your unlimited
+permission to run the unmodified Program.  The output from running a
+covered work is covered by this License only if the output, given its
+content, constitutes a covered work.  This License acknowledges your
+rights of fair use or other equivalent, as provided by copyright law.
+
+  You may make, run and propagate covered works that you do not
+convey, without conditions so long as your license otherwise remains
+in force.  You may convey covered works to others for the sole purpose
+of having them make modifications exclusively for you, or provide you
+with facilities for running those works, provided that you comply with
+the terms of this License in conveying all material for which you do
+not control copyright.  Those thus making or running the covered works
+for you must do so exclusively on your behalf, under your direction
+and control, on terms that prohibit them from making any copies of
+your copyrighted material outside their relationship with you.
+
+  Conveying under any other circumstances is permitted solely under
+the conditions stated below.  Sublicensing is not allowed; section 10
+makes it unnecessary.
+
+  3. Protecting Users&#39; Legal Rights From Anti-Circumvention Law.
+
+  No covered work shall be deemed part of an effective technological
+measure under any applicable law fulfilling obligations under article
+11 of the WIPO copyright treaty adopted on 20 December 1996, or
+similar laws prohibiting or restricting circumvention of such
+measures.
+
+  When you convey a covered work, you waive any legal power to forbid
+circumvention of technological measures to the extent such circumvention
+is effected by exercising rights under this License with respect to
+the covered work, and you disclaim any intention to limit operation or
+modification of the work as a means of enforcing, against the work&#39;s
+users, your or third parties&#39; legal rights to forbid circumvention of
+technological measures.
+
+  4. Conveying Verbatim Copies.
+
+  You may convey verbatim copies of the Program&#39;s source code as you
+receive it, in any medium, provided that you conspicuously and
+appropriately publish on each copy an appropriate copyright notice;
+keep intact all notices stating that this License and any
+non-permissive terms added in accord with section 7 apply to the code;
+keep intact all notices of the absence of any warranty; and give all
+recipients a copy of this License along with the Program.
+
+  You may charge any price or no price for each copy that you convey,
+and you may offer support or warranty protection for a fee.
+
+  5. Conveying Modified Source Versions.
+
+  You may convey a work based on the Program, or the modifications to
+produce it from the Program, in the form of source code under the
+terms of section 4, provided that you also meet all of these conditions:
+
+    a) The work must carry prominent notices stating that you modified
+    it, and giving a relevant date.
+
+    b) The work must carry prominent notices stating that it is
+    released under this License and any conditions added under section
+    7.  This requirement modifies the requirement in section 4 to
+    &quot;keep intact all notices&quot;.
+
+    c) You must license the entire work, as a whole, under this
+    License to anyone who comes into possession of a copy.  This
+    License will therefore apply, along with any applicable section 7
+    additional terms, to the whole of the work, and all its parts,
+    regardless of how they are packaged.  This License gives no
+    permission to license the work in any other way, but it does not
+    invalidate such permission if you have separately received it.
+
+    d) If the work has interactive user interfaces, each must display
+    Appropriate Legal Notices; however, if the Program has interactive
+    interfaces that do not display Appropriate Legal Notices, your
+    work need not make them do so.
+
+  A compilation of a covered work with other separate and independent
+works, which are not by their nature extensions of the covered work,
+and which are not combined with it such as to form a larger program,
+in or on a volume of a storage or distribution medium, is called an
+&quot;aggregate&quot; if the compilation and its resulting copyright are not
+used to limit the access or legal rights of the compilation&#39;s users
+beyond what the individual works permit.  Inclusion of a covered work
+in an aggregate does not cause this License to apply to the other
+parts of the aggregate.
+
+  6. Conveying Non-Source Forms.
+
+  You may convey a covered work in object code form under the terms
+of sections 4 and 5, provided that you also convey the
+machine-readable Corresponding Source under the terms of this License,
+in one of these ways:
+
+    a) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by the
+    Corresponding Source fixed on a durable physical medium
+    customarily used for software interchange.
+
+    b) Convey the object code in, or embodied in, a physical product
+    (including a physical distribution medium), accompanied by a
+    written offer, valid for at least three years and valid for as
+    long as you offer spare parts or customer support for that product
+    model, to give anyone who possesses the object code either (1) a
+    copy of the Corresponding Source for all the software in the
+    product that is covered by this License, on a durable physical
+    medium customarily used for software interchange, for a price no
+    more than your reasonable cost of physically performing this
+    conveying of source, or (2) access to copy the
+    Corresponding Source from a network server at no charge.
+
+    c) Convey individual copies of the object code with a copy of the
+    written offer to provide the Corresponding Source.  This
+    alternative is allowed only occasionally and noncommercially, and
+    only if you received the object code with such an offer, in accord
+    with subsection 6b.
+
+    d) Convey the object code by offering access from a designated
+    place (gratis or for a charge), and offer equivalent access to the
+    Corresponding Source in the same way through the same place at no
+    further charge.  You need not require recipients to copy the
+    Corresponding Source along with the object code.  If the place to
+    copy the object code is a network server, the Corresponding Source
+    may be on a different server (operated by you or a third party)
+    that supports equivalent copying facilities, provided you maintain
+    clear directions next to the object code saying where to find the
+    Corresponding Source.  Regardless of what server hosts the
+    Corresponding Source, you remain obligated to ensure that it is
+    available for as long as needed to satisfy these requirements.
+
+    e) Convey the object code using peer-to-peer transmission, provided
+    you inform other peers where the object code and Corresponding
+    Source of the work are being offered to the general public at no
+    charge under subsection 6d.
+
+  A separable portion of the object code, whose source code is excluded
+from the Corresponding Source as a System Library, need not be
+included in conveying the object code work.
+
+  A &quot;User Product&quot; is either (1) a &quot;consumer product&quot;, which means any
+tangible personal property which is normally used for personal, family,
+or household purposes, or (2) anything designed or sold for incorporation
+into a dwelling.  In determining whether a product is a consumer product,
+doubtful cases shall be resolved in favor of coverage.  For a particular
+product received by a particular user, &quot;normally used&quot; refers to a
+typical or common use of that class of product, regardless of the status
+of the particular user or of the way in which the particular user
+actually uses, or expects or is expected to use, the product.  A product
+is a consumer product regardless of whether the product has substantial
+commercial, industrial or non-consumer uses, unless such uses represent
+the only significant mode of use of the product.
+
+  &quot;Installation Information&quot; for a User Product means any methods,
+procedures, authorization keys, or other information required to install
+and execute modified versions of a covered work in that User Product from
+a modified version of its Corresponding Source.  The information must
+suffice to ensure that the continued functioning of the modified object
+code is in no case prevented or interfered with solely because
+modification has been made.
+
+  If you convey an object code work under this section in, or with, or
+specifically for use in, a User Product, and the conveying occurs as
+part of a transaction in which the right of possession and use of the
+User Product is transferred to the recipient in perpetuity or for a
+fixed term (regardless of how the transaction is characterized), the
+Corresponding Source conveyed under this section must be accompanied
+by the Installation Information.  But this requirement does not apply
+if neither you nor any third party retains the ability to install
+modified object code on the User Product (for example, the work has
+been installed in ROM).
+
+  The requirement to provide Installation Information does not include a
+requirement to continue to provide support service, warranty, or updates
+for a work that has been modified or installed by the recipient, or for
+the User Product in which it has been modified or installed.  Access to a
+network may be denied when the modification itself materially and
+adversely affects the operation of the network or violates the rules and
+protocols for communication across the network.
+
+  Corresponding Source conveyed, and Installation Information provided,
+in accord with this section must be in a format that is publicly
+documented (and with an implementation available to the public in
+source code form), and must require no special password or key for
+unpacking, reading or copying.
+
+  7. Additional Terms.
+
+  &quot;Additional permissions&quot; are terms that supplement the terms of this
+License by making exceptions from one or more of its conditions.
+Additional permissions that are applicable to the entire Program shall
+be treated as though they were included in this License, to the extent
+that they are valid under applicable law.  If additional permissions
+apply only to part of the Program, that part may be used separately
+under those permissions, but the entire Program remains governed by
+this License without regard to the additional permissions.
+
+  When you convey a copy of a covered work, you may at your option
+remove any additional permissions from that copy, or from any part of
+it.  (Additional permissions may be written to require their own
+removal in certain cases when you modify the work.)  You may place
+additional permissions on material, added by you to a covered work,
+for which you have or can give appropriate copyright permission.
+
+  Notwithstanding any other provision of this License, for material you
+add to a covered work, you may (if authorized by the copyright holders of
+that material) supplement the terms of this License with terms:
+
+    a) Disclaiming warranty or limiting liability differently from the
+    terms of sections 15 and 16 of this License; or
+
+    b) Requiring preservation of specified reasonable legal notices or
+    author attributions in that material or in the Appropriate Legal
+    Notices displayed by works containing it; or
+
+    c) Prohibiting misrepresentation of the origin of that material, or
+    requiring that modified versions of such material be marked in
+    reasonable ways as different from the original version; or
+
+    d) Limiting the use for publicity purposes of names of licensors or
+    authors of the material; or
+
+    e) Declining to grant rights under trademark law for use of some
+    trade names, trademarks, or service marks; or
+
+    f) Requiring indemnification of licensors and authors of that
+    material by anyone who conveys the material (or modified versions of
+    it) with contractual assumptions of liability to the recipient, for
+    any liability that these contractual assumptions directly impose on
+    those licensors and authors.
+
+  All other non-permissive additional terms are considered &quot;further
+restrictions&quot; within the meaning of section 10.  If the Program as you
+received it, or any part of it, contains a notice stating that it is
+governed by this License along with a term that is a further
+restriction, you may remove that term.  If a license document contains
+a further restriction but permits relicensing or conveying under this
+License, you may add to a covered work material governed by the terms
+of that license document, provided that the further restriction does
+not survive such relicensing or conveying.
+
+  If you add terms to a covered work in accord with this section, you
+must place, in the relevant source files, a statement of the
+additional terms that apply to those files, or a notice indicating
+where to find the applicable terms.
+
+  Additional terms, permissive or non-permissive, may be stated in the
+form of a separately written license, or stated as exceptions;
+the above requirements apply either way.
+
+  8. Termination.
+
+  You may not propagate or modify a covered work except as expressly
+provided under this License.  Any attempt otherwise to propagate or
+modify it is void, and will automatically terminate your rights under
+this License (including any patent licenses granted under the third
+paragraph of section 11).
+
+  However, if you cease all violation of this License, then your
+license from a particular copyright holder is reinstated (a)
+provisionally, unless and until the copyright holder explicitly and
+finally terminates your license, and (b) permanently, if the copyright
+holder fails to notify you of the violation by some reasonable means
+prior to 60 days after the cessation.
+
+  Moreover, your license from a particular copyright holder is
+reinstated permanently if the copyright holder notifies you of the
+violation by some reasonable means, this is the first time you have
+received notice of violation of this License (for any work) from that
+copyright holder, and you cure the violation prior to 30 days after
+your receipt of the notice.
+
+  Termination of your rights under this section does not terminate the
+licenses of parties who have received copies or rights from you under
+this License.  If your rights have been terminated and not permanently
+reinstated, you do not qualify to receive new licenses for the same
+material under section 10.
+
+  9. Acceptance Not Required for Having Copies.
+
+  You are not required to accept this License in order to receive or
+run a copy of the Program.  Ancillary propagation of a covered work
+occurring solely as a consequence of using peer-to-peer transmission
+to receive a copy likewise does not require acceptance.  However,
+nothing other than this License grants you permission to propagate or
+modify any covered work.  These actions infringe copyright if you do
+not accept this License.  Therefore, by modifying or propagating a
+covered work, you indicate your acceptance of this License to do so.
+
+  10. Automatic Licensing of Downstream Recipients.
+
+  Each time you convey a covered work, the recipient automatically
+receives a license from the original licensors, to run, modify and
+propagate that work, subject to this License.  You are not responsible
+for enforcing compliance by third parties with this License.
+
+  An &quot;entity transaction&quot; is a transaction transferring control of an
+organization, or substantially all assets of one, or subdividing an
+organization, or merging organizations.  If propagation of a covered
+work results from an entity transaction, each party to that
+transaction who receives a copy of the work also receives whatever
+licenses to the work the party&#39;s predecessor in interest had or could
+give under the previous paragraph, plus a right to possession of the
+Corresponding Source of the work from the predecessor in interest, if
+the predecessor has it or can get it with reasonable efforts.
+
+  You may not impose any further restrictions on the exercise of the
+rights granted or affirmed under this License.  For example, you may
+not impose a license fee, royalty, or other charge for exercise of
+rights granted under this License, and you may not initiate litigation
+(including a cross-claim or counterclaim in a lawsuit) alleging that
+any patent claim is infringed by making, using, selling, offering for
+sale, or importing the Program or any portion of it.
+
+  11. Patents.
+
+  A &quot;contributor&quot; is a copyright holder who authorizes use under this
+License of the Program or a work on which the Program is based.  The
+work thus licensed is called the contributor&#39;s &quot;contributor version&quot;.
+
+  A contributor&#39;s &quot;essential patent claims&quot; are all patent claims
+owned or controlled by the contributor, whether already acquired or
+hereafter acquired, that would be infringed by some manner, permitted
+by this License, of making, using, or selling its contributor version,
+but do not include claims that would be infringed only as a
+consequence of further modification of the contributor version.  For
+purposes of this definition, &quot;control&quot; includes the right to grant
+patent sublicenses in a manner consistent with the requirements of
+this License.
+
+  Each contributor grants you a non-exclusive, worldwide, royalty-free
+patent license under the contributor&#39;s essential patent claims, to
+make, use, sell, offer for sale, import and otherwise run, modify and
+propagate the contents of its contributor version.
+
+  In the following three paragraphs, a &quot;patent license&quot; is any express
+agreement or commitment, however denominated, not to enforce a patent
+(such as an express permission to practice a patent or covenant not to
+sue for patent infringement).  To &quot;grant&quot; such a patent license to a
+party means to make such an agreement or commitment not to enforce a
+patent against the party.
+
+  If you convey a covered work, knowingly relying on a patent license,
+and the Corresponding Source of the work is not available for anyone
+to copy, free of charge and under the terms of this License, through a
+publicly available network server or other readily accessible means,
+then you must either (1) cause the Corresponding Source to be so
+available, or (2) arrange to deprive yourself of the benefit of the
+patent license for this particular work, or (3) arrange, in a manner
+consistent with the requirements of this License, to extend the patent
+license to downstream recipients.  &quot;Knowingly relying&quot; means you have
+actual knowledge that, but for the patent license, your conveying the
+covered work in a country, or your recipient&#39;s use of the covered work
+in a country, would infringe one or more identifiable patents in that
+country that you have reason to believe are valid.
+
+  If, pursuant to or in connection with a single transaction or
+arrangement, you convey, or propagate by procuring conveyance of, a
+covered work, and grant a patent license to some of the parties
+receiving the covered work authorizing them to use, propagate, modify
+or convey a specific copy of the covered work, then the patent license
+you grant is automatically extended to all recipients of the covered
+work and works based on it.
+
+  A patent license is &quot;discriminatory&quot; if it does not include within
+the scope of its coverage, prohibits the exercise of, or is
+conditioned on the non-exercise of one or more of the rights that are
+specifically granted under this License.  You may not convey a covered
+work if you are a party to an arrangement with a third party that is
+in the business of distributing software, under which you make payment
+to the third party based on the extent of your activity of conveying
+the work, and under which the third party grants, to any of the
+parties who would receive the covered work from you, a discriminatory
+patent license (a) in connection with copies of the covered work
+conveyed by you (or copies made from those copies), or (b) primarily
+for and in connection with specific products or compilations that
+contain the covered work, unless you entered into that arrangement,
+or that patent license was granted, prior to 28 March 2007.
+
+  Nothing in this License shall be construed as excluding or limiting
+any implied license or other defenses to infringement that may
+otherwise be available to you under applicable patent law.
+
+  12. No Surrender of Others&#39; Freedom.
+
+  If conditions are imposed on you (whether by court order, agreement or
+otherwise) that contradict the conditions of this License, they do not
+excuse you from the conditions of this License.  If you cannot convey a
+covered work so as to satisfy simultaneously your obligations under this
+License and any other pertinent obligations, then as a consequence you may
+not convey it at all.  For example, if you agree to terms that obligate you
+to collect a royalty for further conveying from those to whom you convey
+the Program, the only way you could satisfy both those terms and this
+License would be to refrain entirely from conveying the Program.
+
+  13. Use with the GNU Affero General Public License.
+
+  Notwithstanding any other provision of this License, you have
+permission to link or combine any covered work with a work licensed
+under version 3 of the GNU Affero General Public License into a single
+combined work, and to convey the resulting work.  The terms of this
+License will continue to apply to the part which is the covered work,
+but the special requirements of the GNU Affero General Public License,
+section 13, concerning interaction through a network will apply to the
+combination as such.
+
+  14. Revised Versions of this License.
+
+  The Free Software Foundation may publish revised and/or new versions of
+the GNU General Public License from time to time.  Such new versions will
+be similar in spirit to the present version, but may differ in detail to
+address new problems or concerns.
+
+  Each version is given a distinguishing version number.  If the
+Program specifies that a certain numbered version of the GNU General
+Public License &quot;or any later version&quot; applies to it, you have the
+option of following the terms and conditions either of that numbered
+version or of any later version published by the Free Software
+Foundation.  If the Program does not specify a version number of the
+GNU General Public License, you may choose any version ever published
+by the Free Software Foundation.
+
+  If the Program specifies that a proxy can decide which future
+versions of the GNU General Public License can be used, that proxy&#39;s
+public statement of acceptance of a version permanently authorizes you
+to choose that version for the Program.
+
+  Later license versions may give you additional or different
+permissions.  However, no additional obligations are imposed on any
+author or copyright holder as a result of your choosing to follow a
+later version.
+
+  15. Disclaimer of Warranty.
+
+  THERE IS NO WARRANTY FOR THE PROGRAM, TO THE EXTENT PERMITTED BY
+APPLICABLE LAW.  EXCEPT WHEN OTHERWISE STATED IN WRITING THE COPYRIGHT
+HOLDERS AND/OR OTHER PARTIES PROVIDE THE PROGRAM &quot;AS IS&quot; WITHOUT WARRANTY
+OF ANY KIND, EITHER EXPRESSED OR IMPLIED, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE.  THE ENTIRE RISK AS TO THE QUALITY AND PERFORMANCE OF THE PROGRAM
+IS WITH YOU.  SHOULD THE PROGRAM PROVE DEFECTIVE, YOU ASSUME THE COST OF
+ALL NECESSARY SERVICING, REPAIR OR CORRECTION.
+
+  16. Limitation of Liability.
+
+  IN NO EVENT UNLESS REQUIRED BY APPLICABLE LAW OR AGREED TO IN WRITING
+WILL ANY COPYRIGHT HOLDER, OR ANY OTHER PARTY WHO MODIFIES AND/OR CONVEYS
+THE PROGRAM AS PERMITTED ABOVE, BE LIABLE TO YOU FOR DAMAGES, INCLUDING ANY
+GENERAL, SPECIAL, INCIDENTAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF THE
+USE OR INABILITY TO USE THE PROGRAM (INCLUDING BUT NOT LIMITED TO LOSS OF
+DATA OR DATA BEING RENDERED INACCURATE OR LOSSES SUSTAINED BY YOU OR THIRD
+PARTIES OR A FAILURE OF THE PROGRAM TO OPERATE WITH ANY OTHER PROGRAMS),
+EVEN IF SUCH HOLDER OR OTHER PARTY HAS BEEN ADVISED OF THE POSSIBILITY OF
+SUCH DAMAGES.
+
+  17. Interpretation of Sections 15 and 16.
+
+  If the disclaimer of warranty and limitation of liability provided
+above cannot be given local legal effect according to their terms,
+reviewing courts shall apply local law that most closely approximates
+an absolute waiver of all civil liability in connection with the
+Program, unless a warranty or assumption of liability accompanies a
+copy of the Program in return for a fee.
+
+                     END OF TERMS AND CONDITIONS
+
+            How to Apply These Terms to Your New Programs
+
+  If you develop a new program, and you want it to be of the greatest
+possible use to the public, the best way to achieve this is to make it
+free software which everyone can redistribute and change under these terms.
+
+  To do so, attach the following notices to the program.  It is safest
+to attach them to the start of each source file to most effectively
+state the exclusion of warranty; and each file should have at least
+the &quot;copyright&quot; line and a pointer to where the full notice is found.
+
+    &lt;one line to give the program&#39;s name and a brief idea of what it does.&gt;
+    Copyright (C) &lt;year&gt;  &lt;name of author&gt;
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see &lt;https://www.gnu.org/licenses/&gt;.
+
+Also add information on how to contact you by electronic and paper mail.
+
+  If the program does terminal interaction, make it output a short
+notice like this when it starts in an interactive mode:
+
+    &lt;program&gt;  Copyright (C) &lt;year&gt;  &lt;name of author&gt;
+    This program comes with ABSOLUTELY NO WARRANTY; for details type `show w&#39;.
+    This is free software, and you are welcome to redistribute it
+    under certain conditions; type `show c&#39; for details.
+
+The hypothetical commands `show w&#39; and `show c&#39; should show the appropriate
+parts of the General Public License.  Of course, your program&#39;s commands
+might be different; for a GUI interface, you would use an &quot;about box&quot;.
+
+  You should also get your employer (if you work as a programmer) or school,
+if any, to sign a &quot;copyright disclaimer&quot; for the program, if necessary.
+For more information on this, and how to apply and follow the GNU GPL, see
+&lt;https://www.gnu.org/licenses/&gt;.
+
+  The GNU General Public License does not permit incorporating your program
+into proprietary programs.  If your program is a subroutine library, you
+may consider it more useful to permit linking proprietary applications with
+the library.  If this is what you want to do, use the GNU Lesser General
+Public License instead of this License.  But first, please read
+&lt;https://www.gnu.org/licenses/why-not-lgpl.html&gt;.
+</code></pre></figure></details><details class="article-details source-file" id="source-NOTICE-md"><summary>NOTICE.md<span>Complete file · Copyable</span></summary><figure class="code-block"><figcaption><span>NOTICE.md</span><div><span class="code-language">markdown</span><button type="button" data-copy="sample-code-11" aria-label="Copy NOTICE.md">Copy </button></div></figcaption><pre tabindex="0" aria-label="NOTICE.md"><code id="sample-code-11"># Add-on Template Notice
+
+Copyright (C) 2026 ACGGIT
+
+The original Nexus UI Web starter template is licensed under
+`GPL-3.0-or-later`; see the adjacent `LICENSE`. Keep this upstream attribution
+when adapting the template. Identify the actual add-on authors and maintainer
+in its source and manifest, and mark modifications and their dates.
+
+The embedded framework is available under Apache-2.0. Preserve its
+`nexus_web/LICENSE`, `nexus_web/NOTICE.md` and applicable third-party
+notices, along with the add-on&#39;s GPL license and the licenses of any
+dependencies or media added to the plugin. Provide the
+corresponding editable source and the build materials required by the GPL when
+distributing the covered work; an installation ZIP containing only built page
+assets does not replace that source delivery.
+
+The embedded framework is an installation subset containing compiled native
+bridges and a Windows symbol resolver. Their matching sources, pinned inputs
+and build tools must be available from the exact framework repository snapshot;
+the copied installation directory alone is not the complete rebuild source.
+
+ACGGIT maintains the upstream template and framework, not automatically the
+add-on derived from them. Use the add-on&#39;s own identity and feedback channel;
+project names and logos do not grant trademark rights or official endorsement.
+</code></pre></figure></details><details class="article-details source-file" id="source-web-index-html"><summary>web/index.html<span>Complete file · Copyable</span></summary><figure class="code-block"><figcaption><span>web/index.html</span><div><span class="code-language">html</span><button type="button" data-copy="sample-code-12" aria-label="Copy web/index.html">Copy </button></div></figcaption><pre tabindex="0" aria-label="web/index.html"><code id="sample-code-12">&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en-US&quot;&gt;
+&lt;head&gt;
+  &lt;meta charset=&quot;UTF-8&quot;&gt;
+  &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+  &lt;title&gt;Nexus Starter Demo Window&lt;/title&gt;
+  &lt;link rel=&quot;stylesheet&quot; href=&quot;style.css&quot;&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;main class=&quot;card&quot; data-nexus-window data-nexus-hit=&quot;rounded&quot;&gt;
+    &lt;header class=&quot;titlebar&quot; data-nexus-drag&gt;
+      &lt;span class=&quot;title&quot;&gt;Nexus Starter&lt;/span&gt;
+      &lt;button id=&quot;close&quot; class=&quot;close&quot; type=&quot;button&quot; title=&quot;Close Window&quot;&gt;×&lt;/button&gt;
+    &lt;/header&gt;
+    &lt;section class=&quot;content&quot;&gt;
+      &lt;p class=&quot;hint&quot;&gt;This is a Nexus UI Web demo window. Click the button below to call Blender through an action and display information about the current scene.&lt;/p&gt;
+      &lt;button id=&quot;scene-info&quot; type=&quot;button&quot;&gt;Get Scene Info&lt;/button&gt;
+      &lt;pre id=&quot;output&quot;&gt;Self-check in progress… (called automatically once after page load)&lt;/pre&gt;
+    &lt;/section&gt;
+  &lt;/main&gt;
+  &lt;script src=&quot;host.js&quot;&gt;&lt;/script&gt;
+  &lt;script src=&quot;app.js&quot;&gt;&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</code></pre></figure></details><details class="article-details source-file" id="source-web-style-css"><summary>web/style.css<span>Complete file · Copyable</span></summary><figure class="code-block"><figcaption><span>web/style.css</span><div><span class="code-language">css</span><button type="button" data-copy="sample-code-13" aria-label="Copy web/style.css">Copy </button></div></figcaption><pre tabindex="0" aria-label="web/style.css"><code id="sample-code-13">:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  font-family: &quot;PingFang SC&quot;, &quot;Microsoft YaHei&quot;, system-ui, sans-serif;
+  color: #e6e7ea;
+}
+
+/* The card fills the whole viewport and is the window hit shape. */
+.card {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: #2b2e36;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 8px 0 16px;
+  background: #343842;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  user-select: none;
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #cfd2d9;
+}
+
+.close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #9a9ea8;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: #c0534b;
+  color: #fff;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  flex: 1;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #a8abb3;
+}
+
+#scene-info {
+  align-self: flex-start;
+  padding: 8px 20px;
+  font-size: 14px;
+  border: none;
+  border-radius: 6px;
+  background: #4f7cc4;
+  color: #fff;
+  cursor: pointer;
+}
+
+#scene-info:hover {
+  background: #5f8ed8;
+}
+
+pre {
+  margin: 0;
+  padding: 12px;
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.5;
+  background: #23252b;
+  border-radius: 8px;
+  white-space: pre-wrap;
+}
+</code></pre></figure></details><details class="article-details source-file" id="source-web-host-js"><summary>web/host.js<span>Complete file · Copyable</span></summary><figure class="code-block"><figcaption><span>web/host.js</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-14" aria-label="Copy web/host.js">Copy </button></div></figcaption><pre tabindex="0" aria-label="web/host.js"><code id="sample-code-14">(function () {
+  <span class="syntax-string">&quot;use strict&quot;</span>;
+
+  <span class="syntax-keyword">const</span> closeButton = document.getElementById(<span class="syntax-string">&quot;close&quot;</span>);
+  <span class="syntax-keyword">if</span> (!closeButton) {
+    <span class="syntax-keyword">return</span>;
+  }
+  closeButton.addEventListener(<span class="syntax-string">&quot;click&quot;</span>, <span class="syntax-keyword">async</span> () =&gt; {
+    <span class="syntax-keyword">try</span> {
+      <span class="syntax-keyword">await</span> window.acquireNexusWebUI().window.close();
+    } <span class="syntax-keyword">catch</span> (error) {
+      closeButton.title = <span class="syntax-string">&quot;Close failed: &quot;</span> + (error &amp;&amp; error.message ? error.message : String(error));
+    }
+  });
+})();
+</code></pre></figure></details><details class="article-details source-file" id="source-web-app-js"><summary>web/app.js<span>Complete file · Copyable</span></summary><figure class="code-block"><figcaption><span>web/app.js</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-15" aria-label="Copy web/app.js">Copy </button></div></figcaption><pre tabindex="0" aria-label="web/app.js"><code id="sample-code-15">(function () {
+  <span class="syntax-string">&quot;use strict&quot;</span>;
+
+  <span class="syntax-keyword">const</span> button = document.getElementById(<span class="syntax-string">&quot;scene-info&quot;</span>);
+  <span class="syntax-keyword">const</span> output = document.getElementById(<span class="syntax-string">&quot;output&quot;</span>);
+
+  function missingResources() {
+    <span class="syntax-keyword">const</span> bad = [];
+    document.querySelectorAll(<span class="syntax-string">&quot;img&quot;</span>).forEach((im) =&gt; {
+      <span class="syntax-keyword">if</span> (im.complete &amp;&amp; im.naturalWidth === <span class="syntax-number">0</span>) bad.push(im.currentSrc || im.src);
+    });
+    performance.getEntriesByType(<span class="syntax-string">&quot;resource&quot;</span>).forEach((entry) =&gt; {
+      <span class="syntax-keyword">if</span> (entry.responseStatus &amp;&amp; entry.responseStatus &gt;= <span class="syntax-number">400</span>) bad.push(entry.name);
+    });
+    <span class="syntax-keyword">return</span> bad;
+  }
+
+  <span class="syntax-keyword">async</span> function callSceneInfo(payload) {
+    output.textContent = <span class="syntax-string">&quot;Calling…&quot;</span>;
+    <span class="syntax-keyword">try</span> {
+      <span class="syntax-keyword">const</span> webui = window.acquireNexusWebUI();
+      <span class="syntax-keyword">const</span> result = <span class="syntax-keyword">await</span> webui.action.call(<span class="syntax-string">&quot;plugin.nexus_starter.scene_info&quot;</span>, payload);
+      output.textContent = JSON.stringify(result, <span class="syntax-keyword">null</span>, <span class="syntax-number">2</span>);
+    } <span class="syntax-keyword">catch</span> (error) {
+      output.textContent = <span class="syntax-string">&quot;Call failed: &quot;</span> + (error &amp;&amp; error.message ? error.message : String(error));
+    }
+  }
+
+  button.addEventListener(<span class="syntax-string">&quot;click&quot;</span>, () =&gt; callSceneInfo());
+
+  window.addEventListener(<span class="syntax-string">&quot;load&quot;</span>, () =&gt; {
+    callSceneInfo({ missingResources: missingResources() });
+  });
+})();
+</code></pre></figure></details>
+      </section>
+      <section class="article-section">
+        <h2 id="next" aria-label="Make it your own tool">Make it your own tool<a class="chapter-link" href="articles/guide-first-addon.html#next" aria-label="Make it your own tool section link">#</a></h2>
+        <p>
+          After one real call works, add your interface and logic gradually. Before packaging, check framework paths, new Python files, and every web asset. Keep runtime installation separate.
+        </p>
+        <div class="reading-next">
+          <a href="articles/guide-windows.html"
+            ><span>Refine the interface</span><strong>Window placement, size, and visibility ↗</strong>
+            <p>Fit the window to your tool.</p></a
+          > <a href="articles/guide-package.html"
+            ><span>Prepare delivery</span><strong>Package and deliver your add-on ↗</strong>
+            <p>Know what belongs in the package and what to check.</p></a
+          >
+        </div>
+      </section>
+
+      <div class="pager"><a href="articles/index.html#guide">← All topics</a> <a href="articles/index.html">All topics →</a></div>
+      <p class="article-directory"><a href="articles/index.html#guide">Back to User guide</a> · <a href="articles/index.html">All topics</a></p>
+    </article></div></main>
+        <aside id="page-toc" class="page-toc" aria-label="On this page" data-site-zh-aria-label="本页目录"></aside>
+      </div>
+      <footer>
+        <a href="articles/index.html" data-site-zh="文章索引">Article index</a>
+        <p>
+          Nexus UI Web <span data-site-zh="复用 Web 界面，扩展 Blender 工作流。">Reuse your Web UI. Extend your Blender workflow.</span>
+        </p>
+        <div>
+          <a href="#/guide/license" data-site-zh="许可与第三方归属">Licensing and third-party attribution</a><a href="#/guide/architecture" data-site-zh="深入原理">How it works</a><a href="#/map" data-site-zh="全部目录">All topics</a><a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/website" data-site-zh="网站源码">Website source</a>
+        </div>
+      </footer>
+    </div>
+    <noscript
+       data-site-zh="切换语言、搜索和交互演示需要启用 JavaScript。">Enable JavaScript to switch languages, search, and use the interactive demos.</noscript>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "arch": "arm64",
+  "bridge_filename": "libnexus_web_bridge_macos_arm64.dylib",
+  "original_build_proof": {
+    "arch": "arm64",
+    "artifacts_before_signing": {
+      "libnexus_web_bridge_macos_arm64.dylib": "3dedb7d3d4dd087fe2ea1670c9596b8548f3bbdb8b093fe00affd34d06afa5ee"
+    },
+    "bridge_abi": 6,
+    "build_id": "macos-arm64-076da904030f0a52eafd1dc4",
+    "built_at_utc": "2026-11-27T15:59:30Z",
+    "cef_version": "150.0.21+ga61e9a5+chromium-150.0.7871.255",
+    "chromium_version": "150.0.7871.255",
+    "config": "bridge",
+    "external_inputs_sha256": "66c6d6e6eae6a175e11527498e99752c310b3f65831584cd96117975aea557a4",
+    "framework_version": "0.2.3",
+    "native_inputs_sha256": "a9bced0f8dd4a17a8da1b8e30bacc6093ef9eb023fc7919a1732e5aef75de8da",
+    "platform": "macos",
+    "schema_version": 1,
+    "source_identity": "47588a5d2de73b3686056267dc31d9ea0831eb40+sha256:6a16717ad7f3748115905f0d9473c1f6260ea33d769381201c1b754e3abe653a",
+    "source_manifest_sha256": "6a16717ad7f3748115905f0d9473c1f6260ea33d769381201c1b754e3abe653a",
+    "target": "bridge",
+    "web_protocol": 35
+  },
+  "platform": "macos",
+  "schema_version": 1,
+  "sha256": "c6072168fcedb1e2dcbf16766c67512275aa52b1cc58d1da7db73efd3c45d13a",
+  "signing_identity": "381F84171981C8C2CE3A8605D7C1B7B9D97C2B15"
+}

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nexus Web UI</title>
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <main class="window-shell" data-nexus-window data-nexus-hit="rounded">
+    <header class="titlebar" data-nexus-drag>
+      <span>Nexus Web UI</span>
+      <button id="window-close" class="window-close" type="button" data-nexus-no-drag aria-label="Close">×</button>
+    </header>
+    <section id="app" class="window-content"></section>
+  </main>
+  <script src="/host.js"></script>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

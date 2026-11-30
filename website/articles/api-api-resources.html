@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="../index.html" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Find image, file, mesh, and binary resources, plus import and export configuration."
+    />
+    <meta property="og:title" content="Resources and file configuration · Nexus UI Web" />
+    <meta
+      property="og:description"
+      content="Find image, file, mesh, and binary resources, plus import and export configuration."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="assets/share.jpg" />
+    <title>Resources and file configuration · Nexus UI Web</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <script src="locales/en.js?v=4786d25bffa8d45e"></script>
+    <script src="shared/i18n.js?v=35a2b39a4a8588e2"></script>
+    <script src="shared/theme.js?v=2a200db5ee334c32"></script>
+    <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
+    <link rel="stylesheet" href="shared/site.css?v=f5e603117dfb64b3" />
+    <link rel="stylesheet" href="shared/document.css?v=2350014315fe390b" />
+    <link rel="stylesheet" href="pages/home/home.css?v=47c1ff7c8500a3a0" />
+    <link rel="stylesheet" href="pages/ai/ai.css?v=0cf7dc18c1affe83" />
+    <link rel="stylesheet" href="demos/blender/lab.css?v=e8bfc8c652457863" />
+    <link
+      rel="stylesheet"
+      href="demos/blender/floating.css?v=215a65d338ae5591"
+    />
+    <script src="content/product.js?v=c3d8543af8a3a685" defer></script>
+    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
+    <script src="pages/ai/ai.js?v=a6bc45ac576b3320" defer></script>
+    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script
+      src="content/generated/starter-sources.js?v=cc07a1aeafab1d28"
+      defer
+    ></script>
+    <script
+      src="content/generated/api-sources.js?v=74d1aa6b84cce912"
+      defer
+    ></script>
+    <script src="shared/document.js?v=2354688533131e70" defer></script>
+    <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
+    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
+    <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
+    <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
+    <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
+    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script
+      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      defer
+    ></script>
+    <script src="content/faq/open.js?v=7c98ea03a1864cfe" defer></script>
+    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
+    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
+    <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
+    <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
+    <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
+    <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
+    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
+    <script
+      src="content/guides/architecture.js?v=16e48e1f3adea8c5"
+      defer
+    ></script>
+    <script src="content/guides/security.js?v=76d4cefe6d056104" defer></script>
+    <script src="content/guides/license.js?v=4f8e060aae988802" defer></script>
+    <script src="content/guides/overview.js?v=0522604b58c39ed9" defer></script>
+    <script
+      src="content/guides/requirements.js?v=88e9aaee21f6e711"
+      defer
+    ></script>
+    <script src="content/guides/obtain.js?v=c45e662c6e7b40f4" defer></script>
+    <script src="content/guides/runtime.js?v=60acaa5f5a1860af" defer></script>
+    <script
+      src="content/guides/first-addon.js?v=7f2fd273512e2812"
+      defer
+    ></script>
+    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
+    <script
+      defer
+      src="content/guides/entry-points.js?v=a8420bdca8d6b410"
+    ></script>
+    <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
+    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script
+      defer
+      src="content/guides/transparent.js?v=f7ef7c5272188b14"
+    ></script>
+    <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
+    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script
+      defer
+      src="content/guides/action-state.js?v=5a939c095cea0adf"
+    ></script>
+    <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
+    <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
+    <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
+    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script
+      defer
+      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+    ></script>
+    <script
+      defer
+      src="content/guides/file-export.js?v=0239acfcd60a8ed4"
+    ></script>
+    <script defer src="content/guides/frontend.js?v=aaae7375240275a9"></script>
+    <script
+      defer
+      src="content/guides/page-resources.js?v=b0c532fdfa6739e7"
+    ></script>
+    <script defer src="content/guides/preview.js?v=c17ecde954e195a2"></script>
+    <script defer src="content/guides/develop.js?v=a4d6bc62efc7add8"></script>
+    <script
+      defer
+      src="content/guides/compatibility.js?v=dab56b3b4ba9def4"
+    ></script>
+    <script defer src="content/guides/package.js?v=bcb9e18c7d510767"></script>
+    <script src="shared/search.js?v=ef454037240f246a" defer></script>
+    <script src="demos/blender/renderer.js?v=8bc9c23b21c3c399" defer></script>
+    <script src="demos/blender/floating.js?v=3fc9e10ad24161a5" defer></script>
+    <script src="demos/blender/layout.js?v=4e31297031537782" defer></script>
+    <script
+      src="demos/blender/viewport-controls.js?v=e9ad888fb7bbdbe4"
+      defer
+    ></script>
+    <script src="demos/blender/lab.js?v=a6fbfa77443414ba" defer></script>
+    <script
+      src="pages/home/hero-animation.js?v=4101abb084f79d21"
+      defer
+    ></script>
+    <script src="pages/home/home.js?v=9392c13e1e6ddce0" defer></script>
+    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
+    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
+    <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
+    <script src="app.js?v=1a510e45a8f589d5" defer></script>
+  </head>
+  <body data-route="/api/api-resources" data-page="article">
+    <a class="skip" href="articles/api-api-resources.html#main" data-site-zh="跳到正文">Skip to content</a>
+    <div id="copy-status" class="sr-only" role="status"></div>
+    <dialog id="support-dialog" aria-labelledby="support-title">
+      <div class="support-card">
+        <form method="dialog">
+          <button class="support-close" aria-label="Close " data-site-zh-aria-label="关闭" autofocus>×</button>
+        </form>
+        <div class="support-mark" aria-hidden="true">♥︎</div>
+        <h2 id="support-title" data-site-zh="赞助 Blender">Support Blender</h2>
+        <div class="support-message">
+          <p lang="zh-CN" translate="no">虽然我们也在面临生存的挑战，但我们希望你能将这份慷慨捐赠给Blender官方。</p>
+          <p lang="en" translate="no">Although we ourselves are also struggling to survive, we hope you can donate this generous contribution to the official Blender (Foundation).</p>
+        </div>
+        <a class="support-link" href="https://fund.blender.org/donate-once/" target="_blank" rel="noopener">
+          <span data-site-zh="前往 Blender 官方捐赠页">Donate to the Blender Foundation</span><span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </dialog>
+    <aside class="site-sidebar" id="site-sidebar" aria-label="Site navigation" data-site-zh-aria-label="网站目录">
+      <div class="sidebar-head">
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        ><button
+          id="close-menu"
+          class="mobile-only icon-button"
+          aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+         data-site-zh="
+          关闭
+        ">
+          Close
+        </button>
+      </div>
+      <div class="directory-search">
+        <label for="directory-query" data-site-zh="搜索文档">Search docs</label><input
+          id="directory-query"
+          type="search"
+          aria-label="Search docs" data-site-zh-aria-label="搜索文档"
+          placeholder="Search articles, APIs, problems…" data-site-zh-placeholder="搜索正文、接口、问题…"
+          autocomplete="off"
+          aria-controls="search-results"
+          maxlength="160"
+        />
+        <div id="search-status" class="sr-only" role="status"></div>
+      </div>
+      <div class="sidebar-scroll" id="sidebar-scroll">
+        <div id="search-results" hidden></div>
+        <div id="browse-tree">
+          <nav aria-label="Main navigation" data-site-zh-aria-label="主导航" id="site-navigation"></nav>
+          <div id="topic-tree"></div>
+        </div>
+      </div>
+      <div class="sidebar-foot">
+        <a href="#/map" data-site-zh="全部目录 ↗">All topics ↗</a>
+        <button type="button" class="language-switch" data-language-switch data-site-zh="
+          中文
+        ">
+          中文
+        </button>
+        <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+          <button
+            class="theme-toggle"
+            type="button"
+            role="switch"
+            aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+            aria-checked="false"
+            data-theme-toggle
+          >
+            <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              /></svg
+            ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+              /></svg
+            ><span class="theme-thumb" aria-hidden="true"></span></button
+          ><button
+            class="theme-auto"
+            type="button"
+            aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+            aria-pressed="true"
+            data-theme-auto
+            title="Use system theme" data-site-zh-title="跟随系统主题"
+           data-site-zh="
+            自动
+          ">
+            Auto
+          </button>
+        </div>
+      </div>
+    </aside>
+    <button
+      class="menu-backdrop"
+      id="menu-backdrop"
+      aria-label="Close navigation" data-site-zh-aria-label="关闭目录"
+      hidden
+      tabindex="-1"
+    ></button>
+    <div class="page-shell" id="page-shell">
+      <header class="home-header" id="home-header" hidden>
+        <a class="brand" href="#/home"
+          ><img src="assets/logo.svg" alt="" width="28" height="28" />Nexus
+          <span>UI Web</span></a
+        >
+        <nav aria-label="Home navigation" data-site-zh-aria-label="首页导航">
+          <a class="nav-start" href="#/home?at=web-to-blender" data-site-zh="迁入 Web 界面">Bring your Web UI</a>
+          <a href="#/home?at=experience" data-site-zh="交互演示">Interactive demos</a>
+          <a href="#/guide" data-site-zh="使用指南">User guide</a>
+          <a href="#/api" data-site-zh="接口参考">API reference</a>
+          <a href="#/faq" data-site-zh="常见问题">FAQ</a>
+          <a class="home-search" href="#/guide?search=1" data-site-zh="搜索文档">Search docs</a>
+        </nav>
+        <div class="home-controls">
+          <button type="button" class="language-switch" data-language-switch data-site-zh="
+            中文
+          ">
+            中文
+          </button>
+          <button type="button" id="ai-content-switch" class="ai-switch" role="switch"
+            aria-label="Show AI content" data-site-zh-aria-label="显示 AI 内容" aria-checked="false" title="Open the AI guide" data-site-zh-title="查看 AI 导览">
+            <span class="ai-mark" aria-hidden="true">AI</span>
+          </button>
+          <div class="theme-choice" role="group" aria-label="Site theme" data-site-zh-aria-label="网站主题">
+            <button
+              class="theme-toggle"
+              type="button"
+              role="switch"
+              aria-label="Dark theme" data-site-zh-aria-label="深色主题"
+              aria-checked="false"
+              data-theme-toggle
+            >
+              <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.5" />
+                <path
+                  d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+                /></svg
+              ><svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                /></svg
+              ><span class="theme-thumb" aria-hidden="true"></span></button
+            ><button
+              class="theme-auto"
+              type="button"
+              aria-label="Use system theme" data-site-zh-aria-label="跟随系统主题"
+              aria-pressed="true"
+              data-theme-auto
+              title="Use system theme" data-site-zh-title="跟随系统主题"
+             data-site-zh="
+              自动
+            ">
+              Auto
+            </button>
+          </div>
+        </div>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <header class="review-bar">
+        <button
+          id="open-menu"
+          class="mobile-only icon-button"
+          aria-expanded="false"
+          aria-controls="site-sidebar"
+         data-site-zh="
+          ☰ 目录">
+          ☰ Contents</button><button
+          type="button"
+          class="language-switch mobile-only"
+          data-language-switch
+         data-site-zh="
+          中文">
+          中文</button><strong id="review-section" data-site-zh="中文文档">Documentation</strong><span data-site-zh="使用文档">Documentation</span>
+        <button type="button" class="support-trigger" aria-haspopup="dialog" aria-controls="support-dialog">
+          <span aria-hidden="true">♥︎</span><span data-site-zh="赞助 Blender">Support Blender</span>
+        </button>
+      </header>
+      <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
+      <div class="workspace">
+        <main id="main" tabindex="-1"><div class="wrap doc-layout reading-sample"><article>
+      <div class="crumb"><a href="articles/index.html#api">API reference</a><span>/</span>Python API</div>
+      <div class="article-meta"><span class="sample-badge">API reference</span><span>Applies to  0.2.3</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
+      <h1 id="article-title">Resources and file configuration</h1><p class="article-lead">Find image, file, mesh, and binary resources, plus import and export configuration.</p>
+      <section class="article-section">
+        <h2 id="routes" aria-label="Publish resources, receive uploads, and configure file interaction">Publish resources, receive uploads, and configure file interaction<a class="chapter-link" href="articles/api-api-resources.html#routes" aria-label="Publish resources, receive uploads, and configure file interaction section link">#</a></h2>
+        <p>
+          Python publishes content to pages through
+          <code>plugin.bridge().resource</code>; page uploads reach action handlers through
+          <code>context.resource.take</code
+          >; picking, dropping, and saving files are constrained by the window's file policy. These have distinct results and lifecycles.
+        </p>
+        <figure class="code-block"><figcaption><span>WebBridgeResource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-1" aria-label="Copy WebBridgeResource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeResource"><code id="sample-code-1">class WebBridgeResource (Protocol):
+  bytes(self, key: &#39;str&#39;, *, data: &#39;bytes | bytearray | memoryview&#39;, mime: &#39;str&#39;, kind: &#39;WebResourceFileKind&#39; = &#39;binary&#39;, window_key: &#39;str | None&#39; = None, ttl_seconds: &#39;float | None&#39; = None) -&gt; &#39;WebResourceRef&#39;
+  file(self, key: &#39;str&#39;, *, path: &#39;Path | str&#39;, mime: &#39;str&#39;, kind: &#39;WebResourceFileKind&#39; = &#39;binary&#39;, window_key: &#39;str | None&#39; = None, ttl_seconds: &#39;float | None&#39; = None) -&gt; &#39;WebResourceRef&#39;
+  image(self, key: &#39;str&#39;, *, mime: &#39;str&#39; = &#39;application/octet-stream&#39;, data: &#39;bytes | bytearray | memoryview | None&#39; = None, path: &#39;Path | str | None&#39; = None, image: &#39;WebResourceImageSource | None&#39; = None, source: &#39;WebResourceImageSource | None&#39; = None, format: &#39;WebResourceImageFormat&#39; = &#39;bytes&#39;, window_key: &#39;str | None&#39; = None, ttl_seconds: &#39;float | None&#39; = None) -&gt; &#39;WebResourceRef&#39;
+  mesh(self, key: &#39;str&#39;, *, object: &#39;WebResourceMeshObjectSource | None&#39; = None, mesh: &#39;WebResourceMeshSource | None&#39; = None, depsgraph: &#39;object | None&#39; = None, object_matrix: &#39;object | None&#39; = None, max_triangles: &#39;int&#39; = 500000, window_key: &#39;str | None&#39; = None, ttl_seconds: &#39;float | None&#39; = None) -&gt; &#39;WebResourceRef&#39;
+  ref(self, key: &#39;str&#39;, *, window_key: &#39;str | None&#39; = None) -&gt; &#39;WebResourceRef&#39;</code></pre></figure>
+        <p>
+          All publishing methods return WebResourceRef, not a path suitable for img.src. Pages read through resource.url or resource.arrayBuffer. See <a href="articles/guide-resources.html">Images, files, and mesh resources</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="scope" aria-label="Shared parameters: key, window, and lifetime">Shared parameters: key, window, and lifetime<a class="chapter-link" href="articles/api-api-resources.html#scope" aria-label="Shared parameters: key, window, and lifetime section link">#</a></h2>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Shared resource parameters"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Parameter</th>
+                <th>Requirement</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>key</td>
+                <td>
+                  Required, nonempty resource key. Republishing the same key in the same scope updates its revision. Use the newly returned reference; do not increment revision yourself.
+                </td>
+              </tr>
+              <tr>
+                <td>window_key</td>
+                <td>
+                  Defaults to None. Publication must identify this client's active window and page document. With multiple active windows outside a matching state-query context, specify the real window key explicitly.
+                </td>
+              </tr>
+              <tr>
+                <td>ttl_seconds</td>
+                <td>
+                  Defaults to None, using the current 600-second lifetime. Explicit values must be positive and finite; zero or infinity cannot mean permanent.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          State callbacks publish into the current query document; an explicit window key must match it. In actions, pass context.window_key rather than assuming the action context selects among multiple windows. You cannot publish usable references before opening a window or while no active page document exists.
+        </p>
+        <p>
+          References bind to a client, window, and document, not a universal cross-add-on address. Obtain fresh references after reload, closure, client disposal, or expiry. Do not save references or capability URLs as permanent file locations.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="bytes" aria-label="bytes and file: binary and text">bytes and file: binary and text<a class="chapter-link" href="articles/api-api-resources.html#bytes" aria-label="bytes and file: binary and text section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebResourceFileKind</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-2" aria-label="Copy WebResourceFileKind">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceFileKind"><code id="sample-code-2">WebResourceFileKind = typing.Literal[&#39;binary&#39;, &#39;text&#39;]</code></pre></figure>
+        <p>
+          <code
+            >resource.bytes(key, *, data, mime, kind="binary", window_key=None,
+            ttl_seconds=None)</code
+          >
+           accepts bytes, bytearray, or memoryview; <code
+            >resource.file(key, *, path, mime, kind="binary", window_key=None,
+            ttl_seconds=None)</code
+          >
+           accepts a valid file path. mime is required; kind may be binary or text.
+        </p>
+        <p>
+          These methods publish binary or text data. Encode text as bytes first. PNG, JPEG, WebP, GIF, and Radiance HDR are supported by image and must use that method; changing MIME cannot disguise them as generic binary data. Formats outside the image decoding contract, such as EXR, TIFF, BMP, ICO, AVIF, SVG, and TGA, can be transferred as raw binary or text for the page to parse. file publishes file contents, not access to the containing directory.
+        </p>
+        <figure class="code-block"><figcaption><span>Read-only resource action; register setup_resources after binding</span><div><span class="code-language">python</span><button type="button" data-copy="sample-code-3" aria-label="Copy Read-only resource action; register setup_resources after binding">Copy </button></div></figcaption><pre tabindex="0" aria-label="Read-only resource action; register setup_resources after binding"><code id="sample-code-3"><span class="syntax-keyword">from</span> .nexus_web <span class="syntax-keyword">import</span> WebPlugin, WebBridgeContext, WebJSONValue
+
+def setup_resources(plugin: WebPlugin) -&gt; <span class="syntax-keyword">None</span>:
+    def read_note(payload: WebJSONValue, context: WebBridgeContext) -&gt; WebJSONValue:
+        <span class="syntax-keyword">return</span> plugin.bridge().resource.bytes(
+            <span class="syntax-string">&quot;note&quot;</span>, data=<span class="syntax-string">&quot;这是插件提供的说明。&quot;</span>.encode(<span class="syntax-string">&quot;utf-8&quot;</span>),
+            mime=<span class="syntax-string">&quot;text/plain&quot;</span>, kind=<span class="syntax-string">&quot;text&quot;</span>,
+            window_key=context.window_key, ttl_seconds=<span class="syntax-number">300</span>,
+        )
+    plugin.bridge().action(<span class="syntax-string">&quot;plugin.my_addon.note&quot;</span>, read_note)</code></pre></figure>
+        <p>
+          Publish only when an actual local page requests it, not by running the reader during registration. The returned reference can be read with resource.arrayBuffer and decoded with TextDecoder. Display call failures.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="image" aria-label="image: match the source to the format">image: match the source to the format<a class="chapter-link" href="articles/api-api-resources.html#image" aria-label="image: match the source to the format section link">#</a></h2>
+        <p>
+          Provide exactly one of data, path, image, or source, but not every format supports all four. With format=bytes and data, explicitly provide a supported MIME matching the content; the default application/octet-stream is not accepted. path can infer the type from the file extension. Content validation still applies.
+        </p>
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          aria-label="Image formats and sources"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>format</th>
+                <th>Supported sources</th>
+                <th>Uses and limits</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>bytes (default)</td>
+                <td>Exactly one of data / path / image</td>
+                <td>
+                  Encoded image bytes, an image file, or a Blender image. source is unsupported. Blender images may use the original file or export PNG as needed; exact lossless preservation of every format is not guaranteed.
+                </td>
+              </tr>
+              <tr>
+                <td>rgba32f</td>
+                <td>Exactly one of image / source</td>
+                <td>
+                  Provides RGBA float pixels, not data/path. Sources need valid size and pixels, with four-channel pixel counts matching dimensions.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          rgba32f is raw pixel data, not a PNG directly displayable by a browser. Interpret bytes using the returned format and dimensions. Color space and display remain the page's responsibility; a reference does not prove correct rendering.
+        </p>
+        <details>
+          <summary>View image-source and pixel types</summary>
+          <figure class="code-block"><figcaption><span>WebResourceImageFormat</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-4" aria-label="Copy WebResourceImageFormat">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceImageFormat"><code id="sample-code-4">WebResourceImageFormat = typing.Literal[&#39;bytes&#39;, &#39;rgba32f&#39;]</code></pre></figure><figure class="code-block"><figcaption><span>WebResourceImageSource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-5" aria-label="Copy WebResourceImageSource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceImageSource"><code id="sample-code-5">class WebResourceImageSource (Protocol):
+  @property pixels(self) -&gt; &#39;WebResourceImagePixels&#39;
+  @property size(self) -&gt; &#39;Sequence[int]&#39;</code></pre></figure><figure class="code-block"><figcaption><span>WebResourceImagePixels</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-6" aria-label="Copy WebResourceImagePixels">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceImagePixels"><code id="sample-code-6">class WebResourceImagePixels (Protocol):
+  foreach_get(self, target: &#39;MutableSequence[float]&#39;) -&gt; &#39;None&#39;</code></pre></figure>
+        </details>
+        <p>
+          These protocols describe source capabilities, not a requirement to create new image classes. Existing Blender images usually suffice. Custom sources must meet pixel-length and reading constraints.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="mesh" aria-label="mesh: publish geometry for web rendering">mesh: publish geometry for web rendering<a class="chapter-link" href="articles/api-api-resources.html#mesh" aria-label="mesh: publish geometry for web rendering section link">#</a></h2>
+        <p>
+          Provide exactly one of object or mesh. The object route optionally accepts depsgraph, obtains the evaluated mesh, and cleans up temporary geometry. It includes the object matrix and rejects extra object_matrix. Direct mesh input may use object_matrix; mesh ownership remains with the caller.
+        </p>
+        <p>
+          max_triangles defaults to 500000 and limits exported triangles. Output contains mesh metadata and binary geometry, not a complete Blender scene or material project. It does not create a model in the manual automatically. Read according to meshMeta rather than passing bytes to an arbitrary model loader.
+        </p>
+        <details>
+          <summary>View mesh-source protocols</summary>
+          <figure class="code-block"><figcaption><span>WebResourceMeshObjectSource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-7" aria-label="Copy WebResourceMeshObjectSource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceMeshObjectSource"><code id="sample-code-7">class WebResourceMeshObjectSource (Protocol):
+  evaluated_get(self, depsgraph: &#39;object&#39;) -&gt; &#39;object&#39;
+  @property matrix_world(self) -&gt; &#39;object&#39;
+  to_mesh(self) -&gt; &#39;object&#39;
+  to_mesh_clear(self) -&gt; &#39;None&#39;</code></pre></figure><figure class="code-block"><figcaption><span>WebResourceMeshSource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-8" aria-label="Copy WebResourceMeshSource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceMeshSource"><code id="sample-code-8">class WebResourceMeshSource (Protocol):
+  calc_loop_triangles(self) -&gt; &#39;None&#39;
+  @property corner_normals(self) -&gt; &#39;object&#39;
+  @property loop_triangles(self) -&gt; &#39;object&#39;
+  @property loops(self) -&gt; &#39;object&#39;
+  @property uv_layers(self) -&gt; &#39;object&#39;
+  @property vertices(self) -&gt; &#39;object&#39;</code></pre></figure>
+        </details>
+        <p>
+          Show errors for exceeded limits, invalid geometry, or expired sources. Reduce preview complexity instead of raising limits without bound to hide performance problems.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="ref" aria-label="ref and WebResourceRef">ref and WebResourceRef<a class="chapter-link" href="articles/api-api-resources.html#ref" aria-label="ref and WebResourceRef section link">#</a></h2>
+        <p>
+          <code>resource.ref(key, *, window_key=None)</code>
+          Queries an already published, still-valid reference. It neither rereads source files nor publishes new content. Specify the target key for multiple windows; missing or expired resources fail.
+        </p>
+        <figure class="code-block"><figcaption><span>WebResourceRef</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-9" aria-label="Copy WebResourceRef">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceRef"><code id="sample-code-9">WebResourceRef = dict[str, str | int | float | bool | None | list[&#39;WebJSONValue&#39;] | dict[str, &#39;WebJSONValue&#39;]]</code></pre></figure>
+        <p>
+          Page-visible fields include resourceId, kind, mime, byteLength, and revision, with dimensions, format, or mesh metadata when applicable. Python returns a dictionary with these exact field names. Do not use taken.resource_id syntax for ordinary references.
+        </p>
+        <p>
+          A reference is not an editable replacement for permission credentials. Pass it unchanged to public resource APIs. Do not construct URLs, edit identity fields, or copy across windows. Return new references only after success; preserve actual failures.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="take" aria-label="take: temporary page uploads">take: temporary page uploads<a class="chapter-link" href="articles/api-api-resources.html#take" aria-label="take: temporary page uploads section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>WebBridgeActionResource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-10" aria-label="Copy WebBridgeActionResource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebBridgeActionResource"><code id="sample-code-10">class WebBridgeActionResource (Protocol):
+  take(self, resource_id: &#39;str&#39;) -&gt; &#39;WebTakenResource&#39;</code></pre></figure><figure class="code-block"><figcaption><span>WebTakenResource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-11" aria-label="Copy WebTakenResource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebTakenResource"><code id="sample-code-11">class WebTakenResource (dataclass frozen slots):
+  __init__(resource_id: &#39;str&#39;, path: &#39;Path&#39;, mime: &#39;str&#39;, byte_length: &#39;int&#39;) -&gt; None
+  resource_id: str
+  path: Path
+  mime: str
+  byte_length: int</code></pre></figure>
+        <p>
+          An action declaring both nexus_web.action.plugin.call and nexus_web.resource.write may take payload.resourceId once. Consumption is scoped to that action. The temporary path is cleaned up when the handler finishes.
+        </p>
+        <p>
+          Validate expected MIME, size, and format before reading, not just extensions. For later tasks, convert content within the callback to task-owned data or a permanent application file. Do not return a temporary path. Blender writes also need explicit targets and state guards. See <a href="articles/api-api-actions.html">Actions and call context</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="imports" aria-label="resource_imports: constrain user imports">resource_imports: constrain user imports<a class="chapter-link" href="articles/api-api-resources.html#imports" aria-label="resource_imports: constrain user imports section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>resource_imports</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-12" aria-label="Copy resource_imports">Copy </button></div></figcaption><pre tabindex="0" aria-label="resource_imports"><code id="sample-code-12">def resource_imports(*, accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;), sources: &#39;tuple[WebResourceImportSource, ...]&#39; = (&#39;drop&#39;, &#39;paste_files&#39;), max_files: &#39;int&#39; = 16, max_file_bytes: &#39;int&#39; = 10485760, max_batch_bytes: &#39;int&#39; = 67108864, directory_recursive: &#39;bool&#39; = False, max_directory_files: &#39;int&#39; = 256) -&gt; &#39;WebResourceImportsSpec&#39;</code></pre></figure>
+        <p>
+          accept defaults to PNG, JPEG, WebP, GIF, and SVG MIME types. sources defaults to drop and paste_files; other sources are paste_image, pick_files, and import_directory. Screenshot-pixel pasting requires explicit paste_image; default file dropping/pasting does not enable it.
+        </p>
+        <p>
+          Defaults: max_files 16; max_file_bytes 10485760 (10 MiB); max_batch_bytes 67108864 (64 MiB); directory_recursive False; max_directory_files 256. Scanned directory candidates still face count, type, and size limits. A successful scan does not mean every file imported.
+        </p>
+        <p>
+          Returns WebResourceImportsSpec. Without an explicit window declaration, default file interaction remains. Explicit declarations constrain types and budgets; ordinary entry points need not all be listed in sources, while paste_image enables screenshot interception. Standard HTML5 drop is not a host file-drop event; use the appropriate file tools.
+        </p>
+        <details>
+          <summary>View import configuration types</summary>
+          <figure class="code-block"><figcaption><span>WebResourceImportsSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-13" aria-label="Copy WebResourceImportsSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceImportsSpec"><code id="sample-code-13">class WebResourceImportsSpec (dataclass frozen slots):
+  __init__(accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;), sources: &#39;tuple[WebResourceImportSource, ...]&#39; = (&#39;drop&#39;, &#39;paste_files&#39;), max_files: &#39;int&#39; = 16, max_file_bytes: &#39;int&#39; = 10485760, max_batch_bytes: &#39;int&#39; = 67108864, directory_recursive: &#39;bool&#39; = False, max_directory_files: &#39;int&#39; = 256) -&gt; None
+  accept: tuple[str, ...] = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;)
+  sources: tuple[WebResourceImportSource, ...] = (&#39;drop&#39;, &#39;paste_files&#39;)
+  max_files: int = 16
+  max_file_bytes: int = 10485760
+  max_batch_bytes: int = 67108864
+  directory_recursive: bool = False
+  max_directory_files: int = 256</code></pre></figure><figure class="code-block"><figcaption><span>WebResourceImportSource</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-14" aria-label="Copy WebResourceImportSource">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceImportSource"><code id="sample-code-14">WebResourceImportSource = typing.Literal[&#39;drop&#39;, &#39;paste_files&#39;, &#39;paste_image&#39;, &#39;pick_files&#39;, &#39;import_directory&#39;]</code></pre></figure>
+        </details>
+      </section>
+      <section class="article-section">
+        <h2 id="exports" aria-label="resource_exports: constrain saving and export">resource_exports: constrain saving and export<a class="chapter-link" href="articles/api-api-resources.html#exports" aria-label="resource_exports: constrain saving and export section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>resource_exports</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-15" aria-label="Copy resource_exports">Copy </button></div></figcaption><pre tabindex="0" aria-label="resource_exports"><code id="sample-code-15">def resource_exports(*, accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;application/json&#39;, &#39;text/plain&#39;, &#39;application/octet-stream&#39;), max_file_bytes: &#39;int&#39; = 67108864, max_batch_bytes: &#39;int&#39; = 201326592, overwrite: &#39;WebResourceOverwritePolicy&#39; = &#39;confirm&#39;) -&gt; &#39;WebResourceExportsSpec&#39;</code></pre></figure>
+        <p>
+          accept defaults to PNG, JPEG, JSON, plain text, and generic binary. Limits default to 67108864 (64 MiB) per file and 201326592 (192 MiB) per batch. Returns WebResourceExportsSpec, an allowed scope rather than a replacement for the user choosing a destination.
+        </p>
+        <ul class="check-list">
+          <li>
+            confirm (default): name conflicts return a result requiring confirmation. The page must handle confirmation; do not assume the framework shows a dialog.
+          </li>
+          <li>overwrite: permits replacement. Use only when the intended operation explicitly requires it.</li>
+          <li>rename: resolves conflicts by renaming.</li>
+          <li>error: reports conflicts without silently overwriting.</li>
+        </ul>
+        <details>
+          <summary>View export configuration types</summary>
+          <figure class="code-block"><figcaption><span>WebResourceExportsSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-16" aria-label="Copy WebResourceExportsSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceExportsSpec"><code id="sample-code-16">class WebResourceExportsSpec (dataclass frozen slots):
+  __init__(accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;application/json&#39;, &#39;text/plain&#39;, &#39;application/octet-stream&#39;), max_file_bytes: &#39;int&#39; = 67108864, max_batch_bytes: &#39;int&#39; = 201326592, overwrite: &#39;WebResourceOverwritePolicy&#39; = &#39;confirm&#39;) -&gt; None
+  accept: tuple[str, ...] = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;application/json&#39;, &#39;text/plain&#39;, &#39;application/octet-stream&#39;)
+  max_file_bytes: int = 67108864
+  max_batch_bytes: int = 201326592
+  overwrite: WebResourceOverwritePolicy = &#39;confirm&#39;</code></pre></figure><figure class="code-block"><figcaption><span>WebResourceOverwritePolicy</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-17" aria-label="Copy WebResourceOverwritePolicy">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceOverwritePolicy"><code id="sample-code-17">WebResourceOverwritePolicy = typing.Literal[&#39;confirm&#39;, &#39;overwrite&#39;, &#39;rename&#39;, &#39;error&#39;]</code></pre></figure>
+        </details>
+        <p>
+          Inspect actual cancellation and failure results. User cancellation is not necessarily an exception; batch saves may partially succeed. See <a href="articles/guide-file-export.html">Save files and export results</a>.
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="policy" aria-label="Window integration: resource_io or external_files">Window integration: resource_io or external_files<a class="chapter-link" href="articles/api-api-resources.html#policy" aria-label="Window integration: resource_io or external_files section link">#</a></h2>
+        <figure class="code-block"><figcaption><span>resource_io</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-18" aria-label="Copy resource_io">Copy </button></div></figcaption><pre tabindex="0" aria-label="resource_io"><code id="sample-code-18">def resource_io(*, imports: &#39;WebResourceImportsSpec | None&#39; = None, exports: &#39;WebResourceExportsSpec | None&#39; = None) -&gt; &#39;WebResourceIOSpec&#39;</code></pre></figure>
+        <p>
+          imports and exports default to None; provide declarations as needed. Returns WebResourceIOSpec for web.window's resource_io, supported only for local pages.
+        </p>
+        <figure class="code-block"><figcaption><span>external_files</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-19" aria-label="Copy external_files">Copy </button></div></figcaption><pre tabindex="0" aria-label="external_files"><code id="sample-code-19">def external_files(*, accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;), gestures: &#39;tuple[WebExternalFileGesture, ...]&#39; = (&#39;drop&#39;, &#39;paste&#39;), max_files: &#39;int&#39; = 16, max_file_bytes: &#39;int&#39; = 10485760, max_batch_bytes: &#39;int&#39; = 67108864) -&gt; &#39;WebExternalFilesSpec&#39;</code></pre></figure>
+        <p>
+          external_files is a compact drop/paste policy. Defaults accept five image types, use drop/paste gestures, and share import count/size limits. It is mutually exclusive with resource_io. Use resource_io for screenshots, directories, and unified export configuration.
+        </p>
+        <figure class="code-block"><figcaption><span>Configure file permissions for an existing window</span><div><span class="code-language">python</span><button type="button" data-copy="sample-code-20" aria-label="Copy Configure file permissions for an existing window">Copy </button></div></figcaption><pre tabindex="0" aria-label="Configure file permissions for an existing window"><code id="sample-code-20">resource_io=web.resource_io(
+    imports=web.resource_imports(
+        accept=(<span class="syntax-string">&quot;image/png&quot;</span>, <span class="syntax-string">&quot;image/jpeg&quot;</span>),
+        sources=(<span class="syntax-string">&quot;drop&quot;</span>, <span class="syntax-string">&quot;paste_files&quot;</span>, <span class="syntax-string">&quot;paste_image&quot;</span>, <span class="syntax-string">&quot;pick_files&quot;</span>),
+    ),
+    exports=web.resource_exports(accept=(<span class="syntax-string">&quot;image/png&quot;</span>,)),
+)</code></pre></figure>
+        <details>
+          <summary>View combined and compact policy types</summary>
+          <figure class="code-block"><figcaption><span>WebResourceIOSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-21" aria-label="Copy WebResourceIOSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebResourceIOSpec"><code id="sample-code-21">class WebResourceIOSpec (dataclass frozen slots):
+  __init__(imports: &#39;WebResourceImportsSpec | None&#39; = None, exports: &#39;WebResourceExportsSpec | None&#39; = None) -&gt; None
+  imports: WebResourceImportsSpec | None = None
+  exports: WebResourceExportsSpec | None = None</code></pre></figure><figure class="code-block"><figcaption><span>WebExternalFilesSpec</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-22" aria-label="Copy WebExternalFilesSpec">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebExternalFilesSpec"><code id="sample-code-22">class WebExternalFilesSpec (dataclass frozen slots):
+  __init__(accept: &#39;tuple[str, ...]&#39; = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;), gestures: &#39;tuple[WebExternalFileGesture, ...]&#39; = (&#39;drop&#39;, &#39;paste&#39;), max_files: &#39;int&#39; = 16, max_file_bytes: &#39;int&#39; = 10485760, max_batch_bytes: &#39;int&#39; = 67108864) -&gt; None
+  accept: tuple[str, ...] = (&#39;image/png&#39;, &#39;image/jpeg&#39;, &#39;image/webp&#39;, &#39;image/gif&#39;, &#39;image/svg+xml&#39;)
+  gestures: tuple[WebExternalFileGesture, ...] = (&#39;drop&#39;, &#39;paste&#39;)
+  max_files: int = 16
+  max_file_bytes: int = 10485760
+  max_batch_bytes: int = 67108864</code></pre></figure>
+        </details>
+        <p>
+          This page defines Python-side allowed scope. For page scripts, loading order, imported content display, and picker results, see <a href="articles/guide-file-import.html">File interaction tutorial</a>; for step-by-step usage, see <a href="articles/api-api-page-files.html">Resource readers and file tools</a>.
+        </p>
+      </section>
+      <div class="pager"><a href="articles/index.html#api">← All topics</a> <a href="articles/index.html">All topics →</a></div>
+      <p class="article-directory"><a href="articles/index.html#api">Back to API reference</a> · <a href="articles/index.html">All topics</a></p>
+    </article></div></main>
+        <aside id="page-toc" class="page-toc" aria-label="On this page" data-site-zh-aria-label="本页目录"></aside>
+      </div>
+      <footer>
+        <a href="articles/index.html" data-site-zh="文章索引">Article index</a>
+        <p>
+          Nexus UI Web <span data-site-zh="复用 Web 界面，扩展 Blender 工作流。">Reuse your Web UI. Extend your Blender workflow.</span>
+        </p>
+        <div>
+          <a href="#/guide/license" data-site-zh="许可与第三方归属">Licensing and third-party attribution</a><a href="#/guide/architecture" data-site-zh="深入原理">How it works</a><a href="#/map" data-site-zh="全部目录">All topics</a><a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/website" data-site-zh="网站源码">Website source</a>
+        </div>
+      </footer>
+    </div>
+    <noscript
+       data-site-zh="切换语言、搜索和交互演示需要启用 JavaScript。">Enable JavaScript to switch languages, search, and use the interactive demos.</noscript>
+  </body>
+</html>

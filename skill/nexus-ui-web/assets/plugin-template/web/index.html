@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nexus Starter Demo Window</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card" data-nexus-window data-nexus-hit="rounded">
+    <header class="titlebar" data-nexus-drag>
+      <span class="title">Nexus Starter</span>
+      <button id="close" class="close" type="button" title="Close Window">×</button>
+    </header>
+    <section class="content">
+      <p class="hint">This is a Nexus UI Web demo window. Click the button below to call Blender through an action and display information about the current scene.</p>
+      <button id="scene-info" type="button">Get Scene Info</button>
+      <pre id="output">Self-check in progress… (called automatically once after page load)</pre>
+    </section>
+  </main>
+  <script src="host.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

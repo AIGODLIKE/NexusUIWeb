@@ -1,0 +1,126 @@
+[project]
+name = "nexus-web-ui"
+version = "0.2.3"
+description = "Independent Web window runtime for Blender add-ons"
+requires-python = ">=3.11"
+
+[dependency-groups]
+dev = [
+    "numpy>=1.26",
+    "pytest>=9.0",
+    "ruff>=0.15",
+    "mypy>=1.19",
+    "pyright>=1.1.400",
+    "import-linter>=2.10",
+    "lizard>=1.23.0",
+]
+
+[tool.ruff]
+cache-dir = ".cache/ruff"
+line-length = 120
+target-version = "py311"
+
+exclude = [
+    ".git",
+    "__pycache__",
+    ".venv",
+    ".cache",
+    "CEF",
+    "assets",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "W",
+    "I",
+    "B",
+    "C4",
+    "PIE",
+    "PLE",
+    "FURB",
+    "PERF401",
+    "PERF402",
+    "PERF403",
+    "UP037",
+    "RUF013",
+    "PGH003",
+    "PGH004",
+]
+
+ignore = [
+    "E501",
+    "E402",
+    "B905",
+    "B007",
+    "B027",
+    "B028",
+]
+
+[tool.pytest.ini_options]
+cache_dir = ".cache/pytest"
+testpaths = ["qa"]
+python_files = "test_*.py"
+python_classes = "Test*"
+python_functions = "test_*"
+addopts = "--tb=short"
+# INTENTIONAL_KEEP: exclusion markers are part of the full-gate contract even
+# while release-artifact and real-runtime suites remain explicitly invoked.
+markers = [
+    "release_gate: explicit release-artifact tests excluded from full mode",
+    "web_runtime: explicit real Web runtime tests excluded from full mode",
+]
+
+[tool.mypy]
+cache_dir = ".cache/mypy"
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = true
+show_error_codes = true
+disallow_untyped_defs = true
+disallow_untyped_calls = true
+disallow_incomplete_defs = true
+no_implicit_optional = true
+warn_return_any = true
+strict_equality = true
+explicit_package_bases = true
+files = [
+    "__init__.py",
+    "nexus_web",
+    "qa/gate",
+    "qa/tests",
+]
+exclude = [
+    "CEF/",
+    "assets/",
+]
+
+[tool.pyright]
+include = ["__init__.py", "nexus_web", "qa/gate", "qa/tests"]
+exclude = [
+    "CEF",
+    "assets",
+    "**/__pycache__",
+]
+pythonVersion = "3.11"
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "strict"
+
+reportMissingImports = false
+reportMissingTypeStubs = false
+reportMissingModuleSource = false
+reportPrivateUsage = false
+reportUnusedImport = false
+reportUnusedVariable = true
+reportDeprecated = false
+reportDuplicateImport = true
+reportUndefinedVariable = true
+reportImplicitOverride = "error"
+reportUnsupportedDunderAll = false

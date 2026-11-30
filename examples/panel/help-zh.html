@@ -1,0 +1,79 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 ACGGIT
+     SPDX-License-Identifier: Apache-2.0 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nexus UI Web · 使用指南</title>
+  <link rel="stylesheet" href="help.css">
+</head>
+<body>
+<nav aria-label="指南导航"><a href="help-en.html" lang="en">English</a><a href="#source">从源码启用</a><a href="#start">开始体验</a><a href="#skill">用 AI 制作</a><a href="license-zh.html">许可</a><a href="#feedback">反馈</a></nav>
+<main>
+<h1>Nexus UI Web 使用指南</h1>
+<p>用网页技术为 Blender 插件制作界面。本扩展提供完整的官方示例，供体验与学习。你制作的插件内嵌自己的框架，无需把本示例作为共享框架安装。</p>
+<p class="note">本页随源码提供，断网或尚未安装运行组件时也能阅读。不要把源码归档当作 Blender 安装包。</p>
+<h2 id="source">从完整源码直接启用</h2>
+<p>当前支持 Apple 芯片 Mac 和 Windows x64，声明的最低 Blender 版本为 5.0.0；最低版本声明不代表所有后续版本和平台都已经实测。</p>
+<ol>
+  <li>从<a href="https://github.com/AIGODLIKE/NexusUIWeb">项目仓库</a>取得完整源码并解压。找到同时含有 <code>blender_manifest.toml</code>、<code>__init__.py</code>、<code>nexus_web/</code>、<code>examples/</code>、<code>skill/</code> 和许可文件的目录。必需的网页运行资源已经随源码保留，体验基础示例无需先安装前端构建工具。</li>
+  <li>在 Blender 中打开“编辑 → 偏好设置 → 获取扩展”，展开右上方“存储库”，选择本地默认存储库（默认名为“User Default”），在“高级”中查看其目录。使用当前 Blender 实际显示的位置，不修改存储库目录设置，也不要选择在线存储库。</li>
+  <li>将完整源码目录复制到该本地存储库下，文件夹命名为 <code>nexus_web_ui</code>。清单应直接位于 <code>存储库目录/nexus_web_ui/blender_manifest.toml</code>，不要多套一层源码文件夹。同名目录已存在时先停止，确认原版本和自己的修改，不直接合并或覆盖。</li>
+  <li>回到偏好设置的“插件”，在右上方菜单选择“刷新本地”，搜索 <strong>Nexus UI Web</strong> 并勾选启用。若启用了“仅已启用的”筛选，先关闭该筛选；仍未显示时核对目录层级、存储库是否启用，然后重启 Blender。未开启自动保存偏好设置时，手动保存。</li>
+  <li>展开 Nexus UI Web，可阅读用途、体验路线和本地帮助。保留完整源码目录，关闭 Blender 后再移动或更新它。只启用一份官方示例，避免重复的示例面板。</li>
+</ol>
+<p>此路线不需要制作或安装官方示例 ZIP。“从磁盘安装”用于扩展安装包，不用于把 GitHub 下载的源码归档直接装入 Blender。自定义或便携版安装应以 Blender 显示的实际本地存储库位置为准。</p>
+<h2 id="start">先打开“悬浮界面”</h2>
+<ol>
+  <li>回到 <strong>3D 视图</strong>，按 <strong>N</strong> 展开侧栏，选择 <strong>Web</strong>。偏好设置只提供引导，示例要在对应编辑器中打开。</li>
+  <li>运行组件缺失或不兼容时，先按下载卡片安装，此时示例按钮可能尚未显示。显示缺包卡片本身不会联网；在线下载安装在你确认后才开始，也可选择匹配当前平台的本地运行组件 ZIP 离线安装。如提示需要重启，先重启 Blender。已有兼容组件时直接复用，无需每个插件各装一次。</li>
+  <li>运行组件就绪后，在侧栏选择 <strong>Web → 示例窗口 → 悬浮界面</strong>。再次点击侧栏中的“悬浮界面”即可关闭窗口。</li>
+</ol>
+<p>已有可用运行组件、有插件接入且 Blender 允许联网时，可在后台向 ACGGIT 下载服务查询适用更新；这适用于在线下载、本地 ZIP、源码开发及来源记录不完整的安装。检查只查询下载信息，不会自动下载或安装，安装或更新仍需你确认。本地 ZIP 安装过程本身保持离线；断网或 Blender 禁止联网不影响现有可用组件继续使用。</p>
+<p><strong>贴图工作台：</strong>切换到“着色器编辑器”，右键选择“打开贴图工作台”。其他示例位于 3D 视图侧栏的“示例窗口”。窗口开关、文件交互和渲染效果需要在真实 Blender 中确认。</p>
+<div id="macos-approval">
+<p><strong>Mac 首次手动放行：</strong>当前运行组件使用本地签名，尚未经过 Apple 公证。下载后若系统提示无法验证，只在确认下载来源可信并愿意运行时按以下步骤操作：</p>
+<ol>
+  <li>在 Blender 下载卡片安装运行组件，并保持 Blender 打开。系统提示未打开 <strong>NexusWebUIRuntime</strong> 时，点<strong>完成</strong>。</li>
+  <li>打开<strong>系统设置 → 隐私与安全</strong>（部分版本称“隐私与安全性”），在底部<strong>安全性</strong>中找到 NexusWebUIRuntime，点<strong>仍要打开</strong>，按系统要求验证身份并确认<strong>打开</strong>。</li>
+  <li>回到仍打开的 Blender，在原下载卡片点<strong>重试</strong>，安装成功后打开示例。等待放行期间关闭卡片或退出 Blender 会尝试取消安装并恢复原状；再次启动失败时也会恢复。若恢复受阻，会提示错误并保留恢复信息。</li>
+</ol>
+<p>请由你本人确认放行；更新组件后可能需要再次确认。保留系统保护和下载隔离标记；若单位管理策略禁止放行，请联系管理员。<a href="https://support.apple.com/zh-cn/102445">Apple 操作说明</a></p>
+</div>
+<h2 id="skill">让 AI 帮你制作自己的插件</h2>
+<ol>
+  <li>准备支持 Skill、能够读取和修改本地文件的 AI 工具。将源码中的 <code>skill/nexus-ui-web/</code> 整个目录按该工具的安装方式加入，保留入口、参考资料、脚本、模板和许可文件。</li>
+  <li>让 AI 确认已识别 <strong>nexus-ui-web</strong>，并告诉它完整框架源码所在位置。只下载文件不代表 Skill 已安装或已被识别。</li>
+  <li>说明想做什么、从哪里打开、操作后得到什么结果，让 AI 在源码仓库之外创建你自己的插件，再按你的授权验证和交付。</li>
+</ol>
+<p>Skill 是指导 AI 工作的材料；框架运行组件负责在 Blender 中显示网页，两者分别准备。官方“智能助手”示例另需可选环境，见下方<a href="#agent">首次准备说明</a>。无需先使用智能助手，就能体验基础示例。</p>
+<p>继续学习时，在完整源码目录中阅读 <code>README.zh-CN.md</code>（项目首页）、<code>docs/README.md</code>（正式文档索引），或让 AI 阅读 <code>skill/nexus-ui-web/SKILL.md</code>（Skill 入口）。仅有安装文件子集时，请从项目仓库取得完整源码和配套资料。</p>
+<h2 id="agent">智能助手：先聊天，再准备场景工具</h2>
+<p>智能助手是可选的服务接入示例，需自行配置 AI 服务，费用以服务商为准。准备本示例不代表安装了面向 AI 工具的 Skill。</p>
+<ol>
+  <li>按 <a href="https://docs.astral.sh/uv/getting-started/installation/">uv 官方安装说明</a>安装 uv，重启 Blender，让它识别新安装的工具。无需把 Python 依赖装入 Blender。</li>
+  <li>运行组件就绪后，在“Web → 示例窗口 → Nexus Agent”中选择“准备 Nexus Agent”。这一步主动联网，准备 Python 3.11 及锁定的聊天依赖，存入独立用户缓存；不会安装 Blender MCP 或发送聊天。准备失败时核对磁盘空间、写入权限和网络，再按提示重试。同一缓存目录一次只允许一个准备进程；重开窗口会识别仍在进行的准备并等待。环境准备或旧环境清理未完成时不会显示就绪；关闭占用环境的程序后再修复。</li>
+  <li>打开“设置”，阅读数据与费用说明，填写所选服务的接口根地址和你自己的 API 密钥。服务须兼容 Chat Completions，地址按服务商要求保留 /v1，不填聊天网页或完整请求地址。点击“获取模型”后选择，也可以手填准确模型名称，然后保存；保存后，点击消息框旁的模型按钮即可获取当前列表并直接切换，选中后自动保存。按钮简写保留名称中的版本数字；无版本数字时保留原名，不猜测实际版本。服务别名可能随服务商更新而指向不同版本，实际请求和悬停提示保留完整模型名称。更换服务地址后需重新填写对应密钥。</li>
+  <li>获取列表失败时可手填模型；获取成功也不代表该模型已通过聊天或场景操作验证。模型需支持工具调用才能操作场景。连接前到所选服务商官网查看条款、隐私政策和价格；切换服务或模型建议新建对话。</li>
+  <li>普通聊天不需要 Blender MCP；未准备场景工具时，助手应说明无法读取或修改场景。不要把普通聊天成功当作场景工具已经可用。</li>
+</ol>
+<p><strong>更新聊天环境：</strong>在“设置”的“聊天环境”中查看实际使用的 aiohttp 版本和本版推荐版本。旧环境仍能聊天时也可选择“更新聊天环境”；版本检查只读本机信息，确认更新后才联网下载。请先保存设置并等待当前回复结束。更新会停止本示例的本地服务，准备并验证锁定环境后重新连接，保留设置、系统密码库中的密钥、工具连接和本窗口对话。准备或切换失败时保留或恢复完整旧环境；新版已验证而旧副本清理失败时保留新版，明确提示未完成，再次修复只重试清理，不恢复残缺副本。</p>
+<p><strong>需要场景操作时：</strong>需要同时准备 Blender 里的 MCP 插件和电脑后台的配套连接程序，助手通过后者调用插件。使用 <a href="https://projects.blender.org/lab/blender_mcp">Blender 实验室的 Blender MCP</a>，按其说明取得源码、安装并启用其中的 Blender 插件，然后在该插件的偏好设置中启动连接服务；若上游提示联网设置未开启，按其要求处理。保留默认本机地址和端口 9876。此项目与其他同名社区插件不一定兼容。</p>
+<p>找到该源码内同时含有 <code>pyproject.toml</code> 和 <code>blmcp/</code> 的 <code>mcp/</code> 文件夹，先在终端运行以下命令准备它自己的依赖；将引号内替换为实际路径，Windows 可使用 <code>C:/BlenderMCP/mcp</code> 这样的正斜杠路径。</p>
+<pre><code>uv sync --project "/absolute/path/to/blender_mcp/mcp"</code></pre>
+<p>在智能助手“设置 → 准备 Blender 场景工具”中查看本机配置文件的位置。通常 Mac 位于 <code>~/Library/Application Support/Nexus UI Web/config/examples/nexus_agent/bridge.local.json</code>，Windows 位于 <code>%APPDATA%/Nexus UI Web/config/examples/nexus_agent/bridge.local.json</code>。父目录不存在时先创建；已有文件应保留其他字段，补入实际源码路径：</p>
+<pre><code>{"blenderMcpDir": "/absolute/path/to/blender_mcp/mcp"}</code></pre>
+<p>关闭并重开智能助手，使设置生效，再发出一个明确的场景请求。目录和端口可用只代表连接前提满足，真正连接并取得工具后才能确认场景能力。工具可以执行 Python、修改场景或文件，体验时使用副本并检查结果。本项目不会代装上游 MCP，也不会猜测开发者的本机目录。</p>
+<p>设置和凭据与依赖缓存分开保存。修复环境不删除它们；“清除”会移除智能助手保存的服务配置与密钥，但不删除单独的 MCP 目录配置。对话及服务商要求的接续上下文仅保留在本次窗口内存中，关闭窗口会丢失，本地不会保存聊天文件。停止生成会取消后续请求，但不会撤销已经发出的场景操作；已产生的费用仍按服务商规则处理。</p>
+<h2 id="data">文件、网络与剪贴板用途</h2>
+<p>文件访问用于运行组件及可选 AI 环境的安装，以及示例的文件导入、导出；剪贴板用于用户主动复制或粘贴文字、图片及文件。联网用于按上述条件后台查询运行组件更新、经你确认的组件下载与更新、准备或更新可选 AI 环境，以及访问外部 AI 服务。本帮助页面从本机读取，不会自行发起联网请求、安装依赖或启动运行组件。</p>
+<p>智能助手由用户自行配置服务凭据，凭据保存在系统密码库。提示词、当前对话历史和必要工具结果会交给所配置的服务；工具结果可能包含对象名及本机文件路径，本示例不经过 ACGGIT 数据中转服务。服务商另有数据保留规则；一次场景请求可能产生多次计费调用。输出可能不准确，使用前阅读设置中的具体说明；不要发送无权提供的内容。</p>
+<h2 id="license">许可、署名与对应源码</h2>
+<p><a href="license-zh.html">阅读许可、第三方声明与对应源码说明。</a></p>
+<h2 id="feedback">反馈与公开入口</h2>
+<p><a href="https://github.com/AIGODLIKE/NexusUIWeb">项目源码</a>、<a href="https://github.com/AIGODLIKE/NexusUIWeb/issues">问题反馈</a>和<a href="https://github.com/AIGODLIKE/NexusUIWeb/tree/main/skill/nexus-ui-web">完整 Skill</a>统一使用正式 GitHub 仓库。<a href="https://nexusui.studio/">官方网站</a>提供使用指南与接口参考。暂不提供专门支持服务或响应时限承诺。</p>
+<p>反馈时说明 Blender 版本、系统、具体操作、预期与实际结果，必要时附不含私人信息的截图；不要提交密钥、对话或私人文件。</p>
+</main>
+</body>
+</html>

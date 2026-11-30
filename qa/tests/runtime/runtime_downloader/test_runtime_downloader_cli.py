@@ -1,0 +1,302 @@
+from __future__ import annotations
+
+import errno
+import json
+import os
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+from nexus_web.runtime.availability.package import public_runtime
+from nexus_web.runtime.availability.package.macos_identity import expected_macos_runtime_identity
+from nexus_web.runtime.availability.package.usage import acquire_runtime_package_usage
+from nexus_web.runtime_downloader import cli, worker
+from nexus_web.runtime_downloader.model import RuntimeCompatibilityIdentity
+from qa.tests.runtime._runtime_fixtures import (
+    _isolated_public_runtime_layout,
+    _macos_zip,
+)
+
+
+class _ThreadWorkerHandle:
+    """WorkerHandle backed by an in-process thread running the real worker."""
+
+    def __init__(self, thread: threading.Thread) -> None:
+        self._thread = thread
+
+    @property
+    def pid(self) -> int:
+        return os.getpid()
+
+    def poll(self) -> int | None:
+        return None if self._thread.is_alive() else 0
+
+    def kill(self) -> None:
+        raise RuntimeError("thread workers cannot be killed")
+
+    def wait(self, timeout_seconds: float) -> int | None:
+        self._thread.join(timeout_seconds)
+        return None if self._thread.is_alive() else 0
+
+
+@pytest.fixture(autouse=True)
+def macos_cli_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    expected = expected_macos_runtime_identity()
+    identity = RuntimeCompatibilityIdentity(
+        platform="macos",
+        arch="arm64",
+        cef_version=expected.cef_version,
+        chromium_version=expected.chromium_version,
+        web_protocol=expected.web_protocol,
+        bridge_abi=expected.bridge_abi,
+    )
+    monkeypatch.setattr(cli, "current_compatibility_identity", lambda: identity)
+
+
+class _ThreadWorkerLauncher:
+    """Run the real worker pipeline in a daemon thread for CLI tests."""
+
+    def launch(self, argv: tuple[str, ...], *, job_dir: Path, stderr_path: Path) -> _ThreadWorkerHandle:
+        del job_dir, stderr_path
+        thread = threading.Thread(
+            target=worker.run_worker,
+            args=(Path(argv[-2]).resolve(), int(argv[-1])),
+            daemon=True,
+        )
+        thread.start()
+        return _ThreadWorkerHandle(thread)
+
+
+def _skip_published_hook(platform: str) -> None:
+    del platform
+
+
+@pytest.fixture
+def skip_codesign(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("nexus_web.runtime_downloader.install._published_package_hook", _skip_published_hook)
+
+
+def _decline(prompt: object) -> str:
+    return "n"
+
+
+def _run_json(capsys: pytest.CaptureFixture[str], argv: list[str]) -> tuple[int, dict[str, object]]:
+    exit_code = cli.main(argv, launcher=_ThreadWorkerLauncher())
+    payload = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    return exit_code, payload
+
+
+def test_cli_rejects_invalid_usage() -> None:
+    assert cli.main(["install", "--zip", "relative/nope.zip"]) == cli.EXIT_USAGE
+    assert cli.main(["install", "--zip", "/definitely/missing.zip"]) == cli.EXIT_USAGE
+    assert (
+        cli.main(["install", "--zip", "/tmp/x.zip", "--manifest-url", "https://example.invalid/m.json"])
+        == cli.EXIT_USAGE
+    )
+
+
+def test_cli_local_zip_install_success(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    skip_codesign: None,
+) -> None:
+    layout = _isolated_public_runtime_layout(monkeypatch, tmp_path)
+    zip_path = _macos_zip(tmp_path)
+
+    exit_code, payload = _run_json(capsys, ["install", "--zip", str(zip_path), "--json", "--yes"])
+
+    assert exit_code == cli.EXIT_OK
+    assert payload["ok"] is True
+    assert payload["code"] == "ok"
+    package_id = payload["package_id"]
+    assert isinstance(package_id, str) and package_id
+    pointer = public_runtime.read_current_pointer(layout)
+    assert pointer.package_id == package_id
+    assert layout.ready_path(package_id).is_file()
+    assert layout.package_root(package_id).is_dir()
+
+
+def test_cli_invalid_zip_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    skip_codesign: None,
+) -> None:
+    layout = _isolated_public_runtime_layout(monkeypatch, tmp_path)
+    bogus = tmp_path / "bogus.zip"
+    bogus.write_bytes(b"not a runtime package")
+
+    exit_code, payload = _run_json(capsys, ["install", "--zip", str(bogus), "--json", "--yes"])
+
+    assert exit_code == cli.EXIT_INVALID_PACKAGE
+    assert payload["code"] == "invalid_package"
+    assert not layout.current_pointer_path.is_file()
+
+
+def test_cli_in_use_rejected_after_successful_install(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    skip_codesign: None,
+) -> None:
+    layout = _isolated_public_runtime_layout(monkeypatch, tmp_path)
+    zip_path = _macos_zip(tmp_path)
+    exit_code, payload = _run_json(capsys, ["install", "--zip", str(zip_path), "--json", "--yes"])
+    assert exit_code == cli.EXIT_OK
+    lease = acquire_runtime_package_usage(
+        layout=layout,
+        package_root=layout.package_root(str(payload["package_id"])),
+        lease_token="cli-test",
+        blender_pid=os.getpid(),
+        process_token=None,
+        runtime_id="runtime.cli_test",
+    )
+    assert lease is not None
+    # Break the current package so the repair install actually proceeds (and must refuse).
+    layout.ready_path(str(payload["package_id"])).unlink()
+
+    exit_code, payload = _run_json(capsys, ["install", "--zip", str(zip_path), "--json", "--yes"])
+
+    assert exit_code == cli.EXIT_IN_USE
+    assert payload["code"] == "in_use"
+
+
+def test_cli_network_failure_is_clean(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    skip_codesign: None,
+) -> None:
+    layout = _isolated_public_runtime_layout(monkeypatch, tmp_path)
+
+    exit_code, payload = _run_json(
+        capsys,
+        ["install", "--online", "--manifest-url", "http://127.0.0.1:9/manifest.json", "--json", "--yes"],
+    )
+
+    assert exit_code == cli.EXIT_NETWORK
+    assert payload["code"] == "network"
+    assert not layout.current_pointer_path.is_file()
+
+
+def test_cli_declined_confirmation_installs_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _isolated_public_runtime_layout(monkeypatch, tmp_path)
+    zip_path = _macos_zip(tmp_path)
+    monkeypatch.setattr("builtins.input", _decline)
+
+    exit_code = cli.main(["install", "--zip", str(zip_path), "--json"], launcher=_ThreadWorkerLauncher())
+    payload = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+
+    assert exit_code == 1
+    assert payload["code"] == "cancelled"
+
+
+def _module_install(
+    tmp_path: Path, *, confirmed: bool = True, missing_zip: bool = False
+) -> subprocess.CompletedProcess[str]:
+    zip_path = tmp_path / "invalid.zip"
+    if not missing_zip:
+        zip_path.write_bytes(b"not a runtime package")
+    env = {key: value for key, value in os.environ.items() if not key.startswith("NEXUS_WEB_UI_")}
+    for suffix, directory in (("HOME", "home"), ("DATA_DIR", "data"), ("CACHE_DIR", "cache"), ("CONFIG_DIR", "config")):
+        env[f"NEXUS_WEB_UI_{suffix}"] = str(tmp_path / directory)
+    argv = [sys.executable, "-m", "nexus_web.runtime_downloader", "install", "--zip", str(zip_path), "--json"]
+    if confirmed:
+        argv.append("--yes")
+    return subprocess.run(argv, env=env, input="n\n", capture_output=True, text=True, timeout=30, check=False)
+
+
+@pytest.mark.skipif(sys.platform not in {"darwin", "win32"}, reason="CLI supports macOS and Windows")
+@pytest.mark.parametrize("missing_zip", [False, True], ids=["create", "preflight"])
+@pytest.mark.parametrize("fault", ["readonly", "root_file", "parent_file"])
+def test_cli_module_storage_failure(tmp_path: Path, fault: str, missing_zip: bool) -> None:
+    jobs = tmp_path / "data/runtime_data/v1/runtime_downloader/jobs"
+    blocker = jobs.parent if fault == "parent_file" else jobs
+    blocker.parent.mkdir(parents=True)
+    if fault == "readonly":
+        if os.name == "nt":
+            pytest.skip("Windows write denial requires ACL-based acceptance")
+        blocker.mkdir()
+        blocker.chmod(0o500)
+        if os.access(blocker, os.W_OK):
+            blocker.chmod(0o700)
+            pytest.skip("Current user bypasses directory write permissions")
+    else:
+        blocker.write_bytes(b"existing blocker must remain unchanged")
+    try:
+        result = _module_install(tmp_path, missing_zip=missing_zip)
+        assert result.returncode == cli.EXIT_INSTALL_FAILED, (result.stdout, result.stderr)
+        assert result.stderr == ""
+        assert len(result.stdout.splitlines()) == 1
+        payload = json.loads(result.stdout)
+        assert payload["ok"] is False
+        assert payload["code"] == "install_failed"
+        expected_message = "安装事务失败，请重试。" if fault == "root_file" else "无法读写安装位置，请检查访问权限。"
+        assert payload["message"] == expected_message
+        assert not (tmp_path / "home").exists()
+        if fault != "readonly":
+            assert blocker.read_bytes() == b"existing blocker must remain unchanged"
+        else:
+            assert list(blocker.iterdir()) == []
+    finally:
+        if fault == "readonly":
+            blocker.chmod(0o700)
+
+
+@pytest.mark.skipif(sys.platform not in {"darwin", "win32"}, reason="CLI supports macOS and Windows")
+@pytest.mark.parametrize("confirmed", [True, False], ids=["invalid_zip", "cancelled"])
+def test_cli_module_normal_storage_controls(tmp_path: Path, confirmed: bool) -> None:
+    result = _module_install(tmp_path, confirmed=confirmed)
+    assert result.stderr == ""
+    payload = json.loads(result.stdout[result.stdout.index("{") :])
+    assert result.returncode == (cli.EXIT_INVALID_PACKAGE if confirmed else cli.EXIT_CANCELLED)
+    assert payload["code"] == ("invalid_package" if confirmed else "cancelled")
+    if confirmed:
+        assert len(result.stdout.splitlines()) == 1
+    else:
+        assert not (tmp_path / "data").exists()
+    assert not list((tmp_path / "home").rglob("current.json"))
+
+
+@pytest.mark.parametrize("error_type", [ValueError, RuntimeError])
+def test_cli_does_not_hide_unexpected_storage_exception(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, error_type: type[Exception]
+) -> None:
+    _isolated_public_runtime_layout(monkeypatch, tmp_path)
+
+    def broken_scan(self: cli.DownloaderJobManager) -> None:
+        raise error_type("unexpected programming error")
+
+    monkeypatch.setattr(cli.DownloaderJobManager, "scan", broken_scan)
+    with pytest.raises(error_type, match="unexpected programming error"):
+        cli.main(["install", "--zip", str(tmp_path / "missing.zip"), "--json", "--yes"])
+
+
+@pytest.mark.parametrize("error_number,reason", [(errno.EACCES, "write"), (errno.ENOSPC, "space")])
+def test_cli_storage_failure_uses_existing_classification_and_redaction(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    error_number: int,
+    reason: str,
+) -> None:
+    _isolated_public_runtime_layout(monkeypatch, tmp_path)
+
+    def failed_scan(self: cli.DownloaderJobManager) -> None:
+        raise OSError(error_number, "storage failed https://user:secret@example.invalid/path?token=private#fragment")
+
+    monkeypatch.setattr(cli.DownloaderJobManager, "scan", failed_scan)
+    exit_code, payload = _run_json(capsys, ["install", "--zip", str(tmp_path / "missing.zip"), "--json", "--yes"])
+    assert exit_code == cli.EXIT_INSTALL_FAILED
+    assert payload["code"] == "install_failed"
+    assert payload["message"] == cli._COPY[reason][0]
+    assert "https://example.invalid/path" in str(payload["detail"])
+    assert not any(secret in str(payload["detail"]) for secret in ("user", "secret", "private", "fragment"))
