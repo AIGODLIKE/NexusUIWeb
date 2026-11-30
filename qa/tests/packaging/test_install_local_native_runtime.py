@@ -111,16 +111,22 @@ def test_resolver_build_proof_binds_artifact_source_and_toolchain(
     executable = tmp_path / "blender_symbol_extractor.exe"
     executable.write_bytes(b"resolver artifact")
     toolchain = zig_resolver_build._load_toolchain()
+    zig_exe = tmp_path.resolve() / "zig.exe"
+    zig_exe.write_bytes(b"test compiler")
+    lib = zig_exe.parent / "lib"
+    (lib / "std").mkdir(parents=True)
+    library_file = lib / "std" / "test.zig"
+    library_file.write_bytes(b"test library")
+    zig = toolchain["zig"]
+    zig["exe_size"] = zig_exe.stat().st_size
+    zig["exe_sha256"] = zig_resolver_build._sha256(zig_exe)
+    zig["lib_file_count"], zig["lib_content_sha256"] = zig_resolver_build._tree_content_identity(lib)
 
-    def pinned_tree_identity(_root: Path) -> tuple[int, str]:
-        return toolchain["zig"]["lib_file_count"], toolchain["zig"]["lib_content_sha256"]
+    def fixture_compiler(_toolchain: object) -> Path:
+        return zig_exe
 
-    monkeypatch.setattr(
-        zig_resolver_build,
-        "_tree_content_identity",
-        pinned_tree_identity,
-    )
-    zig_exe = zig_resolver_build._zig_exe(toolchain).resolve(strict=True)
+    monkeypatch.setattr(zig_resolver_build, "_load_toolchain", lambda: toolchain)
+    monkeypatch.setattr(zig_resolver_build, "_zig_exe", fixture_compiler)
     artifact_hash = zig_resolver_build._sha256(executable)
     proof = {
         "schema_version": 2,
@@ -152,6 +158,11 @@ def test_resolver_build_proof_binds_artifact_source_and_toolchain(
     proof_path.write_text(json.dumps(proof), encoding="utf-8")
 
     zig_resolver_build.validate_resolver_build_proof(executable, proof_path)
+
+    library_file.write_bytes(b"changed library")
+    with pytest.raises(zig_resolver_build.ResolverBuildError, match="does not match the pinned toolchain"):
+        zig_resolver_build.validate_resolver_build_proof(executable, proof_path)
+    library_file.write_bytes(b"test library")
 
     executable.write_bytes(b"tampered")
     with pytest.raises(zig_resolver_build.ResolverBuildError, match="does not match the executable"):

@@ -554,7 +554,7 @@ Runtime components and project-owned compiled files shipped with the framework m
 
 ACGGIT licenses its own code in new runtime packages solely under Apache-2.0. The first packages with this notice are macOS 0.2.16 and Windows 0.2.14. Previously distributed versions keep their original notices, including the dual license in macOS 0.2.14. CEF, Chromium and other third-party materials retain their own licenses.
 
-Standalone runtime releases from macOS 0.2.17 and Windows 0.2.15 contain the exact third-party FFmpeg source, CEF patches and build instructions in their licenses directory. Company storage distributes the verified runtime binaries and their shared installer manifest. Project source is distributed through GitHub only after separate authorization.
+Standalone runtime releases from macOS 0.2.17 and Windows 0.2.15 contain the exact third-party FFmpeg source, CEF patches and build instructions in their licenses directory. Company storage distributes the verified runtime binaries and their shared installer manifest. The [project repository](https://github.com/AIGODLIKE/NexusUIWeb) contains the framework source and its build instructions.
 
 Retain the original notices, matching sources and build records for earlier recipients. Windows 0.2.12 corresponds to framework 0.2.2. macOS 0.2.13 and Windows 0.2.11 correspond to framework 0.2.1. macOS 0.2.14 has its own matching source archive.
 

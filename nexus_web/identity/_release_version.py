@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Final
 
-WEB_VERSION_TEXT: Final = "0.2.3"
-WEB_VERSION: Final[tuple[int, int, int]] = (0, 2, 3)
+WEB_VERSION_TEXT: Final = "0.2.4"
+WEB_VERSION: Final[tuple[int, int, int]] = (0, 2, 4)
 
 __all__ = ["WEB_VERSION", "WEB_VERSION_TEXT"]

@@ -99,7 +99,7 @@ document.documentElement.classList.add("site-interactive");
         .map((page) => page.group),
     ),
   ];
-  const home = () => SITE_HOME.render({ version, link, escape });
+  const home = () => SITE_HOME.render({ link, escape });
   let disposeHome = null;
   const aiSwitch = document.getElementById("ai-content-switch");
   const aiSessionKey = "nexus-site-ai-enabled";

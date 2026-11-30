@@ -23,9 +23,7 @@ const SITE_RUNTIME_GUIDE = {
           )}符合要求。
         </p>
         <p>
-          运行组件由插件从公司下载服务获取。每个正式版本的对应源码与构建说明由
-          <a href="${escape(SITE_PRODUCT.sourceUrl)}/releases">GitHub 发布页</a>
-          提供。请按包内标注的平台和版本选择。
+          在 Blender 的安装卡片中选择“下载并安装”，即可取得适合当前平台的运行组件。离线安装时，选择“本地安装包…”并打开对应平台的 ZIP 文件。包内的许可目录包含第三方源码、许可和构建说明。
         </p>
       </section>
       <section class="article-section">

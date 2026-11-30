@@ -1,7 +1,7 @@
 "use strict";
 
 const SITE_HOME = {
-  render({ version, link, escape }) {
+  render({ link, escape }) {
     return /* HTML */ SITE_I18N.template`<div class="home-wrap">
       <section class="home-hero" aria-label="Nexus UI Web：将 Web 界面带入 Blender">
         <div class="hero-stage">
@@ -15,7 +15,7 @@ const SITE_HOME = {
               从原生 HTML、CSS、JavaScript 到 React、Vue，保留你的设计与开发方式，连接场景、数据和 Python 功能。
             </p>
             <div class="hero-actions">
-              <a class="hero-action github-download" href="${escape(SITE_PRODUCT.sourceUrl || "#/guide/obtain")}"><span class="download-icon" aria-hidden="true"></span>${SITE_I18N.text(SITE_PRODUCT.sourceUrl ? "GitHub 下载" : "GitHub 下载指南")}</a>
+              <a class="hero-action github-download" href="${escape(SITE_PRODUCT.sourceUrl)}"><span class="download-icon" aria-hidden="true"></span>GitHub 下载</a>
               <a class="hero-action demo-action" href="#/home?at=experience"><span class="play-icon" aria-hidden="true"></span>体验演示</a>
             </div>
             <p class="hero-note">
@@ -333,7 +333,7 @@ const SITE_HOME = {
           <details>
             <summary>遇到问题去哪里求助？</summary>
             <p>${escape(SITE_PRODUCT.supportNotice)}</p>
-            ${SITE_PRODUCT.sourceUrl ? SITE_I18N.template`<p><a href="${escape(SITE_PRODUCT.sourceUrl)}">项目源码 ↗</a> · <a href="${escape(SITE_PRODUCT.issuesUrl)}">问题反馈 ↗</a></p>` : ""}
+            <p><a href="${escape(SITE_PRODUCT.sourceUrl)}">项目源码 ↗</a> · <a href="${escape(SITE_PRODUCT.issuesUrl)}">问题反馈 ↗</a></p>
             <p>${link("faq-open", SITE_I18N.text("整理问题与反馈材料"), "report")}</p>
           </details>
           <details>

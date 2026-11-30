@@ -122,7 +122,7 @@ const SITE_FIRST_ADDON = {
         <h2 id="prepare">01 · 准备自己的插件目录</h2>
         <p>
           从仓库提供的完整起步模板开始。模板位于
-          <a href="${escape(SITE_PRODUCT.sourceUrl)}/tree/main/skill/nexus-ui-web/assets/plugin-template"><code>plugin-template/</code></a>；将它复制到新的插件目录，再按模板清单使用配套复制工具加入
+          <a href="${escape(SITE_PRODUCT.templateUrl)}"><code>plugin-template/</code></a>；将它复制到新的插件目录，再按模板清单使用配套复制工具加入
           <code>nexus_web/</code>。
         </p>
         <p>

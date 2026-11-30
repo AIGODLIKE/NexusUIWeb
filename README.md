@@ -86,9 +86,9 @@ The official examples ship with the complete source and demonstrate different Bl
 
 ### Try the examples directly from source
 
-Project sources, templates, official examples, and manuals are distributed through GitHub when authorized. The runtime includes its required third-party source materials. The website offers bilingual documentation, search and three interactive browser demos. The company download service supplies only runtime components and their shared installer manifest.
+Download the source, templates, official examples, and manuals from the project’s GitHub repository. The runtime includes its required third-party source materials. The website offers bilingual documentation, search and three interactive browser demos. The company download service supplies only runtime components and their shared installer manifest.
 
-1. Obtain and extract the [complete source](https://github.com/AIGODLIKE/NexusUIWeb). Follow the [installation guide](examples/panel/help-en.html#source) to name the source directory `nexus_web_ui`, place it in the current Blender installation's local extension repository, then refresh and enable **Nexus UI Web** in Preferences.
+1. Open the [GitHub repository](https://github.com/AIGODLIKE/NexusUIWeb), choose **Code → Download ZIP**, and extract the archive. Follow the [installation guide](examples/panel/help-en.html#source) to name the source directory `nexus_web_ui`, place it in the current Blender installation's local extension repository, then refresh and enable **Nexus UI Web** in Preferences.
 2. Go to **3D Viewport sidebar → Web**. If a matching runtime component is missing, install it from the download card. An existing compatible installation is reused.
 3. Once the runtime is ready, select **Example Windows → Floating UI**, or try another example from the table above.
 
@@ -151,7 +151,7 @@ When a usable runtime is installed, an add-on is bound to the framework and Blen
 
 Local interfaces need no running development server. Online services used by a page still need a network connection. **The Blender bridge is available to trusted local pages; development-server and remote pages do not receive it.**
 
-The current version is **0.2.3**. During 0.x, only the latest formal release is maintained, with no compatibility guarantee between versions or from 0.x to 1.0. Read the [version and compatibility policy](docs/en/runtime.md#extension-registration) before upgrading.
+The current version is **0.2.4**. During 0.x, only the latest formal release is maintained, with no compatibility guarantee between versions or from 0.x to 1.0. Read the [version and compatibility policy](docs/en/runtime.md#extension-registration) before upgrading.
 
 ## Documentation
 

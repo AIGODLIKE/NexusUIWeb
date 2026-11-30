@@ -66,10 +66,10 @@ const SITE_OBTAIN = {
         <ul class="check-list">
           <li><code>nexus_web/</code>：正式框架的复制来源。</li>
           <li>
-            <a href="${escape(SITE_PRODUCT.sourceUrl)}/tree/main/skill/nexus-ui-web/assets/plugin-template"><code>plugin-template/</code></a>：新插件的起步模板。
+            <a href="${escape(SITE_PRODUCT.templateUrl)}"><code>plugin-template/</code></a>：新插件的起步模板。
           </li>
           <li>
-            <a href="${escape(SITE_PRODUCT.sourceUrl)}/blob/main/skill/nexus-ui-web/scripts/copy_framework.py"><code>copy_framework.py</code></a>：按照模板清单复制框架的工具。
+            <a href="${escape(SITE_PRODUCT.copyToolUrl)}"><code>copy_framework.py</code></a>：按照模板清单复制框架的工具。
           </li>
           <li>
             <code>examples/</code

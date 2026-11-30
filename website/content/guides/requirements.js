@@ -122,7 +122,7 @@ const SITE_REQUIREMENTS = {
                 <th>维护框架或运行源码检查</th>
                 <td>
                   先按
-                  <a href="${escape(SITE_PRODUCT.sourceUrl)}/blob/main/docs/${SITE_I18N.language === "en" ? "en/gate.md#first-time-development-setup" : "zh/质量门禁.md#首次准备开发环境"}">首次开发环境准备</a>
+                  <a href="${escape(SITE_PRODUCT.setupUrl)}">首次开发环境准备</a>
                   安装框架开发所需的依赖和平台编译工具。
                 </td>
               </tr>

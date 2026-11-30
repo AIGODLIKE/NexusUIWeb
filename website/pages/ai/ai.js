@@ -67,7 +67,7 @@ const SITE_AI_PAGE = {
         <p class="section-kicker">可选示例 / 智能助手</p><h2>也可以了解插件中的智能助手。</h2>
         <p>智能助手是插件中的可选接入示例，与借助 AI 制作插件是两种用途。体验需要 uv、独立环境及自己的兼容服务地址、凭据和模型，第三方调用费用由使用者承担。场景工具还需要模型支持工具调用，并配置 Blender MCP；获取模型列表不能证明聊天或场景操作已经可用。</p>
         <p>在助手设置中获取模型列表或手动填写模型名称。服务商由你选择。</p>
-        <a href="${escape(SITE_PRODUCT.sourceUrl)}/blob/main/skill/nexus-ui-web/references/97-example-guide.md">查看完整示例指南 ↗</a>
+        <a href="${escape(SITE_PRODUCT.exampleGuideUrl)}">查看完整示例指南 ↗</a>
       </section>
       <div class="ai-closing"><a class="button" href="index.html?lang=${SITE_I18N.language}#/home">返回普通首页</a><button class="button" data-copy-link>复制页面链接</button><p>随时返回普通首页，继续阅读框架与开发文档。</p></div>
     </div>`;

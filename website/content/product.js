@@ -1,11 +1,18 @@
 "use strict";
 
 // Shared publication and environment facts for the website and copied instructions.
+const SITE_REPOSITORY_URL = "https://github.com/AIGODLIKE/NexusUIWeb";
+const SITE_SKILL_URL = SITE_REPOSITORY_URL + "/tree/main/skill/nexus-ui-web";
 const SITE_PRODUCT = {
   websiteUrl: "https://nexusui.studio/",
-  sourceUrl: "https://github.com/AIGODLIKE/NexusUIWeb",
-  issuesUrl: "https://github.com/AIGODLIKE/NexusUIWeb/issues",
-  skillUrl: "https://github.com/AIGODLIKE/NexusUIWeb/tree/main/skill/nexus-ui-web",
+  sourceUrl: SITE_REPOSITORY_URL,
+  issuesUrl: SITE_REPOSITORY_URL + "/issues",
+  skillUrl: SITE_SKILL_URL,
+  templateUrl: SITE_SKILL_URL + "/assets/plugin-template",
+  copyToolUrl: SITE_REPOSITORY_URL + "/blob/main/skill/nexus-ui-web/scripts/copy_framework.py",
+  exampleGuideUrl: SITE_REPOSITORY_URL + "/blob/main/skill/nexus-ui-web/references/97-example-guide.md",
+  setupUrl: SITE_REPOSITORY_URL + "/blob/main/docs/" + (SITE_I18N.language === "en"
+    ? "en/gate.md#first-time-development-setup" : "zh/质量门禁.md#首次准备开发环境"),
   releaseLabel: SITE_I18N.text("获取与使用"),
   releaseNotice: SITE_I18N.text("项目 GitHub 仓库包含框架源码、官方示例和起步模板。"),
   materialNotice:
