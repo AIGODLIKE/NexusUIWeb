@@ -378,13 +378,48 @@ def _is_verification_input(platform: RuntimePlatform, path: str) -> bool:
     )
 
 
+_ARCHIVE_TOOL_DIRS = frozenset(
+    {
+        ".cache",
+        ".git",
+        ".grimp_cache",
+        ".hypothesis",
+        ".import_linter_cache",
+        ".mypy_cache",
+        ".nexus_cache",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".venv",
+        ".zig-cache",
+        "__pycache__",
+        "env",
+        "node_modules",
+        "venv",
+    }
+)
+
+
+def _archive_paths(repo_root: Path) -> tuple[str, ...]:
+    # External SDKs live at the archive root. A nested cef directory is project source.
+    paths: list[str] = []
+    pending = [repo_root]
+    while pending:
+        directory = pending.pop()
+        excluded = _ARCHIVE_TOOL_DIRS | {"CEF", "Zig"} if directory == repo_root else _ARCHIVE_TOOL_DIRS
+        for path in directory.iterdir():
+            if path.is_dir():
+                if not path.is_symlink() and path.name not in excluded and not path.name.endswith(".egg-info"):
+                    pending.append(path)
+            elif path.name != ".DS_Store" and path.suffix not in {".pyc", ".pyo"} and path.is_file():
+                paths.append(path.relative_to(repo_root).as_posix())
+    return tuple(sorted(paths))
+
+
 def repository_paths(repo_root: Path) -> tuple[str, ...]:
     if not os.path.lexists(repo_root / ".git"):
-        # Controlled source archives have no Git index or development payloads.
-        # Apply the same input selectors to their actual delivered files.
-        return tuple(sorted(path.relative_to(repo_root).as_posix() for path in repo_root.rglob("*") if path.is_file()))
+        return _archive_paths(repo_root)
     result = subprocess.run(
-        ("git", "-C", str(repo_root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"),
+        ("git", "-C", str(repo_root), "--git-dir=.git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"),
         capture_output=True,
         check=False,
     )

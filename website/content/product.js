@@ -4,6 +4,7 @@
 const SITE_REPOSITORY_URL = "https://github.com/AIGODLIKE/NexusUIWeb";
 const SITE_SKILL_URL = SITE_REPOSITORY_URL + "/tree/main/skill/nexus-ui-web";
 const SITE_PRODUCT = {
+  uvInstallUrl: "https://docs.astral.sh/uv/getting-started/installation/",
   websiteUrl: "https://nexusui.studio/",
   sourceUrl: SITE_REPOSITORY_URL,
   issuesUrl: SITE_REPOSITORY_URL + "/issues",

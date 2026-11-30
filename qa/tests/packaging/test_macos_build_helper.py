@@ -126,11 +126,21 @@ def test_build_helper_writes_macos_runtime_identity(
     assert refreshed.nexus_web_ui_version == identity.nexus_web_ui_version
 
 
-@pytest.mark.parametrize("path", ("existing.py", "new.py"))
+@pytest.mark.parametrize("path", ("existing.py", "new.py", "nexus_web/cef/new.cc"))
 def test_macos_source_provenance_records_changed_and_new_source(tmp_path: Path, path: str) -> None:
     (tmp_path / "blender_manifest.toml").write_text('version = "0.2.0"\n')
     (tmp_path / "existing.py").write_text("original")
     before = build_inputs.source_provenance(tmp_path)
+    for generated in (
+        ".cache/native_compile/macos/CMakeCache.txt",
+        ".import_linter_cache/graph.json",
+        "CEF/Mac/build/helper/build.ninja",
+    ):
+        cache = tmp_path / generated
+        cache.parent.mkdir(parents=True)
+        cache.write_text("generated during verification")
+    assert build_inputs.source_provenance(tmp_path) == before
+    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
     (tmp_path / path).write_text("changed source")
     after = build_inputs.source_provenance(tmp_path)
     assert before != after

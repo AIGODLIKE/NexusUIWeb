@@ -83,11 +83,13 @@ const SITE_OBTAIN = {
       <section class="article-section">
         <h2 id="examples">先从完整源码体验官方示例</h2>
         <p>
-          官方示例不需要打包。取得完整源码后，打开其中的
-          <code>examples/panel/help-${SITE_I18N.language}.html</code>，按随附指南确认当前
-          Blender 的本地扩展存储库和目录层级。将根目录命名为
-          <code>nexus_web_ui</code>，放入本地存储库后，在偏好设置的插件列表刷新本地内容，启用
-          Nexus UI Web；不要把源码归档直接当作扩展安装包。
+          下载并解压完整源码。在 Blender 的“编辑 → 偏好设置 → 获取扩展”中打开右上角的“存储库”，选择本地存储库“User Default”，在“高级”中查看目录。
+        </p>
+        <p>
+          将包含 <code>blender_manifest.toml</code> 的整个源码目录复制到该存储库，命名为 <code>nexus_web_ui</code>。确认清单路径为 <code>nexus_web_ui/blender_manifest.toml</code>。如果同名目录已存在，先核对版本和自己的修改。
+        </p>
+        <p>
+          回到偏好设置的“插件”，从右上角菜单刷新本地内容，搜索并启用 Nexus UI Web。离线安装说明见源码中的 <code>examples/panel/help-${SITE_I18N.language}.html</code>。
         </p>
         <p>
           展开插件可阅读用途、体验路线、本地帮助与许可。回到 3D

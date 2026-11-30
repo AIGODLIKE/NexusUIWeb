@@ -134,7 +134,7 @@ function publicCopy(language, root) {
   const product = get("SITE_PRODUCT");
   const projectLinks = new Set([
     product.sourceUrl, product.issuesUrl, product.skillUrl, product.templateUrl,
-    product.copyToolUrl, product.exampleGuideUrl, product.setupUrl,
+    product.copyToolUrl, product.exampleGuideUrl, product.setupUrl, product.uvInstallUrl,
   ]);
   load("content/ai-workflows.js");
   const workflows = get("SITE_AI_WORKFLOWS");

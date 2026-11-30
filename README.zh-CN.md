@@ -88,15 +88,15 @@
 
 项目源码、模板、官方示例和手册均可从 GitHub 仓库下载。运行组件所需的第三方材料随包交付。官网可阅读中英文文档、搜索并操作三个浏览器演示。公司下载服务仅提供 Mac、Windows 运行组件和两者共用的一份下载清单。
 
-1. 打开 [GitHub 仓库](https://github.com/AIGODLIKE/NexusUIWeb)，选择 **Code → Download ZIP**，解压下载的源码。按照[安装指南](examples/panel/help-zh.html#source)，将源码目录命名为 `nexus_web_ui`，放入当前 Blender 的本地扩展存储库，并在偏好设置中刷新、启用 **Nexus UI Web**。
+1. 打开 [GitHub 仓库](https://github.com/AIGODLIKE/NexusUIWeb)，选择 **Code → Download ZIP**，解压下载的源码。按照[安装指南](https://nexusui.studio/articles/guide-obtain.html?lang=zh#examples)，将源码目录命名为 `nexus_web_ui`，放入当前 Blender 的本地扩展存储库，并在偏好设置中刷新、启用 **Nexus UI Web**。
 2. 进入 **3D 视图侧栏 → Web**。缺少匹配的运行组件时，先按下载卡片安装；已有兼容组件时直接复用。
 3. 组件就绪后，选择 **示例窗口 → 悬浮界面**，或尝试上表中的其他示例。
 
-Mac 当前采用用户手动放行方式，运行组件尚未经过 Apple 公证。首次下载被系统拦截时，按[三步放行说明](examples/panel/help-zh.html#macos-approval)确认后，回到仍打开的 Blender 下载卡片点“重试”，安装成功后打开示例。
+Mac 当前采用用户手动放行方式，运行组件尚未经过 Apple 公证。首次下载被系统拦截时，按[三步放行说明](https://nexusui.studio/articles/guide-runtime.html?lang=zh#online)确认后，回到仍打开的 Blender 下载卡片点“重试”，安装成功后打开示例。
 
-> 安装指南随源码提供，下载后可直接在浏览器中打开。**源码压缩包不能通过 Blender 的“从磁盘安装”直接安装**；官方示例从源码启用，无需自行打包，也不另行提供示例安装包。
+> 离线阅读安装指南时，在浏览器中打开解压目录里的 `examples/panel/help-zh.html`。**源码压缩包不能通过 Blender 的“从磁盘安装”直接安装**；官方示例从源码启用，无需自行打包，也不另行提供示例安装包。
 
-可选的**智能助手示例**需要[单独配置](examples/panel/help-zh.html#agent)。使用者自行选择 AI 服务、提供服务凭据并承担调用费用；基础示例不需要配置 AI 服务。
+可选的**智能助手示例**需要[单独配置](https://nexusui.studio/ai.html?lang=zh#ai-assistant)。使用者自行选择 AI 服务、提供服务凭据并承担调用费用；基础示例不需要配置 AI 服务。
 
 ## 快速开始
 
@@ -108,7 +108,7 @@ Mac 当前采用用户手动放行方式，运行组件尚未经过 Apple 公证
 2. 让 AI 确认已经识别此 Skill，并告诉它完整框架源码的位置。
 3. 描述你想制作的工具、界面和操作效果，让 AI 在独立的插件目录中完成开发，并在 Blender 中检查结果。
 
-具体步骤见[AI 制作指南](examples/panel/help-zh.html#skill)。这条路线使用你自己的 AI 开发工具，不需要先启用 Blender 中的智能助手示例。
+具体步骤见[AI 制作指南](https://nexusui.studio/articles/guide-ai-start.html?lang=zh#skill)。这条路线使用你自己的 AI 开发工具，不需要先启用 Blender 中的智能助手示例。
 
 ### 自己开发插件
 

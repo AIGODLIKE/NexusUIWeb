@@ -361,6 +361,15 @@ def _run_precise(changed_path_args: tuple[str, ...], references: tuple[str, ...]
 
 
 def _run_full(*, env_note: bool = True, references: tuple[str, ...] = ()) -> int:
+    if not os.path.lexists(_REPO_ROOT / ".git"):
+        print(
+            "The full check requires a Git clone to verify tracked files and commit history. "
+            "Run git clone https://github.com/AIGODLIKE/NexusUIWeb.git and follow GATE.md. "
+            "To check framework files in a source ZIP after setup, run "
+            "uv run --locked --no-sync python nexus_web/build_scripts/generators/provider_build.py --check",
+            file=sys.stderr,
+        )
+        return 2
     if env_note:
         _print_env_note()
     return _report_outcome(_execute_steps(_full_step_runners(references)))

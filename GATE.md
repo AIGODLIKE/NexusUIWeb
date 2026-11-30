@@ -30,7 +30,10 @@ Build identity checks run for every formal framework input, including non-Python
 They report content verification separately from the Git baselines compared. Pass repeatable
 `--baseline <accepted-commit>` to either gate mode for committed-change acceptance or branch reconciliation.
 HEAD and (when it already contains identity) all its parents are checked; an in-progress merge includes MERGE_HEAD.
-A source archive without Git metadata reports content-only verification and cannot issue numbers.
+The full gate requires a Git clone to check tracked files and commit history. A downloaded
+source ZIP can run examples. To verify its framework files after preparing Python, run
+`.venv/bin/python3 nexus_web/build_scripts/generators/provider_build.py --check`.
+This reports content-only verification and cannot issue numbers.
 Broken or unreadable existing Git metadata is an error, not a content-only fallback.
 
 Before copying or packaging changed framework inputs, synchronize generated artifacts and manifests,
@@ -61,7 +64,7 @@ Use `full` for complete source-level Web validation. It covers:
 
 `full` always runs Ruff lint and format checks, pyright, mypy, import-linter, Web red-line scanning, the `examples` test firewall, and pytest.
 It detects staged, unstaged, and untracked git changes and runs current-host native compile verification only when those changes touch native compile inputs.
-If git changes cannot be detected, `full` runs the current-host native compile step rather than silently skipping it.
+If changed paths cannot be determined inside a Git checkout, `full` includes the current-host native compile step.
 Set `GATE_FORCE_NATIVE=1` to force current-host native compile verification during `full`.
 These steps run in parallel by default (output is buffered per step and printed in a fixed order); set `GATE_SEQUENTIAL=1` to run them one at a time.
 Pytest is limited to the formal test directories: contracts, runtime, and packaging.

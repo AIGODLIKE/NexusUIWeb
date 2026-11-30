@@ -62,6 +62,7 @@ const get = expression => vm.runInContext(expression, context);
 const data = reading.en;
 writeArticlePages(dest, shell, {
   catalog: data, document: get("SITE_DOCUMENT"), version: data.version,
+  chineseTitles: new Map(reading.zh.entries.map(page => [page.id, page.title])),
   ai: {...data.ai, render: () => data.ai.body},
   articles: Object.entries(data.articles).map(([id, article]) => ({id, render: () => article.body}))
 }, get("SITE_I18N.text"));

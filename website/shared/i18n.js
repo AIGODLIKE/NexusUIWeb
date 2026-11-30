@@ -129,11 +129,12 @@ const SITE_I18N = (() => {
         );
       });
     }
-    document
-      .querySelectorAll('a[href="articles/index.html"], footer a[href$="/articles/index.html"]')
-      .forEach((link) => {
-        link.href = `articles/index.html?lang=${language}`;
-      });
+    for (const link of document.querySelectorAll("a[data-article-index]")) {
+      link.href = `articles/index.html?lang=${language}`;
+    }
+    for (const link of document.querySelectorAll("a[data-site-route]")) {
+      link.href = link.dataset.siteRoute;
+    }
     document.querySelectorAll("[data-language-switch]").forEach((button) => {
       button.textContent = language === "en" ? "中文" : "English";
       button.setAttribute(

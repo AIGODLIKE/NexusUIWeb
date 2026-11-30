@@ -32,6 +32,7 @@
 </ol>
 <p>When a usable runtime is installed, an add-on is bound to the framework and Blender allows network access, compatible updates may be checked in the background through ACGGIT's download service. This applies to online downloads, local ZIPs, source-development installs and installations with incomplete origin records. Checking only retrieves download information; it does not automatically download or install anything. Installation or updates still require your confirmation. Local ZIP installation itself remains offline; being offline or disabling Blender's network access does not prevent continued use of an existing usable runtime.</p>
 <p><strong>Texture Studio:</strong> switch to the Shader Editor, right-click and choose <strong>Open Texture Studio</strong>. Other examples are under <strong>Example Windows</strong> in the 3D Viewport sidebar. Window behavior, file interaction and rendering need verification in real Blender.</p>
+<p>On Windows with Vulkan, allow time for symbol preparation on first use. If blender.pdb is missing or does not match, click “Select blender.pdb” in the official examples’ Web panel and select the file from the same build as your Blender executable. Once symbol resolution finishes, open the example window again. OpenGL does not require this file.</p>
 <div id="macos-approval">
 <p><strong>First-time approval on Mac:</strong> the current runtime uses local signing and is not notarized by Apple. If macOS cannot verify the downloaded component, proceed only if you trust its source and choose to run it:</p>
 <ol>

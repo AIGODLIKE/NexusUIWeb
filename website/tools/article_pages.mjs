@@ -75,7 +75,7 @@ export function writeArticlePages(root, sourceShell, data, translate) {
     const file = id === "ai" ? "ai.html" : `articles/${filename(page)}`;
     return `<a${className ? ` class="${escape(className)}"` : ""} href="${file}${anchor ? `#${encodeURIComponent(anchor)}` : ""}">${escape(text || page.title)}</a>`;
   };
-  function renderPage(page, body, base, route, kind, address) {
+  function renderPage(page, body, base, route, kind, address, chineseTitle) {
     const chapterBody = body
       .replace(/href="#\/(guide|api|faq|map)"/g, (_, section) =>
         `href="articles/index.html${section === "map" ? "" : "#" + section}"`)
@@ -90,6 +90,9 @@ export function writeArticlePages(root, sourceShell, data, translate) {
     const { title, summary } = page.aiOnly
       ? { title: "Optional guide", summary: "Choose whether to open this guide." }
       : page;
+    const zh = page.aiOnly ? "可选指南" : chineseTitle;
+    if (!zh) throw new Error(`Missing Chinese share title for ${address}`);
+    const shareTitle = zh === title ? title : `${zh} · ${title}`;
     const html = shell
       .replace("<head>", `<head>\n    <base href="${base}" />`)
       .replace(
@@ -102,7 +105,7 @@ export function writeArticlePages(root, sourceShell, data, translate) {
       )
       .replace(
         /(<meta\s+property="og:title"\s+content=")[^"]*/,
-        `$1${escape(title)} · Nexus UI Web`,
+        (_, prefix) => prefix + escape(shareTitle) + " · Nexus UI Web",
       )
       .replace(
         /(<meta\s+property="og:description"\s+content=")[^"]*/,
@@ -136,7 +139,8 @@ export function writeArticlePages(root, sourceShell, data, translate) {
       link,
       escape,
     });
-    const html = renderPage(page, body, "../index.html", `/${page.section}/${page.id}`, "article", `articles/${filename(page)}`);
+    const chineseTitle = data.chineseTitles.get(page.id);
+    const html = renderPage(page, body, "../index.html", `/${page.section}/${page.id}`, "article", `articles/${filename(page)}`, chineseTitle);
     fs.writeFileSync(
       path.join(output, filename(page)),
       html.replace(/[ \t]+$/gm, ""),
@@ -156,7 +160,7 @@ export function writeArticlePages(root, sourceShell, data, translate) {
   ).join("")}</div>`;
   fs.writeFileSync(
     path.join(output, "index.html"),
-    renderPage(indexPage, directory, "../index.html", "/map", "index", "articles/index.html")
+    renderPage(indexPage, directory, "../index.html", "/map", "index", "articles/index.html", "文章索引")
       .replace(/[ \t]+$/gm, ""),
   );
 }

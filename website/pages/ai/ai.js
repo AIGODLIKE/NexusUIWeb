@@ -65,8 +65,12 @@ const SITE_AI_PAGE = {
       </section>
       <section class="ai-assistant" id="ai-assistant">
         <p class="section-kicker">可选示例 / 智能助手</p><h2>也可以了解插件中的智能助手。</h2>
-        <p>智能助手是插件中的可选接入示例，与借助 AI 制作插件是两种用途。体验需要 uv、独立环境及自己的兼容服务地址、凭据和模型，第三方调用费用由使用者承担。场景工具还需要模型支持工具调用，并配置 Blender MCP；获取模型列表不能证明聊天或场景操作已经可用。</p>
-        <p>在助手设置中获取模型列表或手动填写模型名称。服务商由你选择。</p>
+        <p>智能助手示例使用你选择的 AI 服务，调用费用由你承担。用 AI 制作插件无需启用这个示例。</p>
+        <ol>
+          <li><a href="${escape(SITE_PRODUCT.uvInstallUrl)}">安装 uv</a>，重启 Blender，再打开“Web → 示例窗口 → Nexus Agent”，选择“准备 Nexus Agent”。这会下载助手所需的独立环境。</li>
+          <li>在助手设置中填写兼容 Chat Completions 的服务地址和自己的 API 密钥。获取模型列表后选择模型，或手动填写模型名称，再发一条消息确认聊天可用。</li>
+          <li>如需读取或修改场景，选择支持工具调用的模型，并按源码中的本地帮助配置 Blender MCP。</li>
+        </ol>
         <a href="${escape(SITE_PRODUCT.exampleGuideUrl)}">查看完整示例指南 ↗</a>
       </section>
       <div class="ai-closing"><a class="button" href="index.html?lang=${SITE_I18N.language}#/home">返回普通首页</a><button class="button" data-copy-link>复制页面链接</button><p>随时返回普通首页，继续阅读框架与开发文档。</p></div>

@@ -88,15 +88,15 @@ The official examples ship with the complete source and demonstrate different Bl
 
 Download the source, templates, official examples, and manuals from the project’s GitHub repository. The runtime includes its required third-party source materials. The website offers bilingual documentation, search and three interactive browser demos. The company download service supplies only runtime components and their shared installer manifest.
 
-1. Open the [GitHub repository](https://github.com/AIGODLIKE/NexusUIWeb), choose **Code → Download ZIP**, and extract the archive. Follow the [installation guide](examples/panel/help-en.html#source) to name the source directory `nexus_web_ui`, place it in the current Blender installation's local extension repository, then refresh and enable **Nexus UI Web** in Preferences.
+1. Open the [GitHub repository](https://github.com/AIGODLIKE/NexusUIWeb), choose **Code → Download ZIP**, and extract the archive. Follow the [installation guide](https://nexusui.studio/articles/guide-obtain.html?lang=en#examples) to name the source directory `nexus_web_ui`, place it in the current Blender installation's local extension repository, then refresh and enable **Nexus UI Web** in Preferences.
 2. Go to **3D Viewport sidebar → Web**. If a matching runtime component is missing, install it from the download card. An existing compatible installation is reused.
 3. Once the runtime is ready, select **Example Windows → Floating UI**, or try another example from the table above.
 
-The current Mac runtime uses user approval and is not notarized by Apple. If macOS blocks the first downloaded installation, follow the [three approval steps](examples/panel/help-en.html#macos-approval), then return to the open Blender download card, click Retry, and open an example after installation succeeds.
+The current Mac runtime uses user approval and is not notarized by Apple. If macOS blocks the first downloaded installation, follow the [three approval steps](https://nexusui.studio/articles/guide-runtime.html?lang=en#online), then return to the open Blender download card, click Retry, and open an example after installation succeeds.
 
-> The installation guide is included with the source and can be opened locally in a browser. **A source archive cannot be installed through Blender's Install from Disk.** The official examples run directly from source, with no need to build an installation package. There is no separate example installer.
+> For the offline installation guide, open `examples/panel/help-en.html` from the extracted source in your browser. **A source archive cannot be installed through Blender's Install from Disk.** The official examples run directly from source, with no need to build an installation package. There is no separate example installer.
 
-The optional **AI assistant example** requires [separate setup](examples/panel/help-en.html#agent). Choose your own AI service, supply your own credentials and pay any usage charges directly to that provider. The basic examples need no AI service.
+The optional **AI assistant example** requires [separate setup](https://nexusui.studio/ai.html?lang=en#ai-assistant). Choose your own AI service, supply your own credentials and pay any usage charges directly to that provider. The basic examples need no AI service.
 
 ## Get started
 
@@ -108,7 +108,7 @@ The companion [Nexus UI Web Skill](skill/nexus-ui-web/) gives your AI tool an au
 2. Ask the AI to confirm that it recognizes the Skill and give it the location of the complete framework source.
 3. Describe the tool, interface and interactions you want. Have the AI develop it in a separate add-on directory and check the result in Blender.
 
-See the [AI authoring guide](examples/panel/help-en.html#skill) for details. This workflow uses your own AI development tool; it does not require enabling the AI assistant example inside Blender.
+See the [AI authoring guide](https://nexusui.studio/articles/guide-ai-start.html?lang=en#skill) for details. This workflow uses your own AI development tool; it does not require enabling the AI assistant example inside Blender.
 
 ### Develop an add-on yourself
 
