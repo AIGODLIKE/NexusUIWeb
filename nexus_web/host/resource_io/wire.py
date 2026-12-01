@@ -286,19 +286,18 @@ def _commit_save(*, session: WebSessionInfo, request: WebUIResourceIORequest, pl
         binding=binding,
         exports=exports,
     )
-    cleanup = OperationCleanupHandle(cleanup=batch.cancel)
+    cleanup = OperationCleanupHandle(cleanup=batch.cancel, finishes_backend=True)
     if not registry.add_cleanup_handle(
         operation_id=start.operation_id,
         binding=binding,
         handle=cleanup,
     ):
-        batch.cancel()
         registry.abort_operation_start(operation_id=start.operation_id, binding=binding)
+        batch.cancel()
         return resource_io_error(WebUIErrorCode.RESOURCE_NOT_AVAILABLE, "Web save operation could not be retained.")
     try:
         _register_commit_timer(batch.tick)
-    except (RuntimeError, OSError):
-        batch.cancel()
+    except RECOVERABLE_EXCEPTIONS:
         registry.abort_operation_start(operation_id=start.operation_id, binding=binding)
         return resource_io_error(WebUIErrorCode.RESOURCE_NOT_AVAILABLE, "Web save scheduler is not available.")
     return resource_io_success({"operationId": start.operation_id})

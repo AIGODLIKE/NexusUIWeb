@@ -83,18 +83,16 @@ class SaveCommitBatch:
     def tick(self) -> float | None:
         if self.completed:
             return None
+        if self.cancel_requested or self.pending_page_result is not None:
+            return self._finalize()
         try:
-            if self.pending_page_result is not None:
-                return self._flush_page_result()
             return self._tick_once()
         except RECOVERABLE_EXCEPTIONS as exc:
             return self._abort_after_tick_failure(exc)
 
     def _tick_once(self) -> float | None:
-        if self.cancel_requested:
-            return self._finish_with_result({"cancelled": True})
         if not self.reservations_ready:
-            self._reserve_destinations()
+            self.destination_tickets = self._take_destinations()
         if self.active_commit is None:
             immediate = self._prepare_next()
             if immediate is not None:
@@ -128,10 +126,17 @@ class SaveCommitBatch:
 
     def cancel(self) -> None:
         self.cancel_requested = True
+        self._release_resources()
+        self.pending_page_result = None
+        self.completed = True
+
+    def _release_resources(self) -> None:
         if self.active_commit is not None:
             self.active_commit.cancel()
             self.active_commit = None
-        self._release_destinations()
+        if not self.reservations_ready:
+            self._take_destinations()
+        self.destination_tickets.clear()
 
     def _prepare_next(self) -> _CommitOutcome | None:
         item = self.items[self.item_index]
@@ -185,30 +190,26 @@ class SaveCommitBatch:
     def _continue_or_complete(self) -> float | None:
         if self.item_index < len(self.items):
             return SAVE_COPY_TICK_INTERVAL_SECONDS
-        self.destination_tickets.clear()
-        result_json: JSONValue = (
+        self.pending_page_result = (
             [_outcome_to_json(outcome) for outcome in self.outcomes]
             if self.plural
             else _outcome_to_json(self.outcomes[0])
         )
-        return self._finish_with_result(result_json)
+        return self._finalize()
 
-    def _finish_with_result(self, result: JSONValue) -> float | None:
-        self.pending_page_result = result
-        return self._flush_page_result()
-
-    def _flush_page_result(self) -> float | None:
-        result = self.pending_page_result
-        if result is None:
-            raise RuntimeError("Nexus Web save batch terminal result is unavailable.")
+    def _finalize(self) -> float | None:
         registry = None
         try:
             registry = get_resource_operation_registry()
-            registry.record_async_page_result(
-                operation_id=self.operation_id,
-                binding=self.binding,
-                result=result,
-            )
+            if self.cancel_requested:
+                registry.retry_cleanup(operation_id=self.operation_id, binding=self.binding)
+            else:
+                self._release_resources()
+                registry.record_async_page_result(
+                    operation_id=self.operation_id,
+                    binding=self.binding,
+                    result=self.pending_page_result,
+                )
         except RECOVERABLE_EXCEPTIONS as exc:
             cancelled = self.cancel_requested
             report_exception(
@@ -219,6 +220,9 @@ class SaveCommitBatch:
             )
             if registry is None:
                 return _SAVE_FINALIZE_RETRY_INTERVAL_SECONDS
+            if cancelled:
+                # The registry retained the failed cleanup for the next lifecycle retry.
+                return None
             snapshot = registry.describe_operation(self.operation_id)
             if snapshot is not None and snapshot.backend_pending:
                 return _SAVE_FINALIZE_RETRY_INTERVAL_SECONDS
@@ -233,38 +237,19 @@ class SaveCommitBatch:
             "save batch timer failed",
             throttle_key="ResourceIO:save_batch_timer",
         )
-        if self.pending_page_result is not None:
-            return self._flush_page_result()
-        if self.active_commit is not None:
-            try:
-                self.active_commit.cancel()
-            except RECOVERABLE_EXCEPTIONS as cleanup_error:
-                report_exception(
-                    "ResourceIO",
-                    cleanup_error,
-                    "failed to clean up aborted save batch",
-                    throttle_key="ResourceIO:save_batch_abort_cleanup",
-                )
-            self.active_commit = None
-        self.destination_tickets.clear()
         while len(self.outcomes) < len(self.items):
             self.outcomes.append(_write_failed_outcome())
         self.item_index = len(self.items)
         return self._continue_or_complete()
 
-    def _reserve_destinations(self) -> None:
+    def _take_destinations(self) -> dict[str, DestinationTicket | None]:
         tickets = get_destination_ticket_registry()
-        for destination_id in dict.fromkeys(item.destination_id for item in self.items):
-            self.destination_tickets[destination_id] = tickets.take_destination(
-                destination_id=destination_id,
-                binding=self.binding,
-            )
+        taken = {
+            destination_id: tickets.take_destination(destination_id=destination_id, binding=self.binding)
+            for destination_id in dict.fromkeys(item.destination_id for item in self.items)
+        }
         self.reservations_ready = True
-
-    def _release_destinations(self) -> None:
-        if not self.reservations_ready:
-            self._reserve_destinations()
-        self.destination_tickets.clear()
+        return taken
 
 
 __all__ = ["SAVE_COPY_CHUNK_BYTES", "SaveCommitBatch"]

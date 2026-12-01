@@ -89,9 +89,10 @@ class OperationStart:
 
 @dataclass(frozen=True, slots=True)
 class OperationCleanupHandle:
-    """One reversible side effect owned until completion delivery is accepted."""
+    """A cleanup may also stop the backend work itself, as with a save batch."""
 
     cleanup: Callable[[], None]
+    finishes_backend: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,7 +182,7 @@ class ResourceOperationRegistry:
         return OperationStart(operation_id=operation_id, busy=False)
 
     def abort_operation_start(self, *, operation_id: str, binding: ResourceOperationBinding) -> bool:
-        """Forget an operation whose native backend never opened."""
+        """Release a backend that never started and roll back its preparation."""
 
         assert_main_thread("ResourceOperationRegistry", "abort_operation_start")
         operation = self._matching(operation_id, binding)
@@ -190,7 +191,7 @@ class ResourceOperationRegistry:
         operation.backend_pending = False
         self._release_modal(operation)
         self._provider_transition_wakeup_pending = True
-        self._operations.pop(operation_id, None)
+        self._terminalize_and_cleanup(operation, state="stale")
         return True
 
     def record_backend_result(self, *, operation_id: str, result: JSONValue) -> bool:
@@ -472,6 +473,9 @@ class ResourceOperationRegistry:
                     raise
                 raise RuntimeError("Nexus Web Resource IO operation cleanup failed.") from exc
             operation.cleanup_handles.pop(0)
+            if handle.finishes_backend:
+                operation.backend_pending = False
+                self._provider_transition_wakeup_pending = True
         operation.cleanup_state = "none"
 
     def _terminalize_and_cleanup(

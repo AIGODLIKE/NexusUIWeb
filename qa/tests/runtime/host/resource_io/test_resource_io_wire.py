@@ -1572,17 +1572,15 @@ def test_unexpected_save_timer_error_aborts_batch_and_releases_backend_responsib
     resource_id = _publish_upload(fixture.ledger, session, data=b"DATA", mime="image/png")
     reports: list[str] = []
 
-    def fail_reservation(batch: save_batch_module.SaveCommitBatch) -> None:
-        del batch
+    def fail_reservation() -> DestinationTicketRegistry:
         raise OSError("destination registry failed")
 
     def record_report(category: str, exc: BaseException, message: str, *, throttle_key: str | None = None) -> None:
         assert category == "ResourceIO"
         assert isinstance(exc, OSError)
-        assert throttle_key == "ResourceIO:save_batch_timer"
+        assert throttle_key in {"ResourceIO:save_batch_timer", "ResourceIO:save_batch_completion"}
         reports.append(message)
 
-    monkeypatch.setattr(save_batch_module.SaveCommitBatch, "_reserve_destinations", fail_reservation)
     monkeypatch.setattr(save_batch_module, "report_exception", record_report)
     outcome = fixture.handler.commit_save_resource(
         session=session,
@@ -1590,6 +1588,11 @@ def test_unexpected_save_timer_error_aborts_batch_and_releases_backend_responsib
     )
     operation_id = _operation_id(outcome.result)
 
+    with monkeypatch.context() as unavailable:
+        unavailable.setattr(save_batch_module, "get_destination_ticket_registry", fail_reservation)
+        _run_one_commit_timer_tick(fixture)
+        assert fixture.operations.has_native_responsibilities()
+        assert not fixture.operations.pending_deliveries(session=session)
     _run_commit_timers(fixture)
 
     snapshot = fixture.operations.describe_operation(operation_id)
@@ -1597,7 +1600,8 @@ def test_unexpected_save_timer_error_aborts_batch_and_releases_backend_responsib
     assert snapshot.state == "delivery_pending"
     assert snapshot.backend_pending is False
     assert fixture.operations.has_owner_responsibilities() is False
-    assert reports == ["save batch timer failed"]
+    assert reports == ["save batch timer failed", "failed to finish save batch operation"]
+    assert fixture.tickets.resolve_destination(destination_id=destination_id, binding=binding) is None
     writes: list[tuple[ResourceOperationBinding, str, JSONValue]] = []
     assert _drain(session, writes=writes).delivered == 1
     assert writes[0][2] == {
@@ -1730,15 +1734,18 @@ def test_concurrent_commits_cannot_reuse_one_destination_ticket(
     assert fixture.tickets.resolve_destination(destination_id=destination_id, binding=binding) is None
 
 
-def test_cancel_commit_during_copy_removes_partial_and_finishes_tombstone(
+@pytest.mark.parametrize("file_switch", [True, False])
+def test_cancel_commit_during_copy_finishes_without_another_timer_tick(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    file_switch: bool,
 ) -> None:
     fixture = _patch_wire_registries(monkeypatch, tmp_path)
     _register_window(tmp_path, resource_io=None)
     session = _session()
     binding = ResourceOperationBinding.from_session(session)
     target_path = tmp_path / "large.bin"
+    target_path.write_bytes(b"original")
     destination_id = fixture.tickets.issue_destination(
         binding=binding,
         kind="file",
@@ -1749,36 +1756,48 @@ def test_cancel_commit_during_copy_removes_partial_and_finishes_tombstone(
     resource_id = _publish_upload(fixture.ledger, session, data=data, mime="application/octet-stream")
     outcome = fixture.handler.commit_save_resource(
         session=session,
-        request=_request("resource.commitSaveResource", commit_items=(_commit_item(destination_id, resource_id),)),
+        request=_request(
+            "resource.commitSaveResource",
+            commit_items=(_commit_item(destination_id, resource_id, on_conflict="overwrite"),),
+        ),
     )
     operation_id = _operation_id(outcome.result)
 
     _run_one_commit_timer_tick(fixture)
     _run_one_commit_timer_tick(fixture)
-    assert not target_path.exists()
+    assert target_path.read_bytes() == b"original"
     assert len(list(tmp_path.glob("*.partial"))) == 1
 
-    cancelled = fixture.handler.cancel_operation(
-        session=session,
-        request=_request("resource.cancelOperation", operation_id=operation_id),
-    )
+    if file_switch:
+        fixture.operations.discard_session(session=session)
+        fixture.commit_timers.clear()
+    else:
+        cancelled = fixture.handler.cancel_operation(
+            session=session,
+            request=_request("resource.cancelOperation", operation_id=operation_id),
+        )
+        assert cancelled.result == {"cancelled": True}
 
-    assert cancelled.result == {"cancelled": True}
-    assert not target_path.exists()
+    assert target_path.read_bytes() == b"original"
     assert not list(tmp_path.glob("*.partial"))
-    snapshot = fixture.operations.describe_operation(operation_id)
-    assert snapshot is not None
-    assert snapshot.state == "client_cancelled"
-    assert snapshot.backend_pending is True
+    assert fixture.operations.describe_operation(operation_id) is None
+    assert fixture.operations.provider_transition_wakeup_ready()
     assert fixture.tickets.resolve_destination(destination_id=destination_id, binding=binding) is None
 
+    def unexpected_registry() -> ResourceOperationRegistry:
+        pytest.fail("A cancelled save timer accessed the provider registry.")
+
+    monkeypatch.setattr(save_batch_module, "get_resource_operation_registry", unexpected_registry)
     _run_commit_timers(fixture)
-    assert fixture.operations.describe_operation(operation_id) is None
+    assert target_path.read_bytes() == b"original"
+    assert not fixture.operations.pending_deliveries(session=session)
 
 
-def test_cancel_cleanup_failure_stops_timer_and_remains_retryable(
+@pytest.mark.parametrize("timer_survives", [True, False])
+def test_cancel_cleanup_failure_remains_retryable_with_or_without_timer(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    timer_survives: bool,
 ) -> None:
     fixture = _patch_wire_registries(monkeypatch, tmp_path)
     _register_window(tmp_path, resource_io=None)
@@ -1825,13 +1844,18 @@ def test_cancel_cleanup_failure_stops_timer_and_remains_retryable(
             request=_request("resource.cancelOperation", operation_id=operation_id),
         )
 
-    _run_one_commit_timer_tick(fixture)
+    if timer_survives:
+        _run_one_commit_timer_tick(fixture)
+    else:
+        fixture.commit_timers.clear()
     failed = fixture.operations.describe_operation(operation_id)
     assert failed is not None
     assert failed.state == "client_cancelled"
-    assert failed.backend_pending is False
+    assert failed.backend_pending
+    assert fixture.operations.has_native_responsibilities()
     assert failed.cleanup_state == "failed"
-    assert reports == ["failed to finish cancelled save cleanup"]
+    assert fixture.operations.has_owner_responsibilities()
+    assert reports == (["failed to finish cancelled save cleanup"] if timer_survives else [])
     assert fixture.commit_timers == []
 
     monkeypatch.setattr(export_module, "unlink_if_present", real_unlink)
@@ -1842,9 +1866,88 @@ def test_cancel_cleanup_failure_stops_timer_and_remains_retryable(
 
     assert retried.result == {"cancelled": True}
     assert fixture.operations.describe_operation(operation_id) is None
+    assert fixture.operations.provider_transition_wakeup_ready()
     assert not target_path.exists()
     assert not list(tmp_path.glob("*.partial"))
     assert fixture.tickets.resolve_destination(destination_id=destination_id, binding=binding) is None
+
+
+def test_aborted_copy_keeps_its_partial_until_cleanup_succeeds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fixture = _patch_wire_registries(monkeypatch, tmp_path)
+    session = _session()
+    binding = ResourceOperationBinding.from_session(session)
+    target = tmp_path / "existing.bin"
+    target.write_bytes(b"original")
+    destination = fixture.tickets.issue_destination(
+        binding=binding, kind="file", real_path=target, operation_id="pick.abort"
+    )
+    resource = _publish_upload(fixture.ledger, session, data=b"new", mime="application/octet-stream")
+    outcome = fixture.handler.commit_save_resource(
+        session=session,
+        request=_request(
+            "resource.commitSaveResource", commit_items=(_commit_item(destination, resource, on_conflict="overwrite"),)
+        ),
+    )
+    operation_id = _operation_id(outcome.result)
+    _run_one_commit_timer_tick(fixture)
+    _run_one_commit_timer_tick(fixture)
+    (partial,) = tmp_path.glob("*.partial")
+    unlink = export_module.unlink_if_present
+
+    def fail_advance(commit: export_module.IncrementalSaveCommit, *, max_bytes: int) -> None:
+        raise RuntimeError("copy interrupted")
+
+    def deny_partial_cleanup(path: Path) -> None:
+        if path == partial:
+            raise PermissionError("partial file is in use")
+        unlink(path)
+
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(export_module.IncrementalSaveCommit, "advance", fail_advance)
+        interrupted.setattr(export_module, "unlink_if_present", deny_partial_cleanup)
+        _run_one_commit_timer_tick(fixture)
+        assert partial.exists()
+        assert fixture.operations.has_native_responsibilities()
+        assert not fixture.operations.pending_deliveries(session=session)
+    _run_commit_timers(fixture)
+    assert not partial.exists()
+    assert target.read_bytes() == b"original"
+    assert not fixture.operations.has_owner_responsibilities()
+    writes: list[tuple[ResourceOperationBinding, str, JSONValue]] = []
+    assert _drain(session, writes=writes).delivered == 1
+    _, delivered_id, result = writes[0]
+    assert delivered_id == operation_id and isinstance(result, dict) and result["code"] == "write_failed"
+
+
+def test_scheduler_failure_releases_backend_and_retains_failed_cleanup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixture = _patch_wire_registries(monkeypatch, tmp_path)
+    session = _session()
+    binding = ResourceOperationBinding.from_session(session)
+    target = tmp_path / "never-started.bin"
+    destination = fixture.tickets.issue_destination(
+        binding=binding, kind="file", real_path=target, operation_id="pick.start"
+    )
+    request = _request("resource.commitSaveResource", commit_items=(_commit_item(destination, "unused-upload"),))
+
+    def fail_scheduler(callback: Callable[[], float | None]) -> None:
+        raise RuntimeError("scheduler unavailable")
+
+    def fail_ticket_access() -> DestinationTicketRegistry:
+        raise RuntimeError("tickets unavailable")
+
+    monkeypatch.setattr(wire_module, "_register_commit_timer", fail_scheduler)
+    with monkeypatch.context() as unavailable:
+        unavailable.setattr(save_batch_module, "get_destination_ticket_registry", fail_ticket_access)
+        with pytest.raises(RuntimeError, match="tickets unavailable"):
+            fixture.handler.commit_save_resource(session=session, request=request)
+    assert not fixture.operations.has_native_responsibilities()
+    assert fixture.operations.has_owner_responsibilities()
+    fixture.operations.discard_session(session=session)
+    assert fixture.operations.provider_transition_wakeup_ready()
+    assert fixture.tickets.resolve_destination(destination_id=destination, binding=binding) is None
+    assert not target.exists() and not fixture.commit_timers
 
 
 def test_commit_save_requires_item(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
