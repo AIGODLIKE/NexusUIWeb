@@ -618,23 +618,31 @@ def _replace_tile(
     old_mesh = collection.get(_MESHES_KEY, {}).get(slot)
     vertices, faces, material_ids, material_order = _tile_mesh(world, tile_x, tile_z, materials)
     mesh = bpy.data.meshes.new(f"Voxel World Tile {tile_x}-{tile_z}")
-    if old is None:
+    try:
+        mesh.from_pydata(vertices, [], faces)
+        _assign_quad_uvs(mesh)
+        for material in material_order:
+            mesh.materials.append(material)
+        for polygon, material_id in zip(mesh.polygons, material_ids):
+            polygon.material_index = material_id
+        mesh.update()
+
+        if old is not None and old.users_collection == (collection,):
+            old.data = mesh
+            if old.data != mesh:
+                raise RuntimeError("Blender did not replace the terrain mesh")
+        else:
+            # A tile moved or linked elsewhere keeps its geometry outside this collection.
+            obj = bpy.data.objects.new(f"Voxel World Tile {tile_x}-{tile_z}", mesh)
+            _tag(obj, "terrain_tile")
+            obj.parent = root
+            _register_object(collection, obj, slot)
+            if old is not None:
+                _remove_owned_object(bpy, collection, old)
         _remember(collection, _MESHES_KEY, slot, mesh)
-    mesh.from_pydata(vertices, [], faces)
-    _assign_quad_uvs(mesh)
-    mesh.materials.clear()
-    for material in material_order:
-        mesh.materials.append(material)
-    for polygon, material_id in zip(mesh.polygons, material_ids):
-        polygon.material_index = material_id
-    mesh.update()
-    obj = bpy.data.objects.new(f"Voxel World Tile {tile_x}-{tile_z}", mesh)
-    _tag(obj, "terrain_tile")
-    obj.parent = root
-    _register_object(collection, obj, slot)
-    if old is not None:
-        _remember(collection, _MESHES_KEY, slot, mesh)
-        _remove_owned_object(bpy, collection, old)
+    finally:
+        if mesh.users == 0:
+            bpy.data.meshes.remove(mesh)
     if old_mesh is not None and old_mesh.users == 0:
         bpy.data.meshes.remove(old_mesh)
 
