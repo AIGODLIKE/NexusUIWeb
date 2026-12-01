@@ -166,3 +166,20 @@ def test_existing_native_valid_plain_names_keep_browser_state_identity(tmp_path:
     )
     assert plan.session_request.browser_state_key == f"window/plugin.host/{name}"
     assert plan.record.window_id == f"plugin.host:{name}"
+
+
+def test_reopening_an_ephemeral_window_uses_a_fresh_browser_state(tmp_path: Path) -> None:
+    (tmp_path / "index.html").write_text("<html></html>", encoding="utf-8")
+    spec = WebWindowSpec(
+        app=web.local_app("index.html", root=tmp_path),
+        size=web.window_size((100, 80)),
+        browser_state=web.browser_state("ephemeral"),
+    )
+
+    def state_key() -> str:
+        plan = plan_web_window_session(plugin_id="plugin.host", client_key="client.host", window_key="a/b", spec=spec)
+        key = plan.session_request.browser_state_key
+        assert key is not None and key.startswith("ephemeral/plugin.host/a%2Fb/")
+        return key
+
+    assert state_key() != state_key()

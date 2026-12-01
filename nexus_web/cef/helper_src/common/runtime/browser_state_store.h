@@ -35,8 +35,6 @@ class BrowserStateStore {
   CefRefPtr<CefRequestContext> RequestContextForBrowserState(
       const std::string& browser_state_key);
   void ReleaseBrowserState(const std::string& browser_state_key);
-  CefString BrowserStateCachePath(
-      const std::string& browser_state_key) const;
 
  private:
   std::shared_ptr<const nexus_web_resource_scheme::ResourceStore>

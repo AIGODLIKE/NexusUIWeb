@@ -2,6 +2,7 @@
 
 #include <utility>
 
+#include "common/contract/browser_state_key.h"
 #include "include/cef_request_context_handler.h"
 
 BrowserStateStore::BrowserStateStore(BrowserStateStoreConfig config)
@@ -20,13 +21,18 @@ CefRefPtr<CefRequestContext> BrowserStateStore::RequestContextForBrowserState(
     return found->second;
   }
 
-  const CefString cache_path = BrowserStateCachePath(browser_state_key);
-  if (cache_path.empty() || !ensure_directory_ ||
-      !ensure_directory_(cache_path)) {
+  if (!nexus_web_helper::IsValidBrowserStateKey(browser_state_key)) {
     return nullptr;
   }
   CefRequestContextSettings settings;
-  CefString(&settings.cache_path) = cache_path;
+  // CEF keeps a request context in memory when its cache path is empty.
+  if (browser_state_key.rfind("ephemeral/", 0) != 0) {
+    const CefString cache_path = cache_path_ ? cache_path_(browser_state_key) : CefString();
+    if (cache_path.empty() || !ensure_directory_ || !ensure_directory_(cache_path)) {
+      return nullptr;
+    }
+    CefString(&settings.cache_path) = cache_path;
+  }
   CefRefPtr<CefRequestContext> context = CefRequestContext::CreateContext(
       settings, CreateResourceContextHandler(
                     resource_store_, browser_state_key, resource_resolver_,
@@ -56,12 +62,4 @@ void BrowserStateStore::ReleaseBrowserState(
   }
   request_context_ref_counts_.erase(count);
   request_contexts_.erase(browser_state_key);
-}
-
-CefString BrowserStateStore::BrowserStateCachePath(
-    const std::string& browser_state_key) const {
-  if (!cache_path_) {
-    return CefString();
-  }
-  return cache_path_(browser_state_key);
 }

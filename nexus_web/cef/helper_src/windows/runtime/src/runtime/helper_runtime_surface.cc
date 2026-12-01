@@ -384,7 +384,7 @@ CefRefPtr<CefRequestContext> HelperRuntime::RequestContextForBrowserState(
       browser_state_store_.RequestContextForBrowserState(browser_state_key);
   if (context) {
     AppendLog("request_context browser_state=" + browser_state_key +
-              " cache=" + Narrow(BrowserStateCachePath(browser_state_key)));
+              " cache=" + context->GetCachePath().ToString());
   }
   return context;
 }
@@ -392,12 +392,6 @@ CefRefPtr<CefRequestContext> HelperRuntime::RequestContextForBrowserState(
 void HelperRuntime::ReleaseBrowserState(
     const std::string& browser_state_key) {
   browser_state_store_.ReleaseBrowserState(browser_state_key);
-}
-
-std::wstring HelperRuntime::BrowserStateCachePath(
-    const std::string& browser_state_key) const {
-  return browser_state_store_.BrowserStateCachePath(browser_state_key)
-      .ToWString();
 }
 
 void HelperRuntime::ReleaseSurfaceBrowserState(SurfaceState* surface) {

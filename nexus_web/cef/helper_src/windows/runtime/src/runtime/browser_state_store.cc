@@ -3,7 +3,6 @@
 #include <utility>
 #include <vector>
 
-#include "common/contract/browser_state_key.h"
 #include "runtime/resource_scheme_fs.h"
 #include "win/hmac.h"
 #include "win/path.h"
@@ -18,8 +17,7 @@ constexpr size_t kBrowserStateDigestHexLength = 32;
 
 std::wstring BrowserStateCachePath(const std::wstring& cef_root_dir,
                                    const std::string& browser_state_key) {
-  if (cef_root_dir.empty() ||
-      !nexus_web_helper::IsValidBrowserStateKey(browser_state_key)) {
+  if (cef_root_dir.empty()) {
     return std::wstring();
   }
   const std::string profile_digest =

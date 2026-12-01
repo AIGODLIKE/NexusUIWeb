@@ -46,9 +46,9 @@ the helper closes the browser and reaches `CefShutdown()` before process exit.
 Python passes helper-scoped CEF data through `--nexus-web-ui-cef-root-dir` and the
 global fallback cache through `--nexus-web-ui-cache-dir`. Helper launch does not
 carry page or surface data. Formal Web browsers are created only by the control
-protocol's `create_surface` command; its `browser_state_key` lets the helper derive
-`{cef_root_dir}/bs-<128-bit digest of the key>`, creates a per-key `CefRequestContext`, and
-passes that request context to `CreateBrowser`.
+protocol's `create_surface` command. The helper passes a per-key `CefRequestContext`
+to `CreateBrowser`. Ephemeral keys select an in-memory profile. Other keys use
+`{cef_root_dir}/bs-<128-bit digest of the key>` for their profile.
 
 Python passes `--nexus-web-ui-timing-file` and `--nexus-web-ui-helper-key` for startup
 diagnostics. The helper appends page load, first paint, surface creation, and

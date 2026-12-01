@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include "common/contract/browser_state_key.h"
 #include "common/runtime/resource_manifest.h"
 #include "runtime/resource_scheme_fs.h"
 
@@ -54,8 +53,7 @@ std::string JoinPath(const std::string& root,
 
 std::string BrowserStateCachePath(const std::string& cef_root_dir,
                                   const std::string& browser_state_key) {
-  if (cef_root_dir.empty() ||
-      !nexus_web_helper::IsValidBrowserStateKey(browser_state_key)) {
+  if (cef_root_dir.empty()) {
     return std::string();
   }
   const std::string profile_digest =

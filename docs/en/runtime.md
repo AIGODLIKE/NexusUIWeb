@@ -306,7 +306,7 @@ Current main paths:
 - runtime cache: `runtime_cache/v1`
 - process-level helper data: `runtime_data/v1/processes/<process_token>/helpers/<helper_key>/`
 - process-level CEF root: `runtime_cache/v1/processes/<process_token>/cef_root/`
-- browser state cache: both macOS and Windows use `cef_root/bs-<stable 128-bit digest of browser_state_key>/`, satisfying the Chromium constraint that a profile must be a direct subdirectory of `root_cache_path`; Windows additionally reserves `MAX_PATH` headroom for profile descendants. The logical isolation key remains the original `browser_state_key`, and different keys never share a request context or a persisted profile.
+- browser state cache: starting with macOS runtime 0.2.18 and Windows runtime 0.2.16, each ephemeral window uses a separate in-memory profile. Closing the window discards that state. Updating the runtime leaves browser data written by older versions on disk. For other scopes, both macOS and Windows use `cef_root/bs-<stable 128-bit digest of browser_state_key>/`, satisfying the Chromium constraint that a profile must be a direct subdirectory of `root_cache_path`; Windows additionally reserves `MAX_PATH` headroom for profile descendants. The logical isolation key remains the original `browser_state_key`, and different keys never share a request context or a persisted profile.
 
 The tokenless compatibility layout still exists: `runtime_data/v1/runtimes/<runtime_id>/helpers/<helper_key>/`. Currently reusable helpers default to the process-token scope.
 

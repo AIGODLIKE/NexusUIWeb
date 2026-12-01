@@ -298,8 +298,6 @@ class HelperRuntime : public CefClient,
   CefRefPtr<CefRequestContext> RequestContextForBrowserState(
       const std::string& browser_state_key);
   void ReleaseBrowserState(const std::string& browser_state_key);
-  std::wstring BrowserStateCachePath(
-      const std::string& browser_state_key) const;
   void ReleaseSurfaceBrowserState(SurfaceState* surface);
   bool RemoveSurfaceForBrowser(CefRefPtr<CefBrowser> browser,
                                const char* reason);

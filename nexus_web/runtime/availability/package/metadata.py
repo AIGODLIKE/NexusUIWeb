@@ -15,8 +15,8 @@ from .file_operations import sha256_file
 CURRENT_WEB_PROTOCOL: Final = 35
 DEBUG_RUNTIME_VERSION: Final = "debug-candidate"
 # Windows retains its independent release and package-input representation.
-RUNTIME_RELEASE_VERSION: Final = "0.2.15"
-MACOS_RUNTIME_RELEASE_VERSION: Final = "0.2.17"
+RUNTIME_RELEASE_VERSION: Final = "0.2.16"
+MACOS_RUNTIME_RELEASE_VERSION: Final = "0.2.18"
 RUNTIME_RELEASE_FILENAME: Final = "nexus_runtime_release.json"
 _RELEASE_VERSION_RE: Final = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 

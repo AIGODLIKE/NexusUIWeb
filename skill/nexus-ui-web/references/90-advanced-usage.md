@@ -29,7 +29,7 @@ const handle = await webui.event.on("plugin.my_addon.job_done", (payload) => {
 | plugin (default) | Shared by all windows of the same add-on |
 | client | Shared by the same client |
 | window | Independent for each real window |
-| ephemeral | Not persisted |
+| ephemeral | Each window starts with fresh storage. Storage stays in memory on macOS runtime 0.2.18+ and Windows runtime 0.2.16+. |
 | named | Shared by an explicit name (`kind="named"` requires a non-empty `name`) |
 
 ### 3. Multiple clients
