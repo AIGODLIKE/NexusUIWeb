@@ -253,7 +253,13 @@ def _material_from_context(context: object) -> object | None:
 def _environment_hdr_from_context(context: object) -> state.HDRResourceTarget | None:
     world = _world_from_context(context)
     node_tree = safe_getattr(world, "node_tree")
-    for node in (*_linked_environment_texture_nodes(node_tree), *_environment_texture_nodes(node_tree)):
+    render = safe_getattr(safe_getattr(context, "scene"), "render")
+    engine = safe_getattr(render, "engine")
+    output_target = {"CYCLES": "CYCLES", "BLENDER_EEVEE": "EEVEE", "BLENDER_EEVEE_NEXT": "EEVEE"}.get(
+        str(engine), "ALL"
+    )
+    candidates = _linked_environment_texture_nodes(node_tree, output_target) or _environment_texture_nodes(node_tree)
+    for node in candidates:
         target = _hdr_target_from_environment_node(node)
         if target is not None:
             return target
@@ -268,18 +274,59 @@ def _world_from_context(context: object) -> object | None:
     return cast(object | None, safe_getattr(context, "world"))
 
 
-def _linked_environment_texture_nodes(node_tree: object | None) -> tuple[object, ...]:
-    nodes = _iter_nodes(safe_getattr(node_tree, "nodes"))
-    outputs = sorted(
-        (node for node in nodes if _is_world_output_node(node)),
-        key=lambda node: not bool(safe_getattr(node, "is_active_output", False)),
-    )
+def _linked_environment_texture_nodes(node_tree: object | None, output_target: str) -> tuple[object, ...]:
+    get_output = safe_getattr(node_tree, "get_output_node")
+    output = get_output(output_target) if callable(get_output) else None
+    if output is None:
+        return ()
     result: list[object] = []
-    seen_nodes: set[int] = set()
-    seen_trees: set[int] = set()
-    for output in outputs:
-        _collect_upstream_environment_nodes(output, result=result, seen_nodes=seen_nodes, seen_trees=seen_trees)
+    stack: list[tuple[object, tuple[object, ...]]] = [
+        (socket, ()) for socket in _linked_outputs(safe_getattr(output, "inputs"))
+    ]
+    seen: set[tuple[object, tuple[object, ...]]] = set()
+    while stack:
+        step = stack.pop()
+        if step in seen:
+            continue
+        seen.add(step)
+        socket, groups = step
+        node = safe_getattr(socket, "node")
+        if _is_environment_texture_node(node) and not safe_getattr(node, "mute"):
+            result.append(node)
+            continue
+        inputs, parents = _upstream_inputs(node, socket, groups)
+        stack.extend((upstream, parents) for upstream in _linked_outputs(inputs))
     return tuple(result)
+
+
+def _linked_outputs(inputs: object) -> Iterable[object]:
+    for socket in _iter_nodes(inputs):
+        for link in _iter_nodes(safe_getattr(socket, "links")):
+            if safe_getattr(link, "is_valid", True) and not safe_getattr(link, "is_muted", False):
+                yield safe_getattr(link, "from_socket")
+
+
+def _upstream_inputs(
+    node: object, socket: object, groups: tuple[object, ...]
+) -> tuple[tuple[object, ...], tuple[object, ...]]:
+    if safe_getattr(node, "mute"):
+        links = _iter_nodes(safe_getattr(node, "internal_links"))
+        return tuple(
+            safe_getattr(link, "from_socket") for link in links if safe_getattr(link, "to_socket") == socket
+        ), groups
+
+    # Group interfaces share socket identifiers even when their display names change.
+    if _is_group_node(node):
+        nodes = _iter_nodes(safe_getattr(safe_getattr(node, "node_tree"), "nodes"))
+        groups = (*groups, node)
+        node = next((n for n in nodes if _is_group_output_node(n) and safe_getattr(n, "is_active_output")), None)
+    elif _node_type_name(node) in {"GROUP_INPUT", "NodeGroupInput"} and groups:
+        node, groups = groups[-1], groups[:-1]
+    else:
+        return _iter_nodes(safe_getattr(node, "inputs")), groups
+    identifier = safe_getattr(socket, "identifier")
+    inputs = _iter_nodes(safe_getattr(node, "inputs"))
+    return tuple(inp for inp in inputs if safe_getattr(inp, "identifier") == identifier), groups
 
 
 def _environment_texture_nodes(node_tree: object | None) -> tuple[object, ...]:
@@ -288,70 +335,20 @@ def _environment_texture_nodes(node_tree: object | None) -> tuple[object, ...]:
     return tuple(result)
 
 
-def _collect_upstream_environment_nodes(
-    start_node: object,
-    *,
-    result: list[object],
-    seen_nodes: set[int],
-    seen_trees: set[int],
-) -> None:
-    stack = [start_node]
-    while stack:
-        node = stack.pop()
-        marker = id(node)
-        if marker in seen_nodes:
-            continue
-        seen_nodes.add(marker)
-        if _is_environment_texture_node(node):
-            _append_unique_node(result, node)
-        if _is_group_node(node):
-            _collect_group_environment_nodes(node, result=result, seen_nodes=seen_nodes, seen_trees=seen_trees)
-        for socket in _iter_nodes(safe_getattr(node, "inputs")):
-            for link in _iter_nodes(safe_getattr(socket, "links")):
-                upstream = cast(object | None, safe_getattr(link, "from_node"))
-                if upstream is not None:
-                    stack.append(upstream)
-
-
-def _collect_group_environment_nodes(
-    group_node: object,
-    *,
-    result: list[object],
-    seen_nodes: set[int],
-    seen_trees: set[int],
-) -> None:
-    group_tree = safe_getattr(group_node, "node_tree")
-    tree_marker = id(group_tree)
-    if group_tree is None or tree_marker in seen_trees:
-        return
-    seen_trees.add(tree_marker)
-    outputs = sorted(
-        (node for node in _iter_nodes(safe_getattr(group_tree, "nodes")) if _is_group_output_node(node)),
-        key=lambda node: not bool(safe_getattr(node, "is_active_output", False)),
-    )
-    for output in outputs:
-        _collect_upstream_environment_nodes(output, result=result, seen_nodes=seen_nodes, seen_trees=seen_trees)
-
-
 def _collect_all_environment_nodes(
     node_tree: object | None,
     *,
     result: list[object],
-    seen_trees: set[int],
+    seen_trees: set[object],
 ) -> None:
-    tree_marker = id(node_tree)
-    if node_tree is None or tree_marker in seen_trees:
+    if node_tree is None or node_tree in seen_trees:
         return
-    seen_trees.add(tree_marker)
+    seen_trees.add(node_tree)
     for node in _iter_nodes(safe_getattr(node_tree, "nodes")):
         if _is_environment_texture_node(node):
-            _append_unique_node(result, node)
+            result.append(node)
         if _is_group_node(node):
             _collect_all_environment_nodes(safe_getattr(node, "node_tree"), result=result, seen_trees=seen_trees)
-
-
-def _is_world_output_node(node: object) -> bool:
-    return _node_type_name(node) in {"OUTPUT_WORLD", "ShaderNodeOutputWorld"}
 
 
 def _is_environment_texture_node(node: object) -> bool:
@@ -388,7 +385,7 @@ def _hdr_image_path(image: object | None) -> Path | None:
     raw = _image_filepath(image)
     if raw is None:
         return None
-    resolved = _resolve_blender_path(raw)
+    resolved = _resolve_blender_path(raw, image=image)
     if resolved is None or resolved.suffix.lower() != ".hdr":
         return None
     return resolved if resolved.is_file() else None
@@ -398,25 +395,28 @@ def _image_filepath(image: object | None) -> str | None:
     for attribute in ("filepath", "filepath_raw"):
         raw = safe_getattr(image, attribute)
         if isinstance(raw, str) and raw.strip():
-            return raw.strip()
+            return raw
     return None
 
 
-def _resolve_blender_path(raw: str) -> Path | None:
+def _resolve_blender_path(raw: str, *, image: object | None) -> Path | None:
     path_text = raw
     bpy = _blender.load_bpy_module()
     blender_path = safe_getattr(bpy, "path")
     abspath = safe_getattr(blender_path, "abspath")
     if callable(abspath):
         try:
-            path_text = str(abspath(raw))
+            path_text = str(abspath(raw, library=getattr(image, "library", None)))
         except (ReferenceError, RuntimeError, TypeError, ValueError):
             if raw.startswith("//"):
                 return None
     elif raw.startswith("//"):
         return None
     try:
-        return Path(path_text).expanduser().resolve(strict=True)
+        path = Path(path_text)
+        if raw.startswith("//") and not path.is_absolute():
+            return None
+        return path.expanduser().resolve(strict=True)
     except (OSError, RuntimeError, ValueError):
         return None
 

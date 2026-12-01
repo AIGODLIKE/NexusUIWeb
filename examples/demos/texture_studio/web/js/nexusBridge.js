@@ -42,7 +42,7 @@
     let webuiRef = null;
     let sourceRequest = null;
     let appliedSourceRefKey = '';
-    let lastLoadedHdrRefKey = '';
+    let hdrRequest = null;
     let lastLoadedMeshRefKey = '';
     let lastLoadedMeshPromise = null;
     let lastSourceGuard = null;
@@ -125,10 +125,6 @@
         return item && item.status === 'ready' && item.resourceRef && item.id;
     }
 
-    function canUseHdr(item) {
-        return item && item.hdrResourceRef;
-    }
-
     function canUseMesh(item) {
         return item && item.status === 'ready' && item.resourceRef && item.id;
     }
@@ -171,6 +167,7 @@
 
     function renderSource(snapshot, meta) {
         updateSourceGuard(snapshot, meta);
+        loadEnvironmentHdr(snapshot.error || snapshot.loading ? null : snapshot.item);
         if (snapshot.error || snapshot.loading || !canUseSource(snapshot.item)) {
             sourceRequest = null;
         }
@@ -184,7 +181,6 @@
             return;
         }
         const item = snapshot.item;
-        loadEnvironmentHdr(item);
         if (!canUseSource(item)) {
             if (item && item.reason) {
                 console.warn('Texture Studio source unavailable:', item.reason);
@@ -223,30 +219,36 @@
     }
 
     function loadEnvironmentHdr(item) {
-        if (!canUseHdr(item)) {
+        const refKey = resourceKey(item?.hdrResourceRef);
+        if (!refKey) {
+            if (!hdrRequest?.applied) hdrRequest = null;
             return;
         }
-        const refKey = resourceKey(item.hdrResourceRef);
-        if (!refKey || refKey === lastLoadedHdrRefKey) {
+        if (refKey === hdrRequest?.refKey) {
             return;
         }
+        const request = { refKey, applied: false };
+        hdrRequest = request;
+        const isCurrent = () => hdrRequest === request;
         const isBlenderWorld = item.hdrSource === 'blender_world';
         const hdrKind = isBlenderWorld ? t('bridge.blenderHdr', {}, 'Blender HDR') : t('bridge.defaultHdr', {}, 'default HDR');
         const hdrLabel = text(item.hdrName, isBlenderWorld ? 'Blender World HDR' : 'studio_small_09_1k.hdr');
-        lastLoadedHdrRefKey = refKey;
         if (window.TextureStudioDiagnostics && typeof window.TextureStudioDiagnostics.report === 'function') {
             window.TextureStudioDiagnostics.report('HDR', t('bridge.readingHdr', { kind: hdrKind, label: hdrLabel, bytes: text(item.hdrByteLength, '?') }, `Reading ${hdrKind} through the resource bridge: ${hdrLabel}, ${text(item.hdrByteLength, '?')} bytes`));
         }
-        Promise.all([waitForApp(), webuiRef.resource.loadHDRBytes(item.hdrResourceRef)]).then(([app, result]) => {
+        Promise.all([waitForApp(), webuiRef.resource.loadHDRBytes(item.hdrResourceRef)]).then(async ([app, result]) => {
+            if (!isCurrent()) return;
             if (typeof app.handleHDRBuffer !== 'function') {
                 throw new Error('Texture Studio HDR loader is not ready.');
             }
-            return app.handleHDRBuffer(result.buffer, hdrLabel, {
+            await app.handleHDRBuffer(result.buffer, hdrLabel, {
                 flipX: isBlenderWorld,
                 flipY: true
-            });
+            }, isCurrent);
+            request.applied = true;
         }).catch((error) => {
-            lastLoadedHdrRefKey = '';
+            if (!isCurrent()) return;
+            hdrRequest = null;
             if (window.TextureStudioDiagnostics && typeof window.TextureStudioDiagnostics.report === 'function') {
                 window.TextureStudioDiagnostics.report('HDR', t('bridge.hdrFailed', { kind: hdrKind, code: errorCode(error) }, `${hdrKind} load failed: ${errorCode(error)}`), 'error');
             }

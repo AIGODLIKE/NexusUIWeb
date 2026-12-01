@@ -304,8 +304,9 @@ class PBRGenApp {
         });
     }
 
-    async handleHDRBuffer(buffer, label, options) {
+    async handleHDRBuffer(buffer, label, options, isCurrent) {
         const renderer = await this.waitForRenderer();
+        if (isCurrent && !isCurrent()) return;
         if (typeof renderer.loadHDRBuffer !== 'function') {
             throw new Error('Renderer HDR buffer loader is not ready.');
         }
