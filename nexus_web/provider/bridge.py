@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 from ..contracts.client_context import WebClientContextLike
 from ..public import (
@@ -15,7 +15,9 @@ from ..public import (
     WebResourceRef,
     WebStateHandler,
 )
+from ..runtime.webui.protocol_base import WebUIErrorCode
 from .callbacks import create_callback_capability, create_opaque_capability
+from .codec import ProviderOperationError
 
 
 def _call(context: WebClientContextLike, operation: str, payload: dict[str, object]) -> object:
@@ -36,17 +38,44 @@ def _call(context: WebClientContextLike, operation: str, payload: dict[str, obje
     )
 
 
+@dataclass(slots=True)
+class _BridgeConnection:
+    context: WebClientContextLike
+    _state: Literal["open", "closing", "pending", "disposed"] = "open"
+
+    def require_open(self) -> None:
+        if self._state != "open":
+            raise ProviderOperationError(WebUIErrorCode.SESSION_CLOSED, "WebUI bridge is closed.")
+
+    def call(self, operation: str, payload: dict[str, object]) -> object:
+        self.require_open()
+        return _call(self.context, operation, payload)
+
+    def dispose(self) -> None:
+        if self._state == "disposed":
+            return
+        if self._state == "closing":
+            raise ProviderOperationError(WebUIErrorCode.SESSION_CLOSED, "WebUI bridge cleanup is in progress.")
+        self._state = "closing"
+        completed = False
+        try:
+            _call(self.context, "bridge_dispose", {})
+            completed = True
+        finally:
+            self._state = "disposed" if completed else "pending"
+
+
 @dataclass(frozen=True, slots=True)
 class ProviderBridgeEventFacade:
-    _context: WebClientContextLike
+    _connection: _BridgeConnection
 
     def emit(self, name: str, payload: WebEventPayload = None) -> None:
-        _call(self._context, "bridge_event_emit", {"name": name, "payload": payload})
+        self._connection.call("bridge_event_emit", {"name": name, "payload": payload})
 
 
 @dataclass(frozen=True, slots=True)
 class ProviderBridgeStateFacade:
-    _context: WebClientContextLike
+    _connection: _BridgeConnection
 
     def __call__(
         self,
@@ -58,11 +87,11 @@ class ProviderBridgeStateFacade:
         def register(candidate: WebStateHandler) -> WebStateHandler:
             capability = create_callback_capability(
                 callback_kind="state",
-                client_context=self._context,
+                client_context=self._connection.context,
                 callback=candidate,
+                require_open=self._connection.require_open,
             )
-            _call(
-                self._context,
+            self._connection.call(
                 "bridge_state_register",
                 {"key": key, "schema": schema, "callback": capability},
             )
@@ -73,15 +102,15 @@ class ProviderBridgeStateFacade:
         return register(handler)
 
     def invalidate(self, key: str) -> None:
-        _call(self._context, "bridge_state_invalidate", {"key": key})
+        self._connection.call("bridge_state_invalidate", {"key": key})
 
     def remove(self, key: str) -> None:
-        _call(self._context, "bridge_state_remove", {"key": key})
+        self._connection.call("bridge_state_remove", {"key": key})
 
 
 @dataclass(frozen=True, slots=True)
 class ProviderBridgeResourceFacade:
-    _context: WebClientContextLike
+    _connection: _BridgeConnection
 
     def image(self, key: str, **options: object) -> WebResourceRef:
         payload = {"key": key, **options}
@@ -91,12 +120,12 @@ class ProviderBridgeResourceFacade:
         elif isinstance(data, memoryview):
             payload["data"] = data.tobytes()
         payload["image"] = create_opaque_capability(
-            client_context=self._context,
+            client_context=self._connection.context,
             value_kind="image",
             value=payload.get("image"),
         )
         payload["source"] = create_opaque_capability(
-            client_context=self._context,
+            client_context=self._connection.context,
             value_kind="image_source",
             value=payload.get("source"),
         )
@@ -155,7 +184,7 @@ class ProviderBridgeResourceFacade:
             ("object_matrix", "object_matrix"),
         ):
             payload[field] = create_opaque_capability(
-                client_context=self._context,
+                client_context=self._connection.context,
                 value_kind=kind,
                 value=payload.get(field),
             )
@@ -168,7 +197,7 @@ class ProviderBridgeResourceFacade:
         return self._resource_call("bridge_resource_ref", {"key": key, "window_key": window_key})
 
     def _resource_call(self, operation: str, payload: dict[str, object]) -> WebResourceRef:
-        result = _call(self._context, operation, payload)
+        result = self._connection.call(operation, payload)
         if not isinstance(result, dict):
             raise RuntimeError("Nexus Web provider returned an invalid resource reference.")
         resource_ref = cast(dict[object, object], result)
@@ -178,14 +207,13 @@ class ProviderBridgeResourceFacade:
 
 
 class ProviderWebUIBridge:
-    """Public-shape bridge whose state remains entirely in the active owner."""
+    """Bind caller operations and callbacks to one owner-managed bridge."""
 
     def __init__(self, client_context: WebClientContextLike) -> None:
-        self._client_context = client_context
-        self.event = ProviderBridgeEventFacade(client_context)
-        self.resource = ProviderBridgeResourceFacade(client_context)
-        self.state = ProviderBridgeStateFacade(client_context)
-        self._disposed = False
+        self._connection = _BridgeConnection(client_context)
+        self.event = ProviderBridgeEventFacade(self._connection)
+        self.resource = ProviderBridgeResourceFacade(self._connection)
+        self.state = ProviderBridgeStateFacade(self._connection)
 
     def action(
         self,
@@ -202,11 +230,11 @@ class ProviderWebUIBridge:
             validate_action_handler_signature(name, candidate)
             capability = create_callback_capability(
                 callback_kind="action",
-                client_context=self._client_context,
+                client_context=self._connection.context,
                 callback=candidate,
+                require_open=self._connection.require_open,
             )
-            _call(
-                self._client_context,
+            self._connection.call(
                 "bridge_action_register",
                 {
                     "name": name,
@@ -223,13 +251,10 @@ class ProviderWebUIBridge:
         return register(handler)
 
     def remove_action(self, name: str) -> None:
-        _call(self._client_context, "bridge_action_remove", {"name": name})
+        self._connection.call("bridge_action_remove", {"name": name})
 
     def dispose(self) -> None:
-        if self._disposed:
-            return
-        _call(self._client_context, "bridge_dispose", {})
-        self._disposed = True
+        self._connection.dispose()
 
 
 __all__ = ["ProviderWebUIBridge"]

@@ -97,7 +97,7 @@ class WebBrowser:
 
 @dataclass(frozen=True, slots=True)
 class _WebBridgeStateFacade:
-    _plugin: WebPlugin
+    _get_bridge: Callable[[], ProviderWebUIBridge]
 
     def __call__(
         self,
@@ -118,7 +118,7 @@ class _WebBridgeStateFacade:
             from .runtime.webui.state.registry import StateProviderSchema
 
             try:
-                self._plugin._bridge_inner().state(
+                self._get_bridge().state(
                     key,
                     candidate,
                     schema=StateProviderSchema(
@@ -143,18 +143,18 @@ class _WebBridgeStateFacade:
 
     def invalidate(self, key: str) -> None:
         try:
-            self._plugin._bridge_inner().state.invalidate(key)
+            self._get_bridge().state.invalidate(key)
         except RuntimeError as exc:
             raise_web_operation_error(exc)
 
 
 @dataclass(frozen=True, slots=True)
 class _WebBridgeEventFacade:
-    _plugin: WebPlugin
+    _get_bridge: Callable[[], ProviderWebUIBridge]
 
     def emit(self, name: str, payload: WebEventPayload = None) -> None:
         try:
-            self._plugin._bridge_inner().event.emit(name, payload)
+            self._get_bridge().event.emit(name, payload)
         except RuntimeError as exc:
             raise_web_operation_error(exc)
 
@@ -162,18 +162,25 @@ class _WebBridgeEventFacade:
 @dataclass(frozen=True, slots=True)
 class _WebBridgeFacade:
     _plugin: WebPlugin
+    _provider_bridge: ProviderWebUIBridge
+
+    def _require_bridge(self) -> ProviderWebUIBridge:
+        self._plugin._require_active(operation="use WebUI bridge")
+        if self._plugin._bridge is not self:
+            raise RuntimeError("Nexus Web bridge is disposed.")
+        return self._provider_bridge
 
     @property
     def event(self) -> _WebBridgeEventFacade:
-        return _WebBridgeEventFacade(self._plugin)
+        return _WebBridgeEventFacade(self._require_bridge)
 
     @property
     def resource(self) -> _WebBridgeResourceFacade:
-        return _WebBridgeResourceFacade(self._plugin)
+        return _WebBridgeResourceFacade(self._require_bridge)
 
     @property
     def state(self) -> _WebBridgeStateFacade:
-        return _WebBridgeStateFacade(self._plugin)
+        return _WebBridgeStateFacade(self._require_bridge)
 
     def action(
         self,
@@ -186,7 +193,7 @@ class _WebBridgeFacade:
     ) -> WebBridgeActionHandler | Callable[[WebBridgeActionHandler], WebBridgeActionHandler]:
         def _register(candidate: WebBridgeActionHandler) -> WebBridgeActionHandler:
             try:
-                self._plugin._bridge_inner().action(
+                self._require_bridge().action(
                     name,
                     candidate,
                     invalidates=invalidates,
@@ -203,12 +210,14 @@ class _WebBridgeFacade:
 
     def remove_action(self, name: str) -> None:
         try:
-            self._plugin._bridge_inner().remove_action(name)
+            self._require_bridge().remove_action(name)
         except RuntimeError as exc:
             raise_web_operation_error(exc)
 
     def dispose(self) -> None:
-        self._plugin._dispose_bridge(self)
+        if self._plugin._bridge is self:
+            self._provider_bridge.dispose()
+            self._plugin._bridge = None
 
 
 class WebPlugin:
@@ -226,8 +235,7 @@ class WebPlugin:
         self._client_key = client_key
         self._root = root
         self._client_context = client_context
-        self._bridge: ProviderWebUIBridge | None = None
-        self._bridge_facade: _WebBridgeFacade | None = None
+        self._bridge: _WebBridgeFacade | None = None
         self._disposed = False
         self._disposing = False
         self._dispose_failed = False
@@ -405,12 +413,13 @@ class WebPlugin:
 
         try:
             self._require_active(operation="create WebUI bridge")
-            self._bridge_inner()
+            if self._bridge is None:
+                from .provider.bridge import ProviderWebUIBridge
+
+                self._bridge = _WebBridgeFacade(self, ProviderWebUIBridge(self._client_context))
+            return self._bridge
         except RuntimeError as exc:
             raise_web_operation_error(exc)
-        if self._bridge_facade is None:
-            self._bridge_facade = _WebBridgeFacade(self)
-        return self._bridge_facade
 
     def dispose(self) -> None:
         """Close owned windows and release this plugin client."""
@@ -476,26 +485,9 @@ class WebPlugin:
         self._disposing = False
         self._dispose_failed = False
         self._bridge = None
-        self._bridge_facade = None
         key = _app_inputs.active_key(self._plugin_id, self._client_key)
         if _ACTIVE_APPS.get(key) is self:
             _ACTIVE_APPS.pop(key, None)
-
-    def _bridge_inner(self) -> ProviderWebUIBridge:
-        self._require_active(operation="use WebUI bridge")
-        if self._bridge is None:
-            from .provider.bridge import ProviderWebUIBridge
-
-            self._bridge = ProviderWebUIBridge(self._client_context)
-        return self._bridge
-
-    def _dispose_bridge(self, facade: _WebBridgeFacade) -> None:
-        bridge = self._bridge
-        if bridge is None or self._bridge_facade is not facade:
-            return
-        bridge.dispose()
-        self._bridge = None
-        self._bridge_facade = None
 
     def _require_active(self, *, operation: str) -> None:
         if self._disposed:

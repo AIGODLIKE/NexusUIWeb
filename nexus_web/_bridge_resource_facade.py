@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
 from ._public_conversion import raise_web_operation_error
 from .public import (
+    WebBridgeResource,
     WebResourceFileKind,
     WebResourceImageFormat,
     WebResourceImageSource,
@@ -17,71 +19,14 @@ from .public import (
 )
 
 
-class _BridgeResource(Protocol):
-    def image(
-        self,
-        key: str,
-        *,
-        mime: str = "application/octet-stream",
-        data: bytes | bytearray | memoryview | None = None,
-        path: Path | str | None = None,
-        image: WebResourceImageSource | None = None,
-        source: WebResourceImageSource | None = None,
-        format: WebResourceImageFormat = "bytes",
-        window_key: str | None = None,
-        ttl_seconds: float | None = None,
-    ) -> WebResourceRef: ...
-
-    def file(
-        self,
-        key: str,
-        *,
-        path: Path | str,
-        mime: str,
-        kind: WebResourceFileKind = "binary",
-        window_key: str | None = None,
-        ttl_seconds: float | None = None,
-    ) -> WebResourceRef: ...
-
-    def bytes(
-        self,
-        key: str,
-        *,
-        data: bytes | bytearray | memoryview,
-        mime: str,
-        kind: WebResourceFileKind = "binary",
-        window_key: str | None = None,
-        ttl_seconds: float | None = None,
-    ) -> WebResourceRef: ...
-
-    def mesh(
-        self,
-        key: str,
-        *,
-        object: WebResourceMeshObjectSource | None = None,
-        mesh: WebResourceMeshSource | None = None,
-        depsgraph: object | None = None,
-        object_matrix: object | None = None,
-        max_triangles: int = 500_000,
-        window_key: str | None = None,
-        ttl_seconds: float | None = None,
-    ) -> WebResourceRef: ...
-
-    def ref(self, key: str, *, window_key: str | None = None) -> WebResourceRef: ...
-
-
 class _Bridge(Protocol):
     @property
-    def resource(self) -> _BridgeResource: ...
-
-
-class _ResourceBridgePlugin(Protocol):
-    def _bridge_inner(self) -> _Bridge: ...
+    def resource(self) -> WebBridgeResource: ...
 
 
 @dataclass(frozen=True, slots=True)
 class WebBridgeResourceFacade:
-    _plugin: _ResourceBridgePlugin
+    _get_bridge: Callable[[], _Bridge]
 
     def image(
         self,
@@ -97,7 +42,7 @@ class WebBridgeResourceFacade:
         ttl_seconds: float | None = None,
     ) -> WebResourceRef:
         try:
-            return self._plugin._bridge_inner().resource.image(
+            return self._get_bridge().resource.image(
                 key=key,
                 mime=mime,
                 data=data,
@@ -122,7 +67,7 @@ class WebBridgeResourceFacade:
         ttl_seconds: float | None = None,
     ) -> WebResourceRef:
         try:
-            return self._plugin._bridge_inner().resource.file(
+            return self._get_bridge().resource.file(
                 key=key,
                 path=path,
                 mime=mime,
@@ -144,7 +89,7 @@ class WebBridgeResourceFacade:
         ttl_seconds: float | None = None,
     ) -> WebResourceRef:
         try:
-            return self._plugin._bridge_inner().resource.bytes(
+            return self._get_bridge().resource.bytes(
                 key=key,
                 data=data,
                 mime=mime,
@@ -168,7 +113,7 @@ class WebBridgeResourceFacade:
         ttl_seconds: float | None = None,
     ) -> WebResourceRef:
         try:
-            return self._plugin._bridge_inner().resource.mesh(
+            return self._get_bridge().resource.mesh(
                 key=key,
                 object=object,
                 mesh=mesh,
@@ -183,7 +128,7 @@ class WebBridgeResourceFacade:
 
     def ref(self, key: str, *, window_key: str | None = None) -> WebResourceRef:
         try:
-            return self._plugin._bridge_inner().resource.ref(key, window_key=window_key)
+            return self._get_bridge().resource.ref(key, window_key=window_key)
         except (RuntimeError, TypeError, ValueError) as exc:
             raise_web_operation_error(exc)
 

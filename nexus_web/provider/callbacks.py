@@ -104,6 +104,7 @@ def create_callback_capability(
     callback_kind: str,
     client_context: WebClientContextLike,
     callback: Callable[..., object],
+    require_open: Callable[[], None] | None = None,
 ) -> ProviderCallbackCapability:
     """Wrap a local plugin callback behind neutral argument/result payloads."""
 
@@ -127,6 +128,8 @@ def create_callback_capability(
             if not isinstance(decoded, tuple):
                 raise RuntimeError("Nexus Web callback arguments are invalid.")
             with bind_client_context(client_context):
+                if require_open is not None:
+                    require_open()
                 result = callback(*decoded)
             return ("ok", encode_neutral(result))
         except RECOVERABLE_EXCEPTIONS as exc:

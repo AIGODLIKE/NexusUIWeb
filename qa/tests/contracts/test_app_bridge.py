@@ -27,11 +27,17 @@ from nexus_web.contracts.session import WebSessionInfo, WebSessionStatus
 from nexus_web.host import (
     plan_web_window_session,
 )
+from nexus_web.provider import hooks as provider_hooks
 from nexus_web.provider.codec import ProviderOperationError
 from nexus_web.provider.local_clients import require_provider_client
 from nexus_web.runtime.webui import bridge as bridge_module
+from nexus_web.runtime.webui.action.registry import (
+    WebUIActionDispatchContext,
+    WebUIActionDispatchResult,
+    dispatch_webui_action,
+)
 from nexus_web.runtime.webui.event_dispatch import event_subscription_count, handle_event_request
-from nexus_web.runtime.webui.protocol import WebUIEventRequest
+from nexus_web.runtime.webui.protocol import WebUIActionRequest, WebUIEventRequest
 from nexus_web.runtime.webui.protocol_base import WebUIErrorCode, WebUIProtocolError
 from nexus_web.runtime.webui.resource import ledger as ledger_module
 from qa.tests._webui_tokens import (
@@ -241,10 +247,111 @@ def test_bridge_dispose_allows_recreating_facade(
 
     first = plugin.bridge()
     first.dispose()
+    with pytest.raises(WebOperationError, match="disposed"):
+        first.remove_action("demo.recreated")
     second = plugin.bridge()
 
     assert second is not first
     second.action("demo.recreated", lambda payload, context: {"window_key": context.window_key})
+    with pytest.raises(WebOperationError, match="disposed"):
+        first.remove_action("demo.recreated")
+    first.dispose()
+
+    result = _dispatch_bridge_button(plugin)
+    assert result.response.result == {"window_key": "main"}
+    plugin.dispose()
+
+
+def _dispatch_bridge_button(plugin: nexus_web.WebPlugin) -> WebUIActionDispatchResult:
+    dispatch = WebUIActionDispatchContext(
+        plugin_id=plugin.plugin_id,
+        client_key=plugin.client_key,
+        session_id="session-recreated",
+        document_id="document-recreated",
+        surface_id="surface-recreated",
+        browser_state_key="plugin/default",
+        window_key="main",
+        origin="local_plugin:file:///tmp/index.html",
+    )
+    return dispatch_webui_action(
+        context=dispatch,
+        request=WebUIActionRequest(
+            request_id="request-recreated",
+            session_id=dispatch.session_id,
+            document_id=dispatch.document_id,
+            name="demo.recreated",
+            payload=None,
+        ),
+    )
+
+
+@pytest.mark.parametrize("cleanup_reached_owner", [False, True])
+def test_bridge_stops_work_while_disposal_needs_retry(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest, cleanup_reached_owner: bool
+) -> None:
+    _use_web_app_state(monkeypatch, request)
+    plugin = bind("plugin.app.bridge_retry")
+    bridge = plugin.bridge()
+    calls: list[str] = []
+
+    def old_button(_payload: WebJSONValue, _context: WebBridgeContext) -> WebJSONValue:
+        calls.append("old")
+        return "old"
+
+    bridge.action("demo.recreated", old_button)
+    send = provider_hooks.call_provider_endpoint
+
+    def interrupted(endpoint: provider_hooks.ProviderEndpoint, operation: str, payload: object = ()) -> object:
+        if operation != "bridge_dispose":
+            return send(endpoint, operation, payload)
+        if cleanup_reached_owner:
+            send(endpoint, operation, payload)
+        raise RuntimeError("interrupted cleanup")
+
+    with monkeypatch.context() as failing:
+        failing.setattr(provider_hooks, "call_provider_endpoint", interrupted)
+        with pytest.raises(RuntimeError, match="interrupted cleanup"):
+            bridge.dispose()
+    assert plugin.bridge() is bridge
+    assert _dispatch_bridge_button(plugin).response.error is not None
+    assert calls == []
+    with pytest.raises(WebOperationError) as rejected:
+        bridge.action("demo.delayed", old_button)
+    assert rejected.value.kind is WebErrorKind.NOT_FOUND
+    bridge.dispose()
+    current = plugin.bridge()
+    current.action("demo.recreated", lambda _payload, _context: "current")
+    bridge.dispose()
+    assert _dispatch_bridge_button(plugin).response.result == "current"
+    plugin.dispose()
+
+
+def test_disposed_bridge_rejects_saved_registrations_and_subfacades(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    _use_web_app_state(monkeypatch, request)
+    plugin = bind("plugin.app.bridge_handles")
+    old = plugin.bridge()
+    register_action = cast(Callable[[WebBridgeActionHandler], WebBridgeActionHandler], old.action("demo.saved"))
+    fields: dict[str, nexus_web.WebStateFieldSchema] = {"id": {"type": "string"}}
+    register_state = cast(Callable[[WebStateHandler], WebStateHandler], old.state("plugin.saved", fields=fields))
+    state, event, resource = old.state, old.event, old.resource
+    old.dispose()
+    current = plugin.bridge()
+
+    for operation in (
+        lambda: old.action("demo.direct", lambda payload, _context: payload),
+        lambda: register_action(lambda payload, _context: payload),
+        lambda: register_state(lambda _query, _context: {"item": {"id": "old"}}),
+        lambda: state.invalidate("plugin.saved"),
+        lambda: event.emit("plugin.saved"),
+        lambda: resource.bytes("demo.saved", data=b"old", mime="application/octet-stream"),
+    ):
+        with pytest.raises(WebOperationError, match="disposed") as rejected:
+            operation()
+        assert rejected.value.kind is WebErrorKind.NOT_FOUND
+    current.action("demo.saved", lambda payload, _context: payload)
+    current.state("plugin.saved", lambda _query, _context: {"item": {"id": "current"}}, fields=fields)
     plugin.dispose()
 
 
@@ -532,9 +639,6 @@ def test_bridge_action_accepts_declaration_permission_token(
         return payload
 
     registered = bridge.action("demo.secure", action, permissions=("nexus_web.action.secret",))
-
-    from nexus_web.runtime.webui.action.registry import WebUIActionDispatchContext, dispatch_webui_action
-    from nexus_web.runtime.webui.protocol import WebUIActionRequest
 
     result = dispatch_webui_action(
         context=WebUIActionDispatchContext(
