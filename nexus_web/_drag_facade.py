@@ -37,7 +37,7 @@ def drag_call(plugin: WebPlugin, operation: str, payload: dict[str, object]) -> 
         if result is None and operation == "drag_begin":
             raise RuntimeError("Nexus Web provider did not start the drag.")
         return result
-    except (RuntimeError, TypeError, ValueError, OSError) as exc:
+    except (RuntimeError, TypeError, ValueError, OSError, ArithmeticError, ReferenceError) as exc:
         raise_web_operation_error(exc)
 
 

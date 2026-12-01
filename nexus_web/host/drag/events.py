@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from time import monotonic
 from typing import ClassVar
 
-from ...contracts.errors import ignore_exception
+from ...contracts.errors import RECOVERABLE_EXCEPTIONS, ignore_exception
 from ...runtime.input.blender_window import context_window_pointer
 from ...runtime.input.protocol import WEB_POINTER_BUTTON_LEFT
 from ..draw_loop import boost_web_host_event_pump
@@ -19,6 +19,8 @@ from ..input.pointer.types import PointerSequenceOwner, PointerSequenceOwnerKind
 from ..window.registry import WebHostAreaKey
 from .session import DragSession, drag_store, finish_drag, redraw
 from .targets import target_at
+
+_DRAG_ERRORS = (*RECOVERABLE_EXCEPTIONS, ArithmeticError, ReferenceError)
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,15 +55,36 @@ def dispatch_drag_event(context: object, event: object, *, backend: WebHostEvent
         return {"PASS_THROUGH"}
     if kind not in {"TIMER", "MOUSEMOVE", "INBETWEEN_MOUSEMOVE", "LEFTMOUSE"}:
         return {"RUNNING_MODAL"}
-    if kind in {"MOUSEMOVE", "INBETWEEN_MOUSEMOVE"} and _queue_move(session, event, backend):
-        return {"RUNNING_MODAL"}
-    if kind == "TIMER":
-        _dispatch_timer(session, context, window_pointer, backend)
-        return {"RUNNING_MODAL"}
-    session.pending_window_point = None
-    _update_target(session, backend.area_point_from_event(context, event))
-    if drag_store().active is session:
-        _complete_from_event(session, kind, value)
+    return _dispatch_placement(session, context, event, kind, value, window_pointer, backend)
+
+
+def _dispatch_placement(
+    session: DragSession,
+    context: object,
+    event: object,
+    kind: str,
+    value: str,
+    window_pointer: int,
+    backend: WebHostEventBackend,
+) -> set[str]:
+    store = drag_store()
+    try:
+        if kind in {"MOUSEMOVE", "INBETWEEN_MOUSEMOVE"} and _queue_move(session, event, backend):
+            return {"RUNNING_MODAL"}
+        if kind == "TIMER":
+            _dispatch_timer(session, context, window_pointer, backend)
+        else:
+            session.pending_window_point = None
+            if kind == "LEFTMOUSE" and value == "RELEASE":
+                finish_pointer_press(get_web_host_pointer_state(), button=WEB_POINTER_BUTTON_LEFT)
+            _update_target(session, backend.area_point_from_event(context, event))
+            if store.active is session:
+                _complete_from_event(session, kind, value)
+    except _DRAG_ERRORS as exc:
+        _preview_failed(session, exc)
+    finally:
+        if session.hide_source and kind == "LEFTMOUSE" and value == "PRESS" and store.active is not session:
+            store.settling = (window_pointer, kind)
     return {"RUNNING_MODAL"}
 
 
@@ -93,8 +116,8 @@ def _dispatch_timer(session: DragSession, context: object, window_pointer: int, 
     if session.mode == "release" and _sample_release(
         session, window_pointer, backend.current_pressed_pointer_buttons(context), now
     ):
-        _update_target(session, backend.current_cursor_area_point(context))
         finish_pointer_press(get_web_host_pointer_state(), button=WEB_POINTER_BUTTON_LEFT)
+        _update_target(session, backend.current_cursor_area_point(context))
         finish_drag("dropped")
     else:
         _recover_move(session, context, backend, now)
@@ -151,11 +174,17 @@ def _update_target(session: DragSession, point: WebHostEventAreaPoint | None) ->
         target_at(replace(point, over_blocking_panel=False), session.record) if point is not None else None
     )
     if session.validate_target is not None:
+        validated = False
         try:
             session.feedback = session.validate_target(session.result.target)
-        except (RuntimeError, ValueError, TypeError, ReferenceError) as exc:
-            finish_drag("cancelled", "validation_failed")
+            validated = True
+        except _DRAG_ERRORS as exc:
             ignore_exception("WebDrag", exc, "failed to validate drag target", throttle_key="WebDrag:validation")
+            return
+        finally:
+            if not validated and drag_store().active is session:
+                finish_drag("cancelled", "validation_failed")
+        if drag_store().active is not session:
             return
     if (
         session.result != previous
@@ -174,15 +203,11 @@ def _update_target(session: DragSession, point: WebHostEventAreaPoint | None) ->
 
 
 def _complete_from_event(session: DragSession, kind: str, value: str) -> None:
-    pointer = get_web_host_pointer_state()
-    released = kind == "LEFTMOUSE" and value == "RELEASE"
-    if released:
-        finish_pointer_press(pointer, button=WEB_POINTER_BUTTON_LEFT)
-        if session.mode == "release":
-            finish_drag("dropped")
+    if kind == "LEFTMOUSE" and value == "RELEASE" and session.mode == "release":
+        finish_drag("dropped")
     elif kind == "LEFTMOUSE" and value == "PRESS" and session.mode == "click":
         begin_pointer_sequence(
-            pointer,
+            get_web_host_pointer_state(),
             owner=PointerSequenceOwner(kind=PointerSequenceOwnerKind.CONSUMED),
             button=WEB_POINTER_BUTTON_LEFT,
             click_count=1,
@@ -191,8 +216,6 @@ def _complete_from_event(session: DragSession, kind: str, value: str) -> None:
             web_down_delivered=False,
         )
         if session.validate_target is None or session.feedback is not None and session.feedback.allowed:
-            if session.hide_source and session.record.area_key is not None:
-                drag_store().settling = (session.record.area_key.window_pointer, kind)
             finish_drag("dropped")
 
 
@@ -245,6 +268,11 @@ def draw_drag_preview(area_key: WebHostAreaKey) -> None:
 
             draw_feedback(session.feedback, target.x, target.y, target.window_pointer)
         session.redraw_pending = False
-    except (RuntimeError, ValueError, TypeError) as exc:
+    except _DRAG_ERRORS as exc:
+        _preview_failed(session, exc)
+
+
+def _preview_failed(session: DragSession, exc: Exception) -> None:
+    if drag_store().active is session:
         finish_drag("cancelled", "preview_failed")
-        ignore_exception("WebDrag", exc, "failed to draw drag preview", throttle_key="WebDrag:preview")
+    ignore_exception("WebDrag", exc, "failed to update drag preview", throttle_key="WebDrag:preview")

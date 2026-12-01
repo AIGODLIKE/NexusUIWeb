@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from array import array
 from collections.abc import Callable, Sequence
+from contextlib import ExitStack
 from importlib import import_module
 from typing import Protocol, cast
 
@@ -50,7 +51,8 @@ class DragPreview:
         self._image: _Image | None = self._images.load(str(preview.path), check_existing=False)
         self._texture: object | None = None
         self._preview = preview
-        try:
+        with ExitStack() as rollback:
+            rollback.callback(self.close)
             width, height = self._image.size
             if width <= 0 or height <= 0:
                 raise ValueError("Drag preview image is empty.")
@@ -62,9 +64,7 @@ class DragPreview:
             self._image.update()
             factor = min(preview.size[0] / width, preview.size[1] / height)
             self._size = (width * factor, height * factor)
-        except (RuntimeError, ValueError, TypeError, OSError):
-            self.close()
-            raise
+            rollback.pop_all()
 
     def draw(self, x: float, y: float, window_pointer: int) -> None:
         if self._image is None:
@@ -87,7 +87,10 @@ class DragPreview:
     def close(self) -> None:
         self._texture = None
         if self._image is not None:
-            self._images.remove(self._image)
+            try:
+                self._images.remove(self._image)
+            except ReferenceError:
+                pass  # Blender already removed the owned image.
             self._image = None
 
 

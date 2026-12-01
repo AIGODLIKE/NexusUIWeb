@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from contextlib import ExitStack
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from time import monotonic
@@ -155,38 +156,73 @@ def begin_drag(
     from .targets import target_at
 
     point = _starting_point(record, mode)
-    image = DragPreview(preview)
-    try:
+    result = WebDragState(uuid4().hex, "dragging", None)
+    session = DragSession(
+        client_instance_id,
+        record,
+        cast(Literal["release", "click"], mode),
+        DragPreview(preview),
+        result,
+        validate_target=validate_target,
+    )
+    with ExitStack() as rollback:
+        rollback.callback(_abort_start, store, session)
+        store.active = session
         settlement = blur_all_web_host_input()
         if settlement.pointer_result.failed:
             raise RuntimeError("Could not release the previous Web pointer interaction.")
+        if store.active is not session:
+            raise RuntimeError("The drag ended while releasing the previous pointer interaction.")
         if hide_source:
-            record = get_web_window_registry().set_hidden(record, True)
+            session.record = get_web_window_registry().set_hidden(record, True)
+            session.hide_source = True
             tag_bindable_redraw(area_keys=((area_key.window_pointer, area_key.area_pointer),), force=True)
-        result = WebDragState(uuid4().hex, "dragging", target_at(point, record))
-        feedback = validate_target(result.target) if validate_target is not None else None
-        redraw(result)
-        store.active = DragSession(
-            client_instance_id,
-            record,
-            cast(Literal["release", "click"], mode),
-            image,
-            result,
-            last_move_at=monotonic(),
-            hide_source=hide_source,
-            validate_target=validate_target,
-            feedback=feedback,
-            preview_target=result.target,
-        )
+        session.preview_target = target_at(point, session.record)
+        session.result = replace(result, target=session.preview_target)
+        if validate_target is not None:
+            session.feedback = validate_target(session.result.target)
+            if store.active is not session:
+                raise RuntimeError("The drag ended during target validation.")
+        redraw(session.result)
+        session.last_move_at = monotonic()
         store.results.pop(client_instance_id, None)
-        return result
-    except (RuntimeError, ValueError, TypeError, ReferenceError):
-        try:
-            image.close()
-        finally:
-            if hide_source:
-                get_web_window_registry().set_hidden(record, False)
-        raise
+        rollback.pop_all()
+        return session.result
+
+
+def _abort_start(store: DragStore, session: DragSession) -> None:
+    if store.active is not session:
+        return
+    store.active = None
+    try:
+        if session.hide_source:
+            _restore_source(session.record, refit=False)
+    finally:
+        session.preview.close()
+
+
+def _restore_source(record: WebWindowRecord, *, refit: bool) -> None:
+    from ...backend.viewport.draw import tag_bindable_redraw
+    from ..window.visibility import restore_window
+
+    store = drag_store()
+    active = store.active
+    if active is not None and active.record.session_id == record.session_id:
+        return
+    try:
+        if refit:
+            restore_window(record)
+    finally:
+        registry = get_web_window_registry()
+        current = registry.get(plugin_id=record.plugin_id, window_key=record.window_key)
+        if (
+            store.active is active
+            and current is not None
+            and current.session_id == record.session_id
+            and current.hidden
+        ):
+            registry.set_hidden(current, False)
+            tag_bindable_redraw(area_keys=None, force=True)
 
 
 def redraw(result: WebDragState, *, force: bool = True) -> None:
@@ -205,14 +241,11 @@ def finish_drag(phase: Literal["dropped", "cancelled"], reason: str = "") -> Web
     result = replace(session.result, phase=phase, reason=reason)
     store.active = None
     store.results[session.client_instance_id] = result
-    try:
-        session.preview.close()
-    finally:
-        redraw(replace(result, target=session.preview_target))
+    with ExitStack() as cleanup:
         if phase == "cancelled" and session.hide_source and reason not in {"window_closed", "client_disposed"}:
-            from ..window.visibility import restore_window
-
-            restore_window(session.record)
+            cleanup.callback(_restore_source, session.record, refit=True)
+        cleanup.callback(redraw, replace(result, target=session.preview_target))
+        session.preview.close()
     return result
 
 

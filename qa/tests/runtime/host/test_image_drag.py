@@ -7,7 +7,7 @@ from typing import cast
 
 import pytest
 
-from nexus_web import WebDragFeedback, WebDragPreview, WebDragState, WebDragTarget, web
+from nexus_web import WebDragFeedback, WebDragPreview, WebDragState, WebDragTarget, WebOperationError, bind, web
 from nexus_web.backend.viewport import drag_preview
 from nexus_web.contracts.session import WebSessionRequest
 from nexus_web.host import WebHostAreaKey, WebWindowRegistry, plan_web_window_session, sync_web_host_lifecycle
@@ -95,6 +95,9 @@ class _Harness:
 
 @pytest.fixture
 def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Harness:
+    from nexus_web.backend.viewport import area
+    from nexus_web.host.window import visibility
+
     (tmp_path / "index.html").write_text("<html></html>")
     key = WebHostAreaKey(10, 20)
     plan = plan_web_window_session(
@@ -115,6 +118,7 @@ def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Harness:
     monkeypatch.setattr(session, "drag_store", lambda: store)
     monkeypatch.setattr(events, "drag_store", lambda: store)
     monkeypatch.setattr(session, "get_web_window_registry", lambda: registry)
+    monkeypatch.setattr(visibility, "get_web_window_registry", lambda: registry)
     monkeypatch.setattr(session, "BlenderWebHostEventBackend", lambda: backend)
     monkeypatch.setattr(events, "BlenderWebHostEventBackend", lambda: backend)
     monkeypatch.setattr(session, "redraw", _ignore_result)
@@ -123,6 +127,19 @@ def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Harness:
     monkeypatch.setattr(drag_preview, "current_context", lambda: context)
     monkeypatch.setattr(targets, "target_at", _target_for_point)
     monkeypatch.setattr(events, "target_at", targets.target_at)
+
+    def live_area(*args: object, **kwargs: object) -> object:
+        return object()
+
+    def region_size(**kwargs: object) -> None:
+        return None
+
+    def over_header(event: object) -> bool:
+        return False
+
+    monkeypatch.setattr(area, "find_bindable_area_by_key", live_area)
+    monkeypatch.setattr(area, "current_window_region_size_for_area", region_size)
+    monkeypatch.setattr(drag_preview, "cursor_over_header", over_header)
     pointer = get_web_host_pointer_state()
     begin_pointer_sequence(
         pointer,
@@ -198,12 +215,10 @@ def test_hidden_source_preserves_session_and_restores_without_release_leak(
     monkeypatch: pytest.MonkeyPatch,
     auto_fit: bool,
 ) -> None:
-    from nexus_web.backend.viewport import area, draw
-    from nexus_web.host.window import visibility
+    from nexus_web.backend.viewport import draw
     from nexus_web.host.window.area_lifecycle import visible_web_host_records
 
     registry = session.get_web_window_registry()
-    monkeypatch.setattr(visibility, "get_web_window_registry", lambda: registry)
     restored: list[str] = []
     if auto_fit:
         from nexus_web.host.window import display_scale
@@ -218,22 +233,10 @@ def test_hidden_source_preserves_session_and_restores_without_release_leak(
 
         monkeypatch.setattr(display_scale, "restore_auto_fit_window", fit)
 
-    def live_area(*args: object, **kwargs: object) -> object:
-        return object()
-
     def redraw_all(**kwargs: object) -> bool:
         return True
 
-    def region_size(**kwargs: object) -> None:
-        return None
-
-    def over_header(event: object) -> bool:
-        return False
-
-    monkeypatch.setattr(area, "find_bindable_area_by_key", live_area)
     monkeypatch.setattr(draw, "tag_bindable_redraw", redraw_all)
-    monkeypatch.setattr(area, "current_window_region_size_for_area", region_size)
-    monkeypatch.setattr(drag_preview, "cursor_over_header", over_header)
     started = session.begin_drag(
         client_instance_id="owner",
         plugin_id="drag.plugin",
@@ -464,27 +467,42 @@ def test_cancel_does_not_replay_queued_preview_movement(harness: _Harness, monke
     assert resolutions == []
 
 
+@pytest.mark.parametrize("event", ["draw", "press", "timer", "release", "sampled_release"])
 def test_preview_projection_failure_cancels_and_releases_the_image(
-    harness: _Harness, monkeypatch: pytest.MonkeyPatch
+    harness: _Harness, monkeypatch: pytest.MonkeyPatch, event: str
 ) -> None:
     started = harness.start()
     active = harness.store.active
     assert active is not None and isinstance(active.preview, _Preview)
     errors: list[BaseException] = []
 
-    def failed_projection(_context: object, _event: object) -> None:
+    def failed_projection(*_args: object) -> None:
         raise RuntimeError("Area disappeared during preview projection")
 
     def report(_category: str, exc: BaseException, _message: str, *, throttle_key: str) -> None:
         errors.append(exc)
 
+    if event == "sampled_release":
+        times = iter((1.0, 2.0))
+        monkeypatch.setattr(events, "monotonic", lambda: next(times))
+        harness.backend._pressed_pointer_buttons = 0
+        harness.event("TIMER")
     monkeypatch.setattr(harness.backend, "area_point_from_event", failed_projection)
+    monkeypatch.setattr(harness.backend, "current_cursor_area_point", failed_projection)
     monkeypatch.setattr(events, "ignore_exception", report)
-    harness.event("MOUSEMOVE", x=100.0, y=200.0)
-    events.draw_drag_preview(WebHostAreaKey(10, 20))
+    if event == "draw":
+        harness.event("MOUSEMOVE", x=100.0, y=200.0)
+        events.draw_drag_preview(WebHostAreaKey(10, 20))
+    elif event in {"press", "release"}:
+        harness.event("LEFTMOUSE", event.upper())
+    else:
+        active.last_move_at = 0
+        harness.event("TIMER")
     assert harness.state(started.drag_id).phase == "cancelled"
     assert active.preview.closed and len(errors) == 1
     assert harness.store.active is None
+    if event in {"release", "sampled_release"}:
+        assert not get_web_host_pointer_state().active_presses
 
 
 @pytest.mark.parametrize("refresh_hz", [60.0, 120.0])
@@ -605,6 +623,122 @@ def test_failed_start_restores_source_after_hiding_in_another_editor(
     registry.set_hidden(harness.record, True)
     with pytest.raises(ValueError, match="visible"):
         harness.start("click")
+
+
+class _PluginPlacementError(Exception):
+    pass
+
+
+@pytest.mark.parametrize("failure_at", ["start", "move", "click"])
+@pytest.mark.parametrize("error_type", [ZeroDivisionError, _PluginPlacementError])
+def test_plugin_validation_error_restores_source_and_allows_retry(
+    harness: _Harness,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    failure_at: str,
+    error_type: type[Exception],
+) -> None:
+    from qa.tests.contracts._app_fixtures import _use_web_app_state
+
+    _use_web_app_state(monkeypatch, request)
+    registry = session.get_web_window_registry()
+    previews: list[_Preview] = []
+
+    def load_preview(spec: WebDragPreview) -> _Preview:
+        previews.append(_Preview(spec))
+        return previews[-1]
+
+    monkeypatch.setattr(drag_preview, "DragPreview", load_preview)
+    plugin = bind(harness.record.plugin_id, client_key=harness.record.client_key)
+    fail = failure_at == "start"
+
+    def validate(_target: WebDragTarget | None) -> WebDragFeedback:
+        assert registry.list_records()[0].hidden
+        if fail:
+            raise error_type("invalid placement calculation")
+        return WebDragFeedback(True, "ready")
+
+    def start() -> WebDragState:
+        return plugin.begin_drag(
+            "main", preview=WebDragPreview("preview.png"), mode="click", hide_source=True, validate_target=validate
+        )
+
+    if not fail:
+        first = start()
+        fail = True
+        if failure_at == "move":
+            harness.event("MOUSEMOVE", x=110.0, y=90.0)
+            events.draw_drag_preview(WebHostAreaKey(10, 20))
+        else:
+            harness.event("LEFTMOUSE", "PRESS")
+            assert harness.event("LEFTMOUSE", "RELEASE") == {"RUNNING_MODAL"}
+        cancelled = plugin.drag_state(first.drag_id)
+        assert cancelled is not None and (cancelled.phase, cancelled.reason) == ("cancelled", "validation_failed")
+    else:
+        with pytest.raises(WebOperationError):
+            start()
+    assert registry.list_records()[0].session_id == harness.record.session_id
+    assert not registry.list_records()[0].hidden
+    assert harness.store.active is None and len(previews) == 1 and previews[0].closed
+
+    fail = False
+    second = start()
+    assert second.phase == "dragging" and not previews[1].closed
+    harness.event("LEFTMOUSE", "PRESS")
+    dropped = plugin.drag_state(second.drag_id)
+    assert dropped is not None and dropped.phase == "dropped"
+    assert previews[1].closed and harness.store.active is None
+    plugin.dispose()
+
+
+def test_validation_cannot_start_a_second_drag_or_outlive_its_client(
+    harness: _Harness, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    from qa.tests.contracts._app_fixtures import _use_web_app_state
+
+    _use_web_app_state(monkeypatch, request)
+    plugin = bind(harness.record.plugin_id, client_key=harness.record.client_key)
+    preview = WebDragPreview("preview.png")
+    previews: list[_Preview] = []
+
+    def validate(_target: WebDragTarget | None) -> WebDragFeedback:
+        active = harness.store.active
+        assert active is not None and isinstance(active.preview, _Preview)
+        previews.append(active.preview)
+        with pytest.raises(WebOperationError):
+            plugin.begin_drag("main", preview=preview, mode="click")
+        plugin.dispose()
+        return WebDragFeedback(True)
+
+    with pytest.raises(WebOperationError):
+        plugin.begin_drag("main", preview=preview, mode="click", validate_target=validate)
+    assert len(previews) == 1 and previews[0].closed and harness.store.active is None
+
+
+def test_cancel_restores_visibility_even_if_resizing_the_window_fails(
+    harness: _Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nexus_web.host.window import visibility
+
+    def fail_resize(_record: WebWindowRecord) -> WebWindowRecord:
+        raise RuntimeError("resize failed")
+
+    monkeypatch.setattr(visibility, "_fit_restore", fail_resize)
+    first = session.begin_drag(
+        client_instance_id="owner",
+        plugin_id=harness.record.plugin_id,
+        client_key=harness.record.client_key,
+        window_key="main",
+        preview=WebDragPreview("preview.png"),
+        mode="click",
+        hide_source=True,
+    )
+    with pytest.raises(RuntimeError, match="resize failed"):
+        session.cancel_drag("owner", first.drag_id)
+    assert not session.get_web_window_registry().list_records()[0].hidden
+    second = harness.start("click")
+    assert second.phase == "dragging"
+    session.cancel_drag("owner", second.drag_id)
 
 
 @pytest.mark.parametrize("region_target", (False, True))

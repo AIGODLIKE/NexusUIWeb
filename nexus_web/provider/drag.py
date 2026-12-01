@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from sys import exception
 
 from ..contracts.drag import WebDragFeedback, WebDragPreview, WebDragState, WebDragTarget, WebDragValidator
+from ..contracts.errors import RECOVERABLE_EXCEPTIONS, report_recoverable_exception
 from ..host.drag import session
 from .local_clients import require_provider_client
 from .payload_validation import payload_dict, required_text, required_type
@@ -30,7 +32,8 @@ def _dispatch_drag(operation: str, data: dict[str, object]) -> WebDragState | No
         hidden = data.get("hide_source", False)
         if not isinstance(hidden, bool):
             raise TypeError("hide_source must be boolean.")
-        result = session.begin_drag(
+        client.register_cleanup("image_drag", lambda: session.release_client(instance_id))
+        return session.begin_drag(
             client_instance_id=instance_id,
             plugin_id=client.plugin_id,
             client_key=client.client_key,
@@ -40,8 +43,6 @@ def _dispatch_drag(operation: str, data: dict[str, object]) -> WebDragState | No
             hide_source=hidden,
             validate_target=_validator(validator, instance_id),
         )
-        client.register_cleanup("image_drag", lambda: session.release_client(instance_id))
-        return result
     drag_id = required_text(data, "drag_id")
     if operation == "drag_state":
         return session.drag_state(instance_id, drag_id)
@@ -71,9 +72,22 @@ def _validator(capability: object, instance_id: str) -> WebDragValidator | None:
     require_callback_capability(capability, client_instance_id=instance_id, callback_kind="drag_validate")
 
     def validate(target: WebDragTarget | None) -> WebDragFeedback:
-        result = invoke_callback_capability(
-            capability, target, client_instance_id=instance_id, callback_kind="drag_validate"
-        )
+        returned = False
+        try:
+            result = invoke_callback_capability(
+                capability, target, client_instance_id=instance_id, callback_kind="drag_validate"
+            )
+            returned = True
+        finally:
+            if not returned:
+                error = exception()
+                # Plugin-defined failures cannot cross the provider boundary as
+                # Blender modal errors. Keep their traceback in the framework diagnostics.
+                if isinstance(error, Exception) and not isinstance(
+                    error, (*RECOVERABLE_EXCEPTIONS, ArithmeticError, ReferenceError)
+                ):
+                    report_recoverable_exception("WebDrag", error, "plugin drag target validation failed")
+                    raise RuntimeError("Plugin drag target validation failed.") from error
         if not isinstance(result, WebDragFeedback):
             raise TypeError("Drag validator returned invalid feedback.")
         return result
