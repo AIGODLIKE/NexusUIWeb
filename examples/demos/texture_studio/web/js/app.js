@@ -179,10 +179,9 @@ class PBRGenApp {
             ]
         };
 
-        // Debounce map generation
-        this.debouncedGenerate = Utils.debounce((mapType) => {
-            this.generateMap(mapType, true); // true for 'isTuning'
-        }, 50);
+        this.pendingTuning = new Set();
+        this.tuningWork = null;
+        this.debouncedFlush = Utils.debounce(() => this.flushTuning(), 50);
 
         this.init();
     }
@@ -596,7 +595,7 @@ class PBRGenApp {
                 this.renderer.setSubdivision(defaults.subdivision);
             }
 
-            this.debouncedGenerate(mapType);
+            this.scheduleTuning(mapType);
             Utils.showToast(this.t('params_reset'), 'success');
         }
     }
@@ -632,7 +631,33 @@ class PBRGenApp {
                 }
             }
 
-            this.debouncedGenerate(mapType);
+            this.scheduleTuning(mapType);
+        }
+    }
+
+    scheduleTuning(mapType) {
+        this.pendingTuning.add(mapType);
+        this.debouncedFlush();
+    }
+
+    flushTuning() {
+        if (this.pendingTuning.size && !this.tuningWork) {
+            this.tuningWork = this.generateTunedMaps().finally(() => {
+                this.tuningWork = null;
+            });
+        }
+        return this.tuningWork;
+    }
+
+    async generateTunedMaps() {
+        while (this.pendingTuning.size) {
+            const source = this.sourceImage;
+            const types = [...this.pendingTuning];
+            this.pendingTuning.clear();
+            for (const type of types) {
+                if (this.sourceImage !== source) break;
+                await this.generateMap(type, true);
+            }
         }
     }
 
@@ -646,6 +671,7 @@ class PBRGenApp {
             const canvas = Utils.resizeImage(img, 2048, 2048);
 
             this.sourceImage = canvas;
+            this.pendingTuning.clear();
             this.resetAllTuningParams();
             this.closeTexturePreview();
             for (const mapType of Object.keys(this.maps)) {
@@ -766,13 +792,22 @@ class PBRGenApp {
 
                 batchSuccesses?.add(mapType);
                 if (!isTuning && !batchSuccesses) Utils.showToast(`${this.getMapName(mapType)}${this.t('generate_success')}`, 'success');
+                return;
 
             }
         } catch (err) {
             console.error(`Failed to generate ${mapType}:`, err);
             if (!batchSuccesses) Utils.showToast(`${this.t('generate_fail')}${this.getMapName(mapType)}`, 'error');
         } finally {
+            // Full generation already builds ORM last. Single-map edits share one pending rebuild.
+            if (!batchSuccesses && this.sourceImage === sourceImage && ['ao', 'roughness', 'metallic'].includes(mapType)) {
+                this.scheduleTuning('combined');
+            }
             if (!isTuning && !batchSuccesses) Utils.showLoading(false);
+        }
+        if (this.sourceImage === sourceImage) {
+            this.maps[mapType] = null;
+            this.updateMapCanvas(mapType, null);
         }
     }
 
@@ -857,6 +892,9 @@ class PBRGenApp {
     }
 
     async saveMap(mapType) {
+        const source = this.sourceImage;
+        await this.flushTuning();
+        if (this.sourceImage !== source) return;
         const canvas = this.maps[mapType];
         if (!canvas) {
             Utils.showToast(this.t('generate_first'), 'warning');
