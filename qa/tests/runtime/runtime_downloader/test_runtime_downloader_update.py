@@ -409,9 +409,11 @@ def test_update_check_schema_requires_a_json_integer(tmp_path: Path) -> None:
                 reader(path)
 
 
+@pytest.mark.parametrize("retry_error", [None, model.ErrorCode.NO_PACKAGE, model.ErrorCode.OFFLINE])
 def test_changed_accepted_target_is_rechecked_instead_of_downloaded(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
+    retry_error: model.ErrorCode | None,
 ) -> None:
     monkeypatch.setattr(update_coordinator_module.UpdateCoordinator, "_current_origin", _fixed_online_origin())
     services = _FakeServices()
@@ -455,34 +457,41 @@ def test_changed_accepted_target_is_rechecked_instead_of_downloaded(
     update_job = controller.active_job_id
     assert update_job is not None
     paths = model.job_paths_for(tmp_path / "jobs", update_job)
-    model.write_job_state(
-        paths.state_path,
-        model.JobState(
-            sequence=1,
-            status=model.TaskStatus.ERROR,
-            stage=model.WorkStage.FETCH,
-            source=model.JobSource.ONLINE,
-            artifact_id=target.artifact_id,
-            artifact_url=target.url,
-            local_zip_path=None,
-            downloaded_bytes=0,
-            total_bytes=None,
-            speed_bytes_per_second=0.0,
-            prepared_dir=None,
-            commit_started=False,
-            error_code=model.ErrorCode.TARGET_CHANGED,
-            error_message="target changed",
-        ),
-        durable=True,
+    request = model.read_job_request(paths.request_path)
+    failure = model.JobState(
+        sequence=1,
+        status=model.TaskStatus.ERROR,
+        stage=model.WorkStage.FETCH,
+        source=model.JobSource.ONLINE,
+        artifact_id=target.artifact_id,
+        artifact_url=target.url,
+        local_zip_path=None,
+        downloaded_bytes=0,
+        total_bytes=None,
+        speed_bytes_per_second=0.0,
+        prepared_dir=None,
+        commit_started=False,
+        error_code=model.ErrorCode.TARGET_CHANGED,
+        error_message="target changed",
     )
-    launcher.handles[1].exit_code = 1
+    if retry_error is not None:
+        model.write_job_state(
+            paths.state_path, replace(failure, error_code=retry_error, error_message=retry_error.value), durable=True
+        )
+        launcher.handles[-1].exit_code = 1
+        assert controller._retry_active_job()
+        assert controller.active_job_id == update_job
+        assert model.read_job_request(paths.request_path) == request
+
+    model.write_job_state(paths.state_path, replace(failure, sequence=2), durable=True)
+    launcher.handles[-1].exit_code = 1
 
     controller.pump()
 
     assert controller.active_job_id is None
     assert not paths.job_dir.exists()
-    assert len(launcher.handles) == 3
-    assert read_check_request(launcher.job_dirs[2] / "request.json").source_key == check_request.source_key
+    assert len(launcher.handles) == (3 if retry_error is None else 4)
+    assert read_check_request(launcher.job_dirs[-1] / "request.json").source_key == check_request.source_key
 
 
 def test_compatible_update_keeps_rollback_until_start_confirmation(

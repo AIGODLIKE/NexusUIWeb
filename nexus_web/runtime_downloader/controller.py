@@ -464,7 +464,10 @@ class DownloaderController:
             self.request_download()
             return True
         snapshot = self._job_snapshot(job_id)
-        if snapshot.error_code in (ErrorCode.OFFLINE, ErrorCode.NO_PACKAGE):
+        if (
+            snapshot.error_code in (ErrorCode.OFFLINE, ErrorCode.NO_PACKAGE)
+            and self._jobs.read_request(job_id).purpose is JobPurpose.REPAIR
+        ):
             self.request_download()
             return True
         if snapshot.error_code is ErrorCode.START:
