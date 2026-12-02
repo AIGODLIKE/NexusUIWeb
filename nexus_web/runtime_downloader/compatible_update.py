@@ -9,7 +9,6 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Final, cast
 
-from ..contracts.json import is_object_mapping
 from ..runtime.availability.package.cleanup_snapshot import cleanup_snapshot_count, retire_cleanup_snapshots
 from ..runtime.availability.package.file_lock import SystemFileLock
 from ..runtime.availability.package.file_operations import fsync_directory, fsync_tree
@@ -24,6 +23,9 @@ from ..runtime.availability.package.install_model import (
     UPDATE_PENDING_FILENAME,
     InstallPendingMarker,
     PublicRuntimeInstallError,
+    RepairPointerSnapshot,
+    read_install_pending_marker,
+    read_repair_pointer_snapshot,
     remove_install_pending_marker,
     validate_runtime_install_location,
     write_install_pending_marker,
@@ -318,7 +320,8 @@ def read_compatible_update_marker(layout: PublicRuntimePackageLayout) -> Compati
     if not isinstance(raw, dict):
         raise PublicRuntimeInstallError("compatible update marker must be an object")
     payload = cast(dict[str, object], raw)
-    if frozenset(payload) != _MARKER_KEYS or payload.get("schema_version") != _SCHEMA_VERSION:
+    schema = payload.get("schema_version")
+    if frozenset(payload) != _MARKER_KEYS or type(schema) is not int or schema != _SCHEMA_VERSION:
         raise PublicRuntimeInstallError("compatible update marker fields are invalid")
     transaction_id = payload.get("transaction_id")
     old_package_id = payload.get("old_package_id")
@@ -340,28 +343,24 @@ def _rollback_locked(layout: PublicRuntimePackageLayout, marker: CompatibleUpdat
         return
     if marker.phase == "confirmed":
         raise PublicRuntimeInstallError("a confirmed compatible update cannot be rolled back")
-    _assert_recovery_ownership(layout, marker)
+    _assert_matching_install_marker(layout, marker)
+    transaction_root = rollback_transaction_path(layout, marker.transaction_id)
+    snapshot = _rollback_pointer_snapshot(layout, marker, transaction_root)
     if marker.phase == "rolled_back":
         _cleanup_rolled_back_update(layout, marker)
         return
-    _assert_original_package(layout, marker)
+    if marker.old_package_id is not None and snapshot is None:
+        _assert_original_package(layout, marker.transaction_id, marker.old_package_id)
     _write_marker(layout, replace(marker, phase="rolling_back"))
-    old_version = layout.version_dir(marker.old_package_id) if marker.old_package_id is not None else None
-    transaction_root = rollback_transaction_path(layout, marker.transaction_id)
-    rollback_version = (
-        _rollback_version_path(layout, marker.transaction_id, marker.old_package_id)
-        if marker.old_package_id is not None
-        else None
-    )
     if runtime_package_in_use(layout):
         raise PublicRuntimeInstallError("the runtime is in use and recovery cannot replace it")
-    _restore_old_version(old_version, rollback_version)
-    if not _restore_repair_pointer(layout, transaction_root):
-        if marker.old_package_id is None:
-            layout.current_pointer_path.unlink(missing_ok=True)
-            fsync_directory(layout.root)
-        else:
-            write_current_pointer(layout, marker.old_package_id)
+    if marker.old_package_id is not None:
+        saved = _rollback_version_path(layout, marker.transaction_id, marker.old_package_id)
+        _restore_old_version(layout.version_dir(marker.old_package_id), saved)
+    if snapshot is not None:
+        _restore_repair_pointer(layout, snapshot)
+    elif marker.old_package_id is not None:
+        write_current_pointer(layout, marker.old_package_id)
     if layout.platform_name == "macos":
         from ..runtime.helper.frame_broker_service import restore_frame_broker_service, restore_macos_bridge_files
 
@@ -372,18 +371,7 @@ def _rollback_locked(layout: PublicRuntimePackageLayout, marker: CompatibleUpdat
     _cleanup_rolled_back_update(layout, restored)
 
 
-def _assert_recovery_ownership(layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker) -> None:
-    from ..runtime.availability.package.install_model import read_install_pending_marker
-
-    try:
-        current = read_current_pointer(layout).package_id
-    except (OSError, ValueError):
-        current = None
-        snapshot = rollback_transaction_path(layout, marker.transaction_id) / "pointer-state.json"
-        if marker.old_package_id is not None or (marker.phase != "rolled_back" and not snapshot.is_file()):
-            raise PublicRuntimeInstallError("Recovery cannot prove ownership of the current pointer") from None
-    if not _recovery_current_matches(layout, marker, current):
-        raise PublicRuntimeInstallError("Recovery found a third current runtime; no files were changed")
+def _assert_matching_install_marker(layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker) -> None:
     pending = read_install_pending_marker(layout)
     if pending is not None and (
         pending.transaction_id != marker.transaction_id
@@ -393,25 +381,42 @@ def _assert_recovery_ownership(layout: PublicRuntimePackageLayout, marker: Compa
         raise PublicRuntimeInstallError("Ordinary and startup recovery markers describe different transactions")
 
 
-def _recovery_current_matches(
+def _only_rollback_metadata_remains(
     layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker, current: str | None
 ) -> bool:
     if marker.phase != "rolled_back":
-        return current in {marker.old_package_id, marker.new_package_id}
-    # After candidate removal, repair recovery only retires its owned metadata.
+        return False
+    if marker.old_package_id is not None and current in {None, marker.new_package_id}:
+        return False
+    # Candidate removal precedes snapshot removal. Cleanup can resume even after the snapshot is gone.
     paths = (layout.version_dir(marker.new_package_id), layout.staging_path(marker.transaction_id))
-    return current != marker.new_package_id and (
-        current == marker.old_package_id or not any(path.exists() or path.is_symlink() for path in paths)
+    return not any(path.exists() or path.is_symlink() for path in paths)
+
+
+def _rollback_pointer_snapshot(
+    layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker, root: Path
+) -> RepairPointerSnapshot | None:
+    path = validate_runtime_install_tree_path(layout.current_pointer_path, root=layout.root)
+    try:
+        current = read_current_pointer(layout).package_id
+    except (FileNotFoundError, ValueError):
+        current = None
+    if _only_rollback_metadata_remains(layout, marker, current):
+        return None
+    snapshot = read_repair_pointer_snapshot(
+        root, platform_name=layout.platform_name, old_package_id=marker.old_package_id
     )
+    if marker.phase in {"old_stashed", "switched", "rolling_back"} and current == marker.new_package_id:
+        return snapshot
+    original_matches = snapshot.matches(path) if snapshot is not None else current == marker.old_package_id
+    if original_matches:
+        return snapshot
+    raise PublicRuntimeInstallError("Recovery found a third current runtime; no files were changed")
 
 
-def _assert_original_package(layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker) -> None:
-    transaction = rollback_transaction_path(layout, marker.transaction_id)
-    if marker.old_package_id is None or (transaction / "pointer-state.json").is_file():
-        # Repair restores the exact previous state, which may already be damaged.
-        return
-    old = layout.version_dir(marker.old_package_id)
-    saved = _rollback_version_path(layout, marker.transaction_id, marker.old_package_id)
+def _assert_original_package(layout: PublicRuntimePackageLayout, transaction_id: str, package_id: str) -> None:
+    old = layout.version_dir(package_id)
+    saved = _rollback_version_path(layout, transaction_id, package_id)
     if old.exists() and saved.exists():
         raise PublicRuntimeInstallError("Old runtime exists both in versions and rollback storage")
     candidate = saved if saved.is_dir() else old
@@ -434,16 +439,15 @@ def _cleanup_rolled_back_update(layout: PublicRuntimePackageLayout, marker: Comp
     _remove_marker(layout)
 
 
-def _restore_old_version(old_version: Path | None, rollback_version: Path | None) -> None:
-    if old_version is not None and rollback_version is not None:
-        if rollback_version.is_dir() and not rollback_version.is_symlink():
-            if old_version.exists() or old_version.is_symlink():
-                raise PublicRuntimeInstallError("old runtime exists both in versions and rollback storage")
-            rollback_version.rename(old_version)
-            fsync_directory(old_version.parent)
-            fsync_directory(rollback_version.parent)
-        if not old_version.is_dir() or old_version.is_symlink():
-            raise PublicRuntimeInstallError("compatible update rollback cannot find the old runtime package")
+def _restore_old_version(old_version: Path, rollback_version: Path) -> None:
+    if rollback_version.is_dir() and not rollback_version.is_symlink():
+        if old_version.exists() or old_version.is_symlink():
+            raise PublicRuntimeInstallError("old runtime exists both in versions and rollback storage")
+        rollback_version.rename(old_version)
+        fsync_directory(old_version.parent)
+        fsync_directory(rollback_version.parent)
+    if not old_version.is_dir() or old_version.is_symlink():
+        raise PublicRuntimeInstallError("compatible update rollback cannot find the old runtime package")
 
 
 def _snapshot_repair_pointer(layout: PublicRuntimePackageLayout, root: Path) -> None:
@@ -457,25 +461,18 @@ def _snapshot_repair_pointer(layout: PublicRuntimePackageLayout, root: Path) -> 
     write_json_text_atomic(root / "pointer-state.json", json.dumps({"existed": exists}), durable=True)
 
 
-def _restore_repair_pointer(layout: PublicRuntimePackageLayout, root: Path) -> bool:
+def _restore_repair_pointer(layout: PublicRuntimePackageLayout, snapshot: RepairPointerSnapshot) -> None:
     from ..runtime.helper.frame_broker_service import _replace_service_file
 
-    state = root / "pointer-state.json"
-    if not state.is_file():
-        return False
-    value: object = json.loads(state.read_text())
-    if not is_object_mapping(value) or set(value) != {"existed"} or type(value["existed"]) is not bool:
-        raise PublicRuntimeInstallError("Mac repair pointer snapshot is invalid")
-    if value["existed"]:
-        _replace_service_file(root / "current-pointer.json", layout.current_pointer_path)
+    if snapshot.saved_file is not None:
+        _replace_service_file(snapshot.saved_file, layout.current_pointer_path)
     else:
         layout.current_pointer_path.unlink(missing_ok=True)
         fsync_directory(layout.root)
-    return True
 
 
 def _confirm_locked(layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker) -> None:
-    _assert_recovery_ownership(layout, marker)
+    _assert_matching_install_marker(layout, marker)
     confirmed = marker if marker.phase == "confirmed" else replace(marker, phase="confirmed")
     if marker.phase != "confirmed":
         _write_marker(layout, confirmed)
@@ -646,5 +643,5 @@ def _validate_marker_identities(
     if old_package_id is None:
         if platform_name != "macos":
             raise PublicRuntimeInstallError("compatible update marker identities are invalid")
-    elif not isinstance(old_package_id, str):
+    elif not isinstance(old_package_id, str) or old_package_id == new_package_id:
         raise PublicRuntimeInstallError("compatible update marker identities are invalid")

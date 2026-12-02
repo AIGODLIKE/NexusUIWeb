@@ -187,6 +187,27 @@ def _prepare_local(
     )
 
 
+def _interrupt_mac_repair(
+    layout: public_runtime.PublicRuntimePackageLayout, archive: Path, job_id: str
+) -> PreparedRuntimePackage:
+    class Interrupted(BaseException):
+        pass
+
+    def stop() -> None:
+        raise Interrupted()
+
+    prepared = _prepare_local(layout, archive, job_id=job_id)
+    with pytest.raises(Interrupted):
+        run_install_stage(
+            layout=layout,
+            prepared=prepared,
+            transaction_id=job_id,
+            confirm_start=True,
+            hooks=replace(_install_hooks(), report_commit_started=stop),
+        )
+    return prepared
+
+
 def _prepare_online(
     layout: public_runtime.PublicRuntimePackageLayout,
     zip_path: Path,
@@ -912,6 +933,72 @@ def test_failed_or_interrupted_compatible_update_restores_previous_runtime(
     assert recover_pending_compatible_update(layout).value == "none"
 
 
+def test_interrupted_mac_repair_can_reinstall_the_same_archive(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(downloader_install_module, "_verify_macos_codesign", _accept_codesign)
+    layout = _layout(monkeypatch, tmp_path)
+    archive = _macos_zip(tmp_path / "local")
+    original = _prepare_local(layout, archive, job_id="1111111111111111")
+    run_install_stage(layout=layout, prepared=original, transaction_id="1111111111111111", hooks=_install_hooks())
+    layout.version_dir(original.package_id).rename(tmp_path / "missing-version")
+    previous = layout.current_pointer_path.read_bytes()
+
+    interrupted = _interrupt_mac_repair(layout, archive, "2222222222222222")
+    assert recover_pending_compatible_update(layout) is compatible_update_module.CompatibleUpdateRecovery.ROLLED_BACK
+    assert layout.current_pointer_path.read_bytes() == previous
+    assert not interrupted.staging_path.exists()
+    retry_id = "3333333333333333"
+    retry = _prepare_local(layout, archive, job_id=retry_id)
+    run_install_stage(
+        layout=layout, prepared=retry, transaction_id=retry_id, confirm_start=True, hooks=_install_hooks()
+    )
+    assert confirm_compatible_update(layout, transaction_id=retry_id)
+    resolution = public_runtime.resolve_current_runtime_package(layout)
+    assert resolution.package_id == retry.package_id and resolution.status.value == "available"
+    assert tuple(layout.versions_dir.iterdir()) == (layout.version_dir(retry.package_id),)
+    assert not (layout.root / "rollback").exists()
+    assert not compatible_update_pending(layout)
+
+
+@pytest.mark.parametrize("replacement", ("other_version", "same_id_changed_record", "invalid", "removed"))
+def test_mac_repair_preserves_a_changed_pointer(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, replacement: str
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    public_runtime.atomic_write_json(
+        layout.current_pointer_path, {"schema_version": 1, "package_id": "missing-version"}
+    )
+    original = layout.current_pointer_path.read_bytes()
+    job_id = "2222222222222222"
+    interrupted = _interrupt_mac_repair(layout, _macos_zip(tmp_path / "local"), job_id)
+    marker = compatible_update_module.read_compatible_update_marker(layout)
+    assert marker is not None and marker.phase == "prepared"
+    pending = layout.install_pending_path.read_bytes()
+    if replacement == "other_version":
+        public_runtime.atomic_write_json(
+            layout.current_pointer_path, {"schema_version": 1, "package_id": "different-version"}
+        )
+    elif replacement == "same_id_changed_record":
+        layout.current_pointer_path.write_bytes(original + b" ")
+    elif replacement == "invalid":
+        layout.current_pointer_path.write_bytes(b"changed and unreadable")
+    else:
+        layout.current_pointer_path.unlink()
+    changed = layout.current_pointer_path.read_bytes() if layout.current_pointer_path.exists() else None
+
+    with pytest.raises(compatible_update_module.PublicRuntimeInstallError, match="third current"):
+        recover_pending_compatible_update(layout)
+
+    assert compatible_update_module.read_compatible_update_marker(layout) == marker
+    assert layout.install_pending_path.read_bytes() == pending
+    assert interrupted.staging_path.is_dir()
+    snapshot = compatible_update_module.rollback_transaction_path(layout, job_id)
+    assert (snapshot / "current-pointer.json").read_bytes() == original
+    if changed is None:
+        assert not layout.current_pointer_path.exists()
+    else:
+        assert layout.current_pointer_path.read_bytes() == changed
+
+
 def test_missing_origin_record_does_not_break_runtime_availability(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -1355,6 +1442,23 @@ def test_usage_lease_never_confirms_an_unfinished_startup(
     with pytest.raises(compatible_update_module.PublicRuntimeInstallError, match="explicit startup"):
         recover_pending_compatible_update(layout)
     assert (layout.root / "update_pending.json").read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    "field,value", (("old_package_id", "candidate"), ("schema_version", True), ("schema_version", 1.0))
+)
+def test_inconsistent_recovery_marker_is_rejected(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, field: str, value: str | bool | float
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    marker = compatible_update_module.CompatibleUpdateMarker("2222222222222222", "original", "candidate", "rolled_back")
+    compatible_update_module._write_marker(layout, marker)
+    path = layout.root / compatible_update_module.UPDATE_PENDING_FILENAME
+    payload = json.loads(path.read_text())
+    payload[field] = value
+    path.write_text(json.dumps(payload))
+    with pytest.raises(compatible_update_module.PublicRuntimeInstallError):
+        compatible_update_module.read_compatible_update_marker(layout)
 
 
 def test_rollback_refuses_a_third_current_target_before_mutating(

@@ -15,6 +15,7 @@ from .file_operations import filesystem_path, fsync_directory
 from .public_runtime import (
     PublicRuntimePackageLayout,
     atomic_write_json,
+    read_runtime_pointer_file,
     validate_runtime_install_id,
     validate_runtime_package_id,
 )
@@ -63,6 +64,63 @@ class InstallPendingMarker:
     previous_package_id: str | None
     new_package_id: str
     phase: InstallPendingPhase
+
+
+@dataclass(frozen=True, slots=True)
+class RepairPointerSnapshot:
+    """The exact file, or recorded absence, from before a Mac repair."""
+
+    saved_file: Path | None
+
+    def matches(self, current: Path) -> bool:
+        if self.saved_file is None:
+            return not current.exists()
+        return current.is_file() and current.read_bytes() == self.saved_file.read_bytes()
+
+
+def read_repair_pointer_snapshot(
+    root: Path, *, platform_name: str, old_package_id: str | None
+) -> RepairPointerSnapshot | None:
+    """Read pre-switch repair evidence while accepting ordinary updates without a snapshot."""
+    try:
+        snapshot = _load_repair_pointer_snapshot(root)
+        if snapshot is None:
+            # Mac repairs save the service before writing the pointer snapshot and switch marker.
+            if (
+                old_package_id is None
+                or (root / "frame_broker_state.json").exists()
+                or (root / "bridge-files.json").exists()
+            ):
+                raise ValueError("missing pre-repair pointer evidence")
+            return None
+        if platform_name != "macos":
+            raise ValueError("unexpected Mac repair snapshot")
+        if old_package_id is not None:
+            saved = snapshot.saved_file
+            if saved is None or read_runtime_pointer_file(saved).package_id != old_package_id:
+                raise ValueError("saved pointer does not select the recorded original package")
+        return snapshot
+    except (OSError, ValueError, RecursionError, PublicRuntimeInstallError) as exc:
+        raise PublicRuntimeInstallError(f"Mac repair pointer snapshot is invalid: {exc}", path=root) from exc
+
+
+def _load_repair_pointer_snapshot(root: Path) -> RepairPointerSnapshot | None:
+    state = root / "pointer-state.json"
+    saved = root / "current-pointer.json"
+    if state.is_symlink() or saved.is_symlink():
+        raise ValueError("snapshot path is a link")
+    if not state.exists() and not saved.exists():
+        return None
+    if not state.is_file():
+        raise ValueError("missing snapshot state")
+    value: object = json.loads(state.read_text(encoding="utf-8"), object_pairs_hook=_install_pending_pairs)
+    if not is_object_mapping(value) or set(value) != {"existed"} or type(value["existed"]) is not bool:
+        raise ValueError("invalid existence flag")
+    if value["existed"] and saved.is_file():
+        return RepairPointerSnapshot(saved)
+    if not value["existed"] and not saved.exists():
+        return RepairPointerSnapshot(None)
+    raise ValueError("saved file disagrees with the existence flag")
 
 
 def validate_runtime_install_location(layout: PublicRuntimePackageLayout, package_id: str) -> None:

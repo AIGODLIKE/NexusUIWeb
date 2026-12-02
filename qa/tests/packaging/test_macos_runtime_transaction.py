@@ -499,6 +499,37 @@ def test_rollback_cleanup_crash_does_not_rewrite_restored_pointer(
         assert environment.layout.current_pointer_path.read_bytes() == pointer
 
 
+@pytest.mark.parametrize("recorded_rollback", (False, True))
+def test_repair_resumes_after_restoring_a_dangling_pointer(
+    environment: _Environment, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, recorded_rollback: bool
+) -> None:
+    layout = environment.layout
+    layout.version_dir(environment.old_id).rename(tmp_path / "missing-version")
+    write_marker = updates._write_marker
+
+    def interrupt(layout: public_runtime.PublicRuntimePackageLayout, marker: updates.CompatibleUpdateMarker) -> None:
+        if marker.phase == "rolled_back":
+            if recorded_rollback:
+                write_marker(layout, marker)
+            raise _PowerLoss()
+        write_marker(layout, marker)
+
+    def fail(phase: str) -> None:
+        if phase == "service_activated":
+            raise OSError("installation failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(updates, "_write_marker", interrupt)
+        with pytest.raises(_PowerLoss):
+            environment.publish(fail)
+    assert layout.current_pointer_path.read_bytes() == environment.pointer
+    assert updates.recover_pending_compatible_update(layout) is updates.CompatibleUpdateRecovery.ROLLED_BACK
+    assert layout.current_pointer_path.read_bytes() == environment.pointer
+    assert not any(layout.versions_dir.iterdir())
+    assert environment.agent.read_bytes() == environment.old_agent
+    assert not updates.compatible_update_pending(layout)
+
+
 def test_staged_validation_rejects_before_moving_original(
     environment: _Environment, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -583,8 +614,38 @@ def test_cleanup_error_after_marker_removal_does_not_restore_old_runtime(
     assert updates.recover_pending_compatible_update(environment.layout) is updates.CompatibleUpdateRecovery.CONFIRMED
 
 
-@pytest.mark.parametrize("existed", (0, 1))
-def test_corrupt_pointer_snapshot_is_not_treated_as_a_boolean(environment: _Environment, existed: int) -> None:
+def test_mac_repair_keeps_a_rewritten_record_for_the_same_installed_version(
+    environment: _Environment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    layout = environment.layout
+    original_write = updates._write_marker
+
+    def interrupt(layout: public_runtime.PublicRuntimePackageLayout, marker: updates.CompatibleUpdateMarker) -> None:
+        original_write(layout, marker)
+        if marker.phase == "prepared":
+            raise _PowerLoss()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(updates, "_write_marker", interrupt)
+        with pytest.raises(_PowerLoss):
+            environment.publish()
+    marker = updates.read_compatible_update_marker(layout)
+    assert marker is not None and marker.old_package_id == environment.old_id
+    public_runtime.write_current_pointer(layout, environment.old_id, written_at_unix_ms=7)
+    rewritten = layout.current_pointer_path.read_bytes()
+    with pytest.raises(PublicRuntimeInstallError, match="third current"):
+        updates.recover_pending_compatible_update(layout)
+    assert layout.current_pointer_path.read_bytes() == rewritten
+    assert updates.read_compatible_update_marker(layout) == marker
+    assert layout.staging_path(marker.transaction_id).is_dir()
+
+
+@pytest.mark.parametrize(
+    "damage", ("zero", "one", "missing_state", "missing_copy", "wrong_package", "false_absence", "missing_pair")
+)
+def test_incomplete_or_invalid_pointer_snapshot_preserves_the_pending_switch(
+    environment: _Environment, damage: str
+) -> None:
     def crash(phase: str) -> None:
         if phase == "service_activated":
             raise _PowerLoss()
@@ -594,11 +655,26 @@ def test_corrupt_pointer_snapshot_is_not_treated_as_a_boolean(environment: _Envi
     marker = updates.read_compatible_update_marker(environment.layout)
     assert marker is not None
     snapshot = updates.rollback_transaction_path(environment.layout, marker.transaction_id)
-    (snapshot / "pointer-state.json").write_text(json.dumps({"existed": existed}))
+    state = snapshot / "pointer-state.json"
+    if damage == "missing_state":
+        state.unlink()
+    elif damage == "wrong_package":
+        public_runtime.atomic_write_json(
+            snapshot / "current-pointer.json", public_runtime.current_pointer_payload("other")
+        )
+    elif damage in {"missing_copy", "false_absence", "missing_pair"}:
+        (snapshot / "current-pointer.json").unlink()
+        if damage == "false_absence":
+            state.write_text(json.dumps({"existed": False}))
+        elif damage == "missing_pair":
+            state.unlink()
+    else:
+        state.write_text(json.dumps({"existed": int(damage == "one")}))
     pointer = environment.layout.current_pointer_path.read_bytes()
     with pytest.raises(PublicRuntimeInstallError, match="snapshot is invalid"):
         updates.recover_pending_compatible_update(environment.layout)
     assert environment.layout.current_pointer_path.read_bytes() == pointer
+    assert updates.read_compatible_update_marker(environment.layout) == marker
     assert snapshot.exists()
 
 

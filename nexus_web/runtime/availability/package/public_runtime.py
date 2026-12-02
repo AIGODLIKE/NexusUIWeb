@@ -239,7 +239,12 @@ def atomic_write_json(path: Path, payload: Mapping[str, JSONValue]) -> None:
 def read_current_pointer(layout: PublicRuntimePackageLayout) -> RuntimePackagePointer:
     """Read and validate the current pointer payload."""
 
-    path = layout.current_pointer_path
+    return read_runtime_pointer_file(layout.current_pointer_path)
+
+
+def read_runtime_pointer_file(path: Path) -> RuntimePackagePointer:
+    """Read a live or saved runtime pointer using the same format checks."""
+
     if not path.is_file():
         path.lstat()  # Preserve FileNotFoundError only for an absent entry.
         raise RuntimePackagePointerError("current.json 不是普通文件。")
