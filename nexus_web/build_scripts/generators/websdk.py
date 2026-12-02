@@ -116,6 +116,7 @@ def _generated_takeover_source(spec: _TakeoverSpec) -> str:
     source = _replace_once(source, _TAKEOVER_DATA_MARKER, data_core, path=path)
     if spec.filename == "nexus-file-input-takeover.js":
         source = _replace_once(source, _FILE_FILTER_MARKER, _read_source(_FRAGMENT_ROOT / "file-filter.js"), path=path)
+        source = _replace_once(source, "__NEXUS_RECEIPT_ITEM_LIMIT__", str(_MAX_ITEM_IDS_PER_RECORD), path=path)
     return _require_fully_rendered(source, path=path)
 
 

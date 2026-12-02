@@ -156,6 +156,7 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
 
       function buildResource() {
         const resource = {};
+        if (options.reportImport) { resource.reportImport = options.reportImport; }
         if (options.bridge !== 'no-pick-files') {
           resource.pickFiles = function (args) {
             pickFilesCalls.push(args);
@@ -309,13 +310,15 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
     // preserves order.
     async function multipleFlagControlsInjectedCount() {
       const twoFiles = {
+        importId: 'pick.single',
         files: [
-          { resourceRef: { resourceId: 'a' }, name: 'a.bin', mime: 'application/octet-stream' },
-          { resourceRef: { resourceId: 'b' }, name: 'b.bin', mime: 'application/octet-stream' }
+          { itemId: 'item-a', resourceRef: { resourceId: 'a' }, name: 'a.bin', mime: 'application/octet-stream' },
+          { itemId: 'item-b', resourceRef: { resourceId: 'b' }, name: 'b.bin', mime: 'application/octet-stream' }
         ]
       };
 
-      const single = createEnv({ pickFilesResult: twoFiles });
+      const receipts = [];
+      const single = createEnv({ pickFilesResult: twoFiles, reportImport(records) { receipts.push(...records); } });
       single.install();
       const singleInput = single.makeInput('file');
       singleInput.click();
@@ -323,6 +326,9 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       assert.strictEqual(singleInput.files.length, 1, 'non-multiple input keeps only the first file');
       assert.strictEqual(single.arrayBufferCalls.length, 1, 'non-multiple input reads only the kept file');
       assert.strictEqual(singleInput.files[0].name, 'a.bin');
+      assert.ok(receipts.every(r => r.importId === twoFiles.importId && r.traceId === twoFiles.importId));
+      assert.ok(receipts.every(r => r.receipt === 'released' && r.ok === true));
+      assert.deepStrictEqual(receipts.flatMap(r => r.itemIds).sort(), ['item-a', 'item-b']);
 
       const many = createEnv({ pickFilesResult: twoFiles });
       many.install();
@@ -387,10 +393,13 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
     // When input.files assignment is rejected there is no own-property fallback:
     // the selection cancels and records file_input_assign_failed.
     async function rejectedFilesAssignmentCancels() {
+      const receipts = [];
       const env = createEnv({
         pickFilesResult: {
-          files: [{ resourceRef: { resourceId: 'res-1' }, name: 'photo.png', mime: 'image/png' }]
+          importId: 'pick.assign',
+          files: [{ itemId: 'photo', resourceRef: { resourceId: 'res-1' }, name: 'photo.png', mime: 'image/png' }]
         },
+        reportImport(records) { receipts.push(...records); throw new Error('bridge unavailable'); },
         arrayBuffer: () => Uint8Array.from([1, 2, 3]).buffer
       });
       env.install();
@@ -399,12 +408,102 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       await settle();
       assert.strictEqual(env.arrayBufferCalls.length, 1, 'bytes are read before the failed assignment');
       assert.strictEqual(input.files, null, 'a rejected assignment must not shadow input.files');
+      assert.deepStrictEqual(receipts.map(r => [r.receipt, r.itemIds]), [['released', ['photo']]]);
       assert.deepStrictEqual(input.dispatched, [{ type: 'cancel', bubbles: true, composed: false }], 'a failed assignment cancels the selection');
       const store = global.__nexusHostMessageDiagnostics;
       assert.ok(
         store.messages.some((message) => message.kind === 'file_input_assign_failed'),
         'a rejected assignment must record a file_input_assign_failed diagnostic'
       );
+    }
+
+    async function partialReadsKeepSuccessfulFilesAndReleaseEachItem() {
+      const receipts = [];
+      let finishRead;
+      const files = ['slow', 'reject', 'throw', 'empty', 'ready'].map(id => ({
+        itemId: id, name: id, resourceRef: {resourceId: id}
+      }));
+      const env = createEnv({
+        pickFilesResult: {operationId: 'op', result: {importId: 'batch', files}},
+        arrayBuffer(ref) {
+          if (ref.resourceId === 'slow') { return new Promise(resolve => { finishRead = resolve; }); }
+          if (ref.resourceId === 'reject') { return Promise.reject(new Error('read rejected')); }
+          if (ref.resourceId === 'throw') { throw new Error('read threw'); }
+          if (ref.resourceId === 'ready') { return Uint8Array.of(42).buffer; }
+          return new ArrayBuffer(0);
+        },
+        reportImport(records) { receipts.push(...records); return Promise.reject(new Error('offline')); }
+      });
+      env.install();
+      const input = env.makeInput('file', { multiple: true });
+      input.click();
+      await settle();
+      const ids = (kind) => receipts.filter(r => r.receipt === kind).flatMap(r => r.itemIds).sort();
+      assert.deepStrictEqual(ids('failed'), ['empty', 'reject', 'throw']);
+      assert.deepStrictEqual(ids('released'), ['ready'], 'only the slow file may still occupy storage');
+      assert.deepStrictEqual(input.events, []);
+      finishRead(Uint8Array.of(17).buffer);
+      await settle();
+      assert.deepStrictEqual(input.events, ['input', 'change']);
+      assert.deepStrictEqual(input.files.map(file => file.name), ['slow', 'ready']);
+      assert.deepStrictEqual(ids('released'), ['ready', 'slow']);
+      assert.deepStrictEqual(ids('failed'), ['empty', 'reject', 'throw']);
+      assert.ok(receipts.every(r => r.importId === 'batch' && r.ok === (r.receipt === 'released')));
+    }
+
+    async function skippedItemsAreReleasedWhileTheKeptFileIsPending() {
+      const files = Array.from({length: 514}, (_, i) => ({itemId: String(i), resourceRef: {resourceId: String(i)}}));
+      const receipts = [];
+      let finishRead, acknowledge;
+      const env = createEnv({
+        pickFilesResult: {importId: 'single', files},
+        arrayBuffer() { return new Promise(resolve => { finishRead = resolve; }); },
+        reportImport(records) {
+          receipts.push(...records);
+          if (receipts.length === 1) { return new Promise(resolve => { acknowledge = resolve; }); }
+        }
+      });
+      env.install();
+      const input = env.makeInput('file');
+      input.click(); await settle();
+      assert.strictEqual(receipts.length, 1);
+      assert.ok(receipts[0].itemIds.length > 0 && !receipts[0].itemIds.includes('0'));
+      finishRead(Uint8Array.of(42).buffer); await settle();
+      assert.deepStrictEqual(input.events, ['input', 'change'], 'the page must not wait for a receipt');
+      acknowledge(); await settle();
+      assert.ok(receipts.every(r => r.receipt === 'released' && r.itemIds.length <= 256));
+      assert.deepStrictEqual(receipts.flatMap(r => r.itemIds).sort(), files.map(f => f.itemId).sort());
+      assert.strictEqual(env.arrayBufferCalls.length, 1);
+    }
+
+    async function newerSelectionWinsAndBothPicksReleaseTheirOwnItems() {
+      for (const cancelSecond of [false, true]) {
+        let picks = 0, finishRead;
+        const receipts = [];
+        const env = createEnv({
+          pickFilesResult() {
+            const id = String(++picks);
+            if (picks === 2 && cancelSecond) { return {cancelled: true}; }
+            return {importId: 'pick-' + id, files: [{name: id, itemId: id, resourceRef: {resourceId: id}}]};
+          },
+          arrayBuffer(ref) {
+            if (ref.resourceId === '1') { return new Promise(resolve => { finishRead = resolve; }); }
+            return Uint8Array.of(2).buffer;
+          },
+          reportImport(records) { receipts.push(...records); }
+        });
+        env.install();
+        const input = env.makeInput('file');
+        input.click(); await settle();
+        input.click(); await settle();
+        finishRead(Uint8Array.of(1).buffer); await settle();
+        assert.deepStrictEqual(input.files.map(f => f.name), [cancelSecond ? '1' : '2']);
+        assert.deepStrictEqual(input.events, cancelSecond ? ['cancel', 'input', 'change'] : ['input', 'change']);
+        const released = receipts.map(r => [r.importId, r.receipt, r.itemIds]);
+        const expected = [['pick-1', 'released', ['1']]];
+        if (!cancelSecond) { expected.unshift(['pick-2', 'released', ['2']]); }
+        assert.deepStrictEqual(released, expected);
+      }
     }
 
     // 5. A real operation envelope ({operationId, result:{files}}) is unwrapped
@@ -508,6 +607,9 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       await cancelledOrEmptyPickInjectsNothing();
       await zeroByteReadIsDroppedAndCancels();
       await rejectedFilesAssignmentCancels();
+      await partialReadsKeepSuccessfulFilesAndReleaseEachItem();
+      await skippedItemsAreReleasedWhileTheKeptFileIsPending();
+      await newerSelectionWinsAndBothPicksReleaseTheirOwnItems();
       await realEnvelopeIsUnwrappedBeforeInjection();
       await unavailableBridgeIsANoOp();
       await repeatedInstallIsIdempotent();

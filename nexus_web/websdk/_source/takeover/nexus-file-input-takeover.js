@@ -29,9 +29,8 @@
  * - Copy into the page resource root and load with a same-origin relative
  *   `<script>` tag. This never attaches to
  *   `webui.resource` (that stays nexus-resource-kit.js's job) and never
- *   subscribes to external files -- it only reads
- *   `acquireNexusWebUI().resource.pickFiles` / `.arrayBuffer`, so it does not
- *   contend with a page that already owns the import-event subscription.
+ *   subscribes to external files. It uses the resource bridge to pick and
+ *   read files, then releases its own import items when receipts are available.
  * - No blob: URLs or network use; injected File bytes come straight from the
  *   resource bridge, so this stays within the page CSP.
  */
@@ -45,8 +44,11 @@
   if (root.__nexusFileInputTakeoverInstalled) { return; }
   root.__nexusFileInputTakeoverInstalled = true;
 
-  var VERSION = '0.1.0';
+  var VERSION = '0.1.1';
   var READ_CONCURRENCY = 4;
+  var RECEIPT_ITEM_LIMIT = __NEXUS_RECEIPT_ITEM_LIMIT__;
+  var nextPick = 0;
+  var latestSelection = new WeakMap();
   var enabled = true;
 
   /* @include takeover-bridge-core */
@@ -73,21 +75,40 @@
     return root.Promise.all(lanes).then(function () { return results; });
   }
 
-  function readFilesToNative(resourceOps, files) {
-    if (typeof root.File !== 'function') { return root.Promise.resolve([]); }
-    return throttledMap(files, READ_CONCURRENCY, function (item) {
-      if (!item || !item.resourceRef) { return null; }
-      return resourceOps.arrayBuffer(item.resourceRef).then(function (buffer) {
-        var bytes = toBytes(buffer);
-        // A resource that read back as zero bytes (or a non-ArrayBuffer the
-        // bridge should never return) is not a usable file; drop it rather than
-        // inject an empty File the page would fail to decode.
-        if (!bytes.length) { recordDiagnostic('file_input_empty_read', null); return null; }
-        return new root.File([bytes], item.name || 'file', {
-          type: item.mime || 'application/octet-stream'
-        });
-      }, function (error) { recordDiagnostic('file_input_read_failed', error); return null; });
-    }).then(function (list) { return list.filter(function (file) { return file; }); });
+  async function readFile(resourceOps, item) {
+    if (!item || !item.resourceRef || typeof root.File !== 'function') { return null; }
+    try {
+      var bytes = toBytes(await resourceOps.arrayBuffer(item.resourceRef));
+      if (!bytes.length) { recordDiagnostic('file_input_empty_read', null); return null; }
+      return new root.File([bytes], item.name || 'file', { type: item.mime || 'application/octet-stream' });
+    } catch (error) { recordDiagnostic('file_input_read_failed', error); return null; }
+  }
+
+  // Each pick owns its receipt queue. Only completed or skipped items enter it.
+  // Keep one report in flight; a slow or failed report never holds up the input.
+  function createItemReporter(resourceOps, importId) {
+    if (!importId || typeof resourceOps.reportImport !== 'function') { return function () {}; }
+    var released = [];
+    var failed = [];
+    var scheduled = false;
+    async function flush() {
+      while (released.length || failed.length) {
+        var ok = released.length > 0;
+        var ids = (ok ? released : failed).splice(0, RECEIPT_ITEM_LIMIT);
+        try {
+          await resourceOps.reportImport([{
+            importId: importId, traceId: importId, itemIds: ids,
+            receipt: ok ? 'released' : 'failed', ok: ok, error: ok ? null : 'file_input_read_failed'
+          }]);
+        } catch (error) { recordDiagnostic('file_input_receipt_failed', error); }
+      }
+      scheduled = false;
+    }
+    return function (item, ok) {
+      if (!item || !item.itemId) { return; }
+      (ok ? released : failed).push(item.itemId);
+      if (!scheduled) { scheduled = true; root.Promise.resolve().then(flush); }
+    };
   }
 
   // input.files is set via a DataTransfer's FileList -- the documented, spec-
@@ -102,6 +123,7 @@
       try { transfer.items.add(file); } catch (error) { /* one bad file must not abort the batch */ }
     });
     try {
+      if (!transfer.files.length) { return false; }
       input.files = transfer.files;
       return true;
     } catch (error) {
@@ -126,7 +148,7 @@
 
   function fireCancel(input) { fireEvent(input, 'cancel'); }
 
-  function takeover(input) {
+  async function takeover(input) {
     var resourceOps = resourceBridge();
     if (!resourceOps) {
       // No bridge (the resource wire is absent, e.g. outside a Nexus Web
@@ -136,33 +158,49 @@
       recordDiagnostic('file_input_bridge_unavailable', null);
       return;
     }
-    var accept = (input.getAttribute && input.getAttribute('accept')) || '';
+    var accept = input.getAttribute('accept');
     var multiple = !!input.multiple;
-    root.Promise.resolve(resourceOps.pickFiles({ filterGlob: globFromAccept(accept), initialPath: null }))
-      .then(unwrapOperation)
-      .then(function (result) {
-        if (!result || result.cancelled) { fireCancel(input); return null; }
-        var files = Array.isArray(result.files) ? result.files : [];
-        if (!multiple && files.length > 1) { files = files.slice(0, 1); }
-        if (!files.length) { fireCancel(input); return null; }
-        return readFilesToNative(resourceOps, files).then(function (nativeFiles) {
-          if (!nativeFiles.length || !assignFiles(input, nativeFiles)) { fireCancel(input); return; }
-          // 'input' then 'change' mirrors a real user file selection so page
-          // handlers listening for either see the populated files list.
-          fireEvent(input, 'input');
-          fireEvent(input, 'change');
-        });
-      }, function (error) {
-        recordDiagnostic('file_input_pick_failed', error);
-        fireCancel(input);
-      })
-      .then(null, function (error) { recordDiagnostic('file_input_takeover_failed', error); });
+    var pick = ++nextPick;
+    var result;
+    try {
+      result = unwrapOperation(await resourceOps.pickFiles({ filterGlob: globFromAccept(accept), initialPath: null }));
+    } catch (error) { recordDiagnostic('file_input_pick_failed', error); }
+    var files = result && !result.cancelled && Array.isArray(result.files) ? result.files : [];
+    var superseded = latestSelection.get(input) > pick;
+    if (!files.length) {
+      if (!superseded) { fireCancel(input); }
+      return;
+    }
+    var report = createItemReporter(resourceOps, result.importId);
+    if (superseded) {
+      files.forEach(function (item) { report(item, true); });
+      return;
+    }
+    latestSelection.set(input, pick);
+    var selected = multiple ? files : files.slice(0, 1);
+    files.slice(selected.length).forEach(function (item) { report(item, true); });
+    var nativeFiles = await throttledMap(selected, READ_CONCURRENCY, async function (item) {
+      if (latestSelection.get(input) !== pick) { report(item, true); return null; }
+      var file = await readFile(resourceOps, item);
+      report(item, !!file);
+      return file;
+    });
+    // A newer selection may have completed on this input while its old bytes were in flight.
+    if (latestSelection.get(input) !== pick) { return; }
+    nativeFiles = nativeFiles.filter(Boolean);
+    if (!nativeFiles.length || !assignFiles(input, nativeFiles)) { fireCancel(input); return; }
+    fireEvent(input, 'input');
+    fireEvent(input, 'change');
+  }
+
+  function activate(input) {
+    takeover(input).catch(function (error) { recordDiagnostic('file_input_takeover_failed', error); });
   }
 
   var nativeClick = InputProto.click;
   InputProto.click = function () {
     if (enabled && this && this.type === 'file') {
-      if (!this.matches(':disabled')) { takeover(this); }
+      if (!this.matches(':disabled')) { activate(this); }
       return;
     }
     return nativeClick.apply(this, arguments);
@@ -176,7 +214,7 @@
     // menu-dismiss listeners, ...) still run. We replace only the file-open
     // default action, not the whole click.
     event.preventDefault();
-    takeover(target);
+    activate(target);
   }, true);
 
   root.NexusFileInputTakeover = {
