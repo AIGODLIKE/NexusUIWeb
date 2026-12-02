@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import json
 import os
 import re
@@ -22,7 +23,13 @@ import aiohttp
 from aiohttp import web
 
 from .credentials import CredentialStoreError, delete_api_key, read_api_key, replace_api_key
-from .local_paths import SESSION_TOKEN_ENV, SESSION_TOKEN_HEADER, nexus_agent_local_paths
+from .local_paths import (
+    BRIDGE_PORT_BUSY_EXIT_CODE,
+    BRIDGE_READY_LINE,
+    SESSION_TOKEN_ENV,
+    SESSION_TOKEN_HEADER,
+    nexus_agent_local_paths,
+)
 
 if TYPE_CHECKING:
     from mcp import ClientSession
@@ -99,7 +106,21 @@ def main() -> None:
         asyncio.run(verify_environment(sys.argv[2]))
         return
     _start_stdin_lifetime_watch()
-    web.run_app(create_app(), host=HOST, port=PORT, print=None, handler_cancellation=True)
+    on_listening = _report_listening if sys.argv[1:] == ["--notify-ready"] else None
+    try:
+        web.run_app(create_app(), host=HOST, port=PORT, print=on_listening, handler_cancellation=True)
+    except OSError as exc:
+        if exc.errno != errno.EADDRINUSE:
+            raise
+        print(exc, file=sys.stderr)
+        raise SystemExit(BRIDGE_PORT_BUSY_EXIT_CODE) from exc
+
+
+def _report_listening(_banner: str) -> None:
+    # aiohttp invokes its startup banner only after every site has bound successfully.
+    sys.stdout.buffer.write(BRIDGE_READY_LINE)
+    sys.stdout.buffer.flush()
+    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
 
 
 async def verify_environment(expected_version: str) -> None:
@@ -134,11 +155,14 @@ def _start_stdin_lifetime_watch() -> None:
 
     if sys.stdin is None:
         return
+    stdin_fd = sys.stdin.fileno()
 
     def _watch() -> None:
         try:
-            sys.stdin.buffer.read()
-        except (OSError, ValueError):
+            # A buffered read holds stdin's lock across a startup failure and can abort interpreter shutdown.
+            while os.read(stdin_fd, 4096):
+                pass
+        except OSError:
             pass
         signal.raise_signal(signal.SIGTERM)
 

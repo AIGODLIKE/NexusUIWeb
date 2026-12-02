@@ -17,6 +17,9 @@ _DEMO_DIRECTORY_PARTS = ("examples", "nexus_agent")
 
 SESSION_TOKEN_ENV = "NEXUS_AGENT_SESSION_TOKEN"
 SESSION_TOKEN_HEADER = "X-Nexus-Agent-Session"
+# Report a bind conflict to the launcher even if the port is free again when it polls.
+BRIDGE_PORT_BUSY_EXIT_CODE = 75
+BRIDGE_READY_LINE = b"nexus-agent-ready\n"
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +133,8 @@ def environment_preparation_running(paths: _NexusAgentLocalPaths) -> bool:
 
 
 __all__ = [
+    "BRIDGE_PORT_BUSY_EXIT_CODE",
+    "BRIDGE_READY_LINE",
     "SESSION_TOKEN_ENV",
     "SESSION_TOKEN_HEADER",
     "environment_preparation_lock",

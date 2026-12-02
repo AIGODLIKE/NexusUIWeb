@@ -3,7 +3,6 @@
 
   const HEALTH_URL = "http://127.0.0.1:37621/api/health";
   const APP_SCRIPT_URL = "./assets/app.js";
-  const SESSION_STATE_KEY = "plugin.nexus_agent.session";
   const PREPARE_ACTION = "plugin.nexus_agent.prepare";
   const STATUS_ACTION = "plugin.nexus_agent.status";
   const SESSION_HEADER = "X-Nexus-Agent-Session";
@@ -95,9 +94,7 @@
       return;
     }
     const token = item.token;
-    if (typeof token === "string") {
-      sessionToken = token;
-    }
+    sessionToken = typeof token === "string" ? token : "";
     const phase = item.phase;
     const messageKey = item.messageKey;
     startupInfo = {
@@ -148,11 +145,6 @@
       if (candidate) {
         try {
           await candidate.ready();
-          await candidate.state.subscribe(SESSION_STATE_KEY, {}, (snapshot) => {
-            // Once the app opens, explicit status replies own reconnection.
-            // A delayed subscription snapshot must not restore an old token.
-            if (!loadingApp) applyStartupInfo(snapshot);
-          });
           void candidate.state.subscribe("plugin.i18n", {}, (snapshot) => {
             const item = snapshot?.item || {};
             i18nMessages = item.messages || Object.create(null);
@@ -173,20 +165,21 @@
     return false;
   }
 
-  async function bridgeCall(action) {
+  async function bridgeCall(action, params = {}) {
     if (!webui?.action || typeof webui.action.call !== "function") {
       throw new Error("WebUI action bridge is unavailable.");
     }
-    return webui.action.call(action, {}, { timeoutMs: 5000 });
+    return webui.action.call(action, params, { timeoutMs: 5000 });
   }
 
-  async function refreshStatus() {
-    const snapshot = await bridgeCall(STATUS_ACTION);
+  async function refreshStatus(retryConnection = false) {
+    const snapshot = await bridgeCall(STATUS_ACTION, { retryConnection });
     applyStartupInfo(snapshot);
   }
 
   async function bridgeReady() {
-    if (!sessionToken) {
+    const token = sessionToken;
+    if (!token) {
       return false;
     }
     const controller = new AbortController();
@@ -195,7 +188,7 @@
       const response = await fetch(HEALTH_URL, {
         cache: "no-store",
         headers: {
-          [SESSION_HEADER]: sessionToken,
+          [SESSION_HEADER]: token,
         },
         signal: controller.signal,
       });
@@ -203,8 +196,11 @@
         return false;
       }
       const payload = await response.json();
+      if (token !== sessionToken || startupInfo.phase !== "starting" || payload.bridge !== "running") {
+        return false;
+      }
       currentVersion = String(payload.aiohttpVersion ?? "");
-      return payload.bridge === "running";
+      return true;
     } catch {
       return false;
     } finally {
@@ -228,11 +224,12 @@
       Object.defineProperty(window, "__NEXUS_AGENT_ENVIRONMENT__", {
         value: Object.freeze({
           async beforeServiceRequest() {
-            await refreshStatus();
+            await refreshStatus(true);
             const deadline = performance.now() + BRIDGE_START_TIMEOUT_MS;
             while (startupInfo.phase === "starting" && performance.now() < deadline) {
               if (await bridgeReady()) return;
               await delay(STATUS_INTERVAL_MS);
+              await refreshStatus();
             }
             throw new Error(t(startupInfo.phase === "starting" ? "startup.timeout" : startupInfo.messageKey));
           },
@@ -271,7 +268,8 @@
           return;
         }
         if (startupInfo.phase === "error") {
-          showError(startupInfo.messageKey, { repair: startupInfo.messageKey !== "startup.offline" });
+          const retryConnection = ["startup.offline", "startup.portBusy"].includes(startupInfo.messageKey);
+          showError(startupInfo.messageKey, { repair: !retryConnection });
           return;
         }
         if (startupInfo.phase === "preparing") {
@@ -320,7 +318,7 @@
       return;
     }
     try {
-      await refreshStatus();
+      await refreshStatus(true);
     } catch {
       showError("startup.timeout", { repair: false });
       return;

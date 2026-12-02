@@ -25,8 +25,9 @@ def configure(bridge: DemoWebUIBridgeLike) -> None:
         return service.request_environment_prepare()
 
     def status(payload: object, context: object) -> dict[str, object]:
-        del payload, context
-        return {**service.startup_snapshot(), "token": service.current_session_token() or ""}
+        del context
+        retry = isinstance(payload, dict) and payload.get("retryConnection") is True
+        return {**service.startup_snapshot(retry_connection=retry), "token": service.current_session_token() or ""}
 
     bridge.state(
         _SESSION_STATE_KEY,
