@@ -79,10 +79,9 @@ _PACKAGE_FILES = frozenset(
         _WEB + "identity/runtime.py",
         _WEB + "cef/packaging/licenses/NEXUS_UI_WEB_NOTICE.txt",
         _BUILD + "_shared/runtime_licenses.py",
-        _BUILD + "_shared/template_source.py",
     }
 )
-_PACKAGE_DRIVERS = ("package_runtime.py", "package_text.py", "runtime_zip.py", "runtime_components.py")
+_PACKAGE_DRIVERS = ("package_runtime.py", "runtime_zip.py", "runtime_components.py")
 _PRIVATE_CHECKS = tuple(
     "发布维护/" + name
     for name in (
@@ -338,8 +337,6 @@ def _is_package_input(platform: RuntimePlatform, path: str) -> bool:
         return True
     if path in {platform_build + name for name in _PACKAGE_DRIVERS}:
         return True
-    if path.startswith(platform_build + "templates/runtime_installer."):
-        return True
     return platform == "windows" and (
         path in _RESOLVER_LICENSES
         or path == _WEB + "cef/packaging/windows/runtime_components.json"
@@ -361,6 +358,7 @@ def _is_verification_input(platform: RuntimePlatform, path: str) -> bool:
         or platform == "windows"
         and path
         in {
+            _BUILD + "_shared/template_source.py",
             "qa/fixtures/windows_frame_token_claim_race.cpp",
             "qa/fixtures/windows_vk_state.cpp",
             "qa/fixtures/windows_cursor_lease.cpp",
@@ -484,8 +482,10 @@ def input_files(
 
 
 # The issued macOS 0.2.17 / Windows 0.2.15 proofs include the complete packager
-# sources. Only type annotations and historical notice verification changed
-# between these exact input sets. Actual fingerprints remain part of each proof.
+# sources (only type annotations and historical notice verification changed),
+# and macOS 0.2.20 / Windows 0.2.18 predate removing offline standalone
+# installer templates and text helpers from online runtime ZIP package inputs.
+# Actual fingerprints remain part of each proof.
 def package_inputs_match(recorded: str, current: str) -> bool:
     return recorded == current or (recorded, current) in {
         (
@@ -495,6 +495,14 @@ def package_inputs_match(recorded: str, current: str) -> bool:
         (
             "5fffe7b39c1babf1077067c1123aadec97f9d908bc34b58398954fe61a390678",
             "7ab61f86d79cf6f811540b335ce483f8852f232c57ff1adfc8807d6b07f21860",
+        ),
+        (
+            "e93713764ecc9f2f081061c71b2538ddef84f5e8aa57a06c48378912186cd92b",
+            "0380cbc5b97e433b8ce714b98a0f545abbc647132ad1fc09e87bc298bcf06419",
+        ),
+        (
+            "7eda21788b65ed8526a2101b7f55f7a1b98dfeecb4e2640bf626403e79183964",
+            "0f2e230d10436fe06dc16b8f49942e4c2f8b97cc9ce12e72ec3e1d0e91d418fa",
         ),
     }
 

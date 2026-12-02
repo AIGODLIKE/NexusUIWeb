@@ -570,3 +570,32 @@ def test_current_bridge_artifacts_are_not_runtime_package_materials(source_tree:
     assert before.native == after.native
     assert before.package == after.package
     assert runtime_inputs.freeze_runtime_inputs(source_tree, "macos", target="bridge").native != before.native
+
+
+@pytest.mark.parametrize("platform", ["macos", "windows"])
+@pytest.mark.parametrize(
+    "changed",
+    [
+        "nexus_web/build_scripts/macos/package_text.py",
+        "nexus_web/build_scripts/macos/templates/runtime_installer.command",
+        "nexus_web/build_scripts/macos/templates/runtime_installer.py.in",
+        "nexus_web/build_scripts/windows/package_text.py",
+        "nexus_web/build_scripts/windows/templates/runtime_installer.bat",
+        "nexus_web/build_scripts/windows/templates/runtime_installer.ps1",
+        "nexus_web/build_scripts/_shared/template_source.py",
+    ],
+)
+def test_standalone_installer_assets_are_not_runtime_package_materials(
+    source_tree: Path, platform: runtime_inputs.RuntimePlatform, changed: str
+) -> None:
+    before = runtime_inputs.freeze_runtime_inputs(source_tree, platform)
+    path = source_tree / changed
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("updated standalone installer asset\n", encoding="utf-8")
+    after = runtime_inputs.freeze_runtime_inputs(source_tree, platform)
+    assert before.native == after.native
+    assert before.package == after.package
+    expected_verification_changed = (
+        platform == "windows" and changed == "nexus_web/build_scripts/_shared/template_source.py"
+    )
+    assert (before.verification != after.verification) == expected_verification_changed

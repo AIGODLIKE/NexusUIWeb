@@ -5,8 +5,10 @@ import hashlib
 import json
 import os
 import plistlib
+import re
 import secrets
 import shutil
+import subprocess
 import sys
 from contextlib import suppress
 from datetime import datetime, timezone
@@ -29,6 +31,15 @@ SCHEMA_VERSION = 1
 ROLLBACK_MARGIN_BYTES = 128 * 1024 * 1024
 PACKAGE_PREFIX = "nexus-web-ui-runtime-macos-arm64-"
 IGNORABLE_VERSION_METADATA_FILES = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
+USAGE_DIR_NAME = "usage"
+LEASE_LOCK_SUFFIX = ".lock"
+TRANSACTION_LOCK_NAME = "transaction.lock"
+UPDATE_PENDING_FILENAME = "update_pending.json"
+INSTALL_PENDING_FILENAME = "install_pending.json"
+HELPER_STATE_FILE = "helper-state.json"
+PROCESS_TOKEN_ARG_PREFIX = "--nexus-web-ui-process-token="
+IN_USE_MESSAGE = "运行组件正在使用中，或无法安全确认使用状态；请关闭正在使用运行组件的程序后重试。"
+PENDING_TRANSACTION_MESSAGE = "检测到未完成的运行组件安装或更新事务，请先恢复或完成后再重试。"
 
 
 def fail(message: str) -> None:
@@ -43,6 +54,218 @@ def user_root() -> Path:
 
 def runtime_root() -> Path:
     return user_root() / "runtime" / "packages" / "macos-arm64" / "v1"
+
+
+def runtime_data_root() -> Path:
+    override = os.environ.get("NEXUS_WEB_UI_DATA_DIR")
+    base = Path(override).expanduser() if override else user_root()
+    return base / "runtime_data" / "v1"
+
+
+def is_json_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def file_lock_held(path: Path) -> bool:
+    flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        try:
+            return False
+        finally:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    except OSError:
+        return True
+    finally:
+        os.close(fd)
+
+
+def acquire_exclusive_lock(path: Path, *, root: Path) -> int:
+    validate_tree_path(path, root=root)
+    flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags, 0o600)
+    except OSError:
+        fail(IN_USE_MESSAGE)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        os.close(fd)
+        fail(IN_USE_MESSAGE)
+    return fd
+
+
+def release_exclusive_lock(fd: int) -> None:
+    try:
+        with suppress(OSError):
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
+def pending_transaction_exists(root: Path) -> bool:
+    for name in (UPDATE_PENDING_FILENAME, INSTALL_PENDING_FILENAME):
+        marker = root / name
+        if marker.is_symlink() or marker.exists():
+            return True
+    return False
+
+
+def package_dir_leases_in_use(package_dir: Path) -> bool:
+    if package_dir.name in IGNORABLE_VERSION_METADATA_FILES and not package_dir.is_symlink() and package_dir.is_file():
+        return False
+    if package_dir.is_symlink() or not package_dir.is_dir():
+        return True
+    try:
+        entries = sorted(package_dir.iterdir(), key=lambda path: path.name)
+    except OSError:
+        return True
+    return any(entry.suffix == LEASE_LOCK_SUFFIX and file_lock_held(entry) for entry in entries)
+
+
+def usage_leases_in_use(root: Path) -> bool:
+    usage_root = root / USAGE_DIR_NAME
+    if not usage_root.exists() and not usage_root.is_symlink():
+        return False
+    if usage_root.is_symlink() or not usage_root.is_dir():
+        return True
+    validate_tree_path(usage_root, root=root)
+    try:
+        package_dirs = sorted(usage_root.iterdir(), key=lambda path: path.name)
+    except OSError:
+        return True
+    return any(package_dir_leases_in_use(package_dir) for package_dir in package_dirs)
+
+
+def parse_legacy_helper_state(raw: object) -> tuple[int, str, str] | None:
+    if not isinstance(raw, dict):
+        return None
+    runtime_id = raw.get("runtime_id")
+    process_token = raw.get("process_token")
+    helper_pid = raw.get("helper_pid")
+    helper_pgid = raw.get("helper_process_group")
+    host_pid = raw.get("host_pid")
+    executable = raw.get("executable")
+    if not isinstance(runtime_id, str) or not isinstance(executable, str):
+        return None
+    if not isinstance(process_token, str) or not process_token or not executable:
+        return None
+    if not is_json_int(helper_pid) or not is_json_int(host_pid) or helper_pid <= 0:
+        return None
+    if helper_pgid is not None and not is_json_int(helper_pgid):
+        return None
+    return helper_pid, executable, process_token
+
+
+def read_legacy_helper_state(state_path: Path) -> tuple[bool, tuple[int, str, str] | None]:
+    if state_path.is_symlink():
+        return True, None
+    try:
+        text = state_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return False, None
+    except OSError:
+        return True, None
+    try:
+        raw = json.loads(text)
+    except (ValueError, RecursionError):
+        return False, None
+    return False, parse_legacy_helper_state(raw)
+
+
+def pid_alive_status(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def command_matches_helper(command: str, executable: str, process_token: str) -> bool:
+    command_text = command.lstrip()
+    candidates = (executable, f'"{executable}"', f"'{executable}'")
+    starts_with_exec = any(
+        command_text == candidate
+        or (command_text.startswith(candidate) and command_text[len(candidate) : len(candidate) + 1].isspace())
+        for candidate in candidates
+    )
+    if not starts_with_exec:
+        return False
+    token_arg = f"{PROCESS_TOKEN_ARG_PREFIX}{process_token}"
+    return re.search(rf"(?<!\S){re.escape(token_arg)}(?!\S)", command) is not None
+
+
+def legacy_process_is_alive(pid: int, executable: str, process_token: str) -> bool:
+    if not pid_alive_status(pid):
+        return False
+    try:
+        completed = subprocess.run(
+            ("ps", "-ww", "-p", str(pid), "-o", "command="),
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=1.0,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    command = completed.stdout.strip()
+    if completed.returncode != 0 or not command:
+        return pid_alive_status(pid)
+    return command_matches_helper(command, executable, process_token)
+
+
+def legacy_helper_tree_in_use(base: Path) -> bool:
+    walk_failed = False
+
+    def on_walk_error(exc: OSError) -> None:
+        nonlocal walk_failed
+        if not isinstance(exc, FileNotFoundError):
+            walk_failed = True
+
+    for current_root, dir_names, file_names in os.walk(base, followlinks=False, onerror=on_walk_error):
+        if walk_failed:
+            return True
+        current_path = Path(current_root)
+        dir_names[:] = sorted(name for name in dir_names if not (current_path / name).is_symlink())
+        if current_path.name != "state" or HELPER_STATE_FILE not in file_names:
+            continue
+        if "helpers" not in current_path.relative_to(base).parts[:-1]:
+            continue
+        unreadable, state = read_legacy_helper_state(current_path / HELPER_STATE_FILE)
+        if unreadable or (state is not None and legacy_process_is_alive(*state)):
+            return True
+    return walk_failed
+
+
+def legacy_helper_in_use() -> bool:
+    data_root = runtime_data_root()
+    for folder in ("runtimes", "processes"):
+        base = data_root / folder
+        if not base.exists() and not base.is_symlink():
+            continue
+        if base.is_symlink() or not base.is_dir() or legacy_helper_tree_in_use(base):
+            return True
+    return False
+
+
+def ensure_runtime_not_in_use(root: Path) -> None:
+    if usage_leases_in_use(root) or legacy_helper_in_use():
+        fail(IN_USE_MESSAGE)
+    if pending_transaction_exists(root):
+        fail(PENDING_TRANSACTION_MESSAGE)
 
 def validate_runtime_source(app: Path) -> None:
     if app.name != APP_NAME or not app.is_dir():
@@ -138,7 +361,7 @@ def validate_identity(app: Path) -> None:
 def directory_size_bytes(root: Path) -> int:
     total = 0
     for path in root.rglob("*"):
-        if path.is_file():
+        if not path.is_symlink() and path.is_file():
             total += path.stat().st_size
     return total
 
@@ -321,6 +544,7 @@ def install_runtime(source_app: Path) -> Path:
     root = runtime_root()
     versions_dir = root / "versions"
     staging_dir = root / "staging"
+    tx_lock_path = root / TRANSACTION_LOCK_NAME
     lock_path = root / "install.lock"
     package_id_value = package_id()
     install_id_value = install_id()
@@ -334,10 +558,12 @@ def install_runtime(source_app: Path) -> Path:
     validate_tree_path(staging_path, root=root)
     validate_tree_path(version_dir, root=root)
 
-    with lock_path.open("a+", encoding="utf-8") as lock_handle:
-        fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
+    tx_lock_fd = acquire_exclusive_lock(tx_lock_path, root=root)
+    try:
+        lock_fd = acquire_exclusive_lock(lock_path, root=root)
         version_published = False
         try:
+            ensure_runtime_not_in_use(root)
             current_package_id = available_current_package_id(root)
             if current_package_id is not None:
                 remove_inactive_runtime_versions(root, versions_dir, versions_dir / current_package_id)
@@ -375,7 +601,9 @@ def install_runtime(source_app: Path) -> Path:
                 remove_unpublished_version_dir(root, version_dir, package_id_value)
             if staging_path.exists():
                 shutil.rmtree(staging_path)
-            fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
+            release_exclusive_lock(lock_fd)
+    finally:
+        release_exclusive_lock(tx_lock_fd)
     return version_app
 
 

@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $ProductName = "Nexus UI Web"
 $RuntimeDirName = "nexus_web_ui_runtime"
@@ -12,6 +12,14 @@ $RequiredEntries = __REQUIRED_ENTRIES__
 $HashCheckEntries = __HASH_CHECK_ENTRIES__
 $SchemaVersion = 1
 $RollbackMarginBytes = 128 * 1024 * 1024
+$UsageDirName = "usage"
+$TransactionLockName = "transaction.lock"
+$UpdatePendingFileName = "update_pending.json"
+$InstallPendingFileName = "install_pending.json"
+$HelperStateFileName = "helper-state.json"
+$ProcessTokenArgPrefix = "--nexus-web-ui-process-token="
+$InUseMessage = "运行组件正在使用中，或无法安全确认使用状态；请关闭正在使用运行组件的程序后重试。"
+$PendingTransactionMessage = "检测到未完成的运行组件安装或更新事务，请先恢复或完成后再重试。"
 $ScriptPath = $env:NEXUS_RUNTIME_INSTALLER
 $ScriptDir = Split-Path -Parent $ScriptPath
 $RuntimeSrc = Join-Path $ScriptDir $RuntimeDirName
@@ -35,6 +43,203 @@ function User-Root() {
 
 function Runtime-Root() {
     return (Join-Path (User-Root) "runtime\packages\windows-x64\v1")
+}
+
+function Runtime-DataRoot() {
+    $override = [Environment]::GetEnvironmentVariable("NEXUS_WEB_UI_DATA_DIR")
+    $base = if (-not [string]::IsNullOrWhiteSpace($override)) { [System.IO.Path]::GetFullPath($override) } else { User-Root }
+    return (Join-Path $base "runtime_data\v1")
+}
+
+function Test-IsReparsePoint($Item) {
+    return (($Item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+}
+
+function Test-JsonInt($Value) {
+    return ($Value -is [int] -or $Value -is [long])
+}
+
+function Get-PathItemOrNull([string]$Path) {
+    try {
+        return (Get-Item -LiteralPath $Path -Force -ErrorAction Stop)
+    } catch [System.Management.Automation.ItemNotFoundException] {
+        return $null
+    }
+}
+
+function Open-ExclusiveLock([string]$Path, [string]$Root) {
+    Assert-SafeRuntimePath $Path $Root
+    try {
+        $existing = Get-PathItemOrNull $Path
+        if (($null -ne $existing) -and ((Test-IsReparsePoint $existing) -or $existing.PSIsContainer)) {
+            Fail $InUseMessage
+        }
+        $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::ReadWrite)
+    } catch { Fail $InUseMessage }
+    try {
+        $stream.Lock(0, 1)
+        return $stream
+    } catch {
+        $stream.Dispose()
+        Fail $InUseMessage
+    }
+}
+
+function Close-ExclusiveLock($Stream) {
+    if ($null -eq $Stream) { return }
+    try {
+        try { $Stream.Unlock(0, 1) } catch { }
+    } finally {
+        $Stream.Dispose()
+    }
+}
+
+function Test-FileLockHeld([string]$Path) {
+    try {
+        $item = Get-PathItemOrNull $Path
+        if ($null -eq $item) { return $false }
+        if ((Test-IsReparsePoint $item) -or $item.PSIsContainer) { return $true }
+        $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::ReadWrite)
+        try {
+            $stream.Lock(0, 1)
+            try { return $false } finally { $stream.Unlock(0, 1) }
+        } finally { $stream.Dispose() }
+    } catch [System.IO.FileNotFoundException] {
+        return $false
+    } catch {
+        return $true
+    }
+}
+
+function Test-PendingTransactionExists([string]$Root) {
+    foreach ($name in @($UpdatePendingFileName, $InstallPendingFileName)) {
+        try {
+            if ($null -ne (Get-PathItemOrNull (Join-Path $Root $name))) { return $true }
+        } catch { return $true }
+    }
+    return $false
+}
+
+function Test-UsageLeasesInUse([string]$Root) {
+    $usageRoot = Join-Path $Root $UsageDirName
+    try {
+        $usageItem = Get-PathItemOrNull $usageRoot
+        if ($null -eq $usageItem) { return $false }
+        if ((Test-IsReparsePoint $usageItem) -or (-not $usageItem.PSIsContainer)) { return $true }
+        Assert-SafeRuntimePath $usageRoot $Root
+        $packageDirs = @(Get-ChildItem -LiteralPath $usageRoot -Force -ErrorAction Stop)
+    } catch { return $true }
+    foreach ($packageDir in $packageDirs) {
+        if ((@(".DS_Store", "Thumbs.db", "desktop.ini") -contains $packageDir.Name) -and (-not (Test-IsReparsePoint $packageDir)) -and (-not $packageDir.PSIsContainer)) {
+            continue
+        }
+        if ((Test-IsReparsePoint $packageDir) -or (-not $packageDir.PSIsContainer)) { return $true }
+        try {
+            $entries = @(Get-ChildItem -LiteralPath $packageDir.FullName -Force -ErrorAction Stop)
+        } catch { return $true }
+        foreach ($entry in $entries) {
+            if ($entry.Extension.Equals(".lock", [System.StringComparison]::OrdinalIgnoreCase) -and (Test-FileLockHeld $entry.FullName)) {
+                return $true
+            }
+        }
+    }
+    return $false
+}
+
+function Read-LegacyHelperState([string]$StatePath) {
+    try {
+        $text = [System.IO.File]::ReadAllText($StatePath, [System.Text.Encoding]::UTF8)
+    } catch [System.IO.FileNotFoundException] {
+        return $null
+    }
+    try { $raw = $text | ConvertFrom-Json -ErrorAction Stop } catch { return $null }
+    if ($null -eq $raw) { return $null }
+    $props = $raw.PSObject.Properties
+    $vals = @{}
+    foreach ($k in @("runtime_id", "process_token", "helper_pid", "helper_process_group", "host_pid", "executable")) {
+        $vals[$k] = if ($null -ne $props[$k]) { $props[$k].Value } else { $null }
+    }
+    if (-not ($vals["runtime_id"] -is [string]) -or -not ($vals["executable"] -is [string])) { return $null }
+    if (($null -ne $vals["process_token"]) -and (-not ($vals["process_token"] -is [string]))) { return $null }
+    if ((-not (Test-JsonInt $vals["helper_pid"])) -or (-not (Test-JsonInt $vals["host_pid"]))) { return $null }
+    if (($null -ne $vals["helper_process_group"]) -and (-not (Test-JsonInt $vals["helper_process_group"]))) { return $null }
+    if (($vals["helper_pid"] -le 0) -or [string]::IsNullOrEmpty($vals["process_token"]) -or [string]::IsNullOrEmpty($vals["executable"])) { return $null }
+    return @{ "helper_pid" = [int]$vals["helper_pid"]; "executable" = $vals["executable"]; "process_token" = $vals["process_token"] }
+}
+
+function Test-PidAlive([int]$TargetPid) {
+    try {
+        $proc = [System.Diagnostics.Process]::GetProcessById($TargetPid)
+        try { return (-not $proc.HasExited) } finally { $proc.Dispose() }
+    } catch [System.ArgumentException] {
+        return $false
+    } catch { return $true }
+}
+
+function Test-CommandMatchesHelper([string]$CommandLine, [string]$Executable, [string]$ProcessToken) {
+    $trimmed = $CommandLine.TrimStart()
+    $starts = $false
+    foreach ($candidate in @($Executable, "`"$Executable`"", "'$Executable'")) {
+        if ($trimmed.Equals($candidate, [System.StringComparison]::OrdinalIgnoreCase)) { $starts = $true; break }
+        if ($trimmed.StartsWith($candidate, [System.StringComparison]::OrdinalIgnoreCase) -and $trimmed.Length -gt $candidate.Length -and [char]::IsWhiteSpace($trimmed[$candidate.Length])) {
+            $starts = $true; break
+        }
+    }
+    if (-not $starts) { return $false }
+    $pattern = "(?<!\S)" + [regex]::Escape("$ProcessTokenArgPrefix$ProcessToken") + "(?!\S)"
+    return ($CommandLine -cmatch $pattern)
+}
+
+function Test-LegacyProcessAlive($State) {
+    $targetPid = [int]$State["helper_pid"]
+    if (-not (Test-PidAlive $targetPid)) { return $false }
+    try {
+        $cim = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $targetPid" -ErrorAction Stop
+    } catch { return $true }
+    if ($null -eq $cim) { return (Test-PidAlive $targetPid) }
+    $expectedName = Split-Path -Leaf $State["executable"]
+    if (-not [string]::IsNullOrWhiteSpace($cim.Name) -and -not [string]::IsNullOrWhiteSpace($expectedName) -and -not $cim.Name.Equals($expectedName, [System.StringComparison]::OrdinalIgnoreCase)) {
+        return $false
+    }
+    if ([string]::IsNullOrWhiteSpace($cim.CommandLine)) { return (Test-PidAlive $targetPid) }
+    return (Test-CommandMatchesHelper $cim.CommandLine $State["executable"] $State["process_token"])
+}
+
+function Test-LegacyHelperTreeInUse([string]$DirPath, [bool]$UnderHelpers) {
+    try { $entries = @(Get-ChildItem -LiteralPath $DirPath -Force -ErrorAction Stop) } catch { return $true }
+    foreach ($entry in $entries) {
+        if ($entry.PSIsContainer) {
+            if (Test-IsReparsePoint $entry) { continue }
+            $nextUnderHelpers = $UnderHelpers -or $entry.Name.Equals("helpers", [System.StringComparison]::OrdinalIgnoreCase)
+            if (Test-LegacyHelperTreeInUse $entry.FullName $nextUnderHelpers) { return $true }
+            continue
+        }
+        if ($UnderHelpers -and (Split-Path -Leaf $DirPath).Equals("state", [System.StringComparison]::OrdinalIgnoreCase) -and $entry.Name.Equals($HelperStateFileName, [System.StringComparison]::OrdinalIgnoreCase)) {
+            if (Test-IsReparsePoint $entry) { return $true }
+            try { $state = Read-LegacyHelperState $entry.FullName } catch { return $true }
+            if (($null -ne $state) -and (Test-LegacyProcessAlive $state)) { return $true }
+        }
+    }
+    return $false
+}
+
+function Test-LegacyHelperInUse() {
+    $dataRoot = Runtime-DataRoot
+    foreach ($folder in @("runtimes", "processes")) {
+        $base = Join-Path $dataRoot $folder
+        try {
+            $baseItem = Get-PathItemOrNull $base
+            if ($null -eq $baseItem) { continue }
+            if ((Test-IsReparsePoint $baseItem) -or (-not $baseItem.PSIsContainer)) { return $true }
+        } catch { return $true }
+        if (Test-LegacyHelperTreeInUse $base $false) { return $true }
+    }
+    return $false
+}
+
+function Assert-RuntimeNotInUse([string]$Root) {
+    if ((Test-UsageLeasesInUse $Root) -or (Test-LegacyHelperInUse)) { Fail $InUseMessage }
+    if (Test-PendingTransactionExists $Root) { Fail $PendingTransactionMessage }
 }
 
 function Get-IdentityValue($Payload, [string]$Field) {
@@ -153,11 +358,9 @@ function Assert-SafeRuntimePath([string]$Path, [string]$Root) {
             continue
         }
         $current = Join-Path $current $part
-        if (Test-Path -LiteralPath $current) {
-            $item = Get-Item -LiteralPath $current -Force
-            if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
-                Fail "公共运行包路径包含不安全链接：$current"
-            }
+        $item = Get-PathItemOrNull $current
+        if (($null -ne $item) -and (Test-IsReparsePoint $item)) {
+            Fail "公共运行包路径包含不安全链接：$current"
         }
     }
 }
@@ -304,6 +507,7 @@ function Install-Runtime([string]$SourceDir) {
     $root = Runtime-Root
     $versionsDir = Join-Path $root "versions"
     $stagingDir = Join-Path $root "staging"
+    $txLockPath = Join-Path $root $TransactionLockName
     $lockPath = Join-Path $root "install.lock"
     $packageId = New-PackageId
     $installId = New-InstallId
@@ -314,14 +518,16 @@ function Install-Runtime([string]$SourceDir) {
     $packageBytes = Directory-SizeBytes $SourceDir
 
     New-Item -ItemType Directory -Force -Path $root | Out-Null
-    Ensure-DiskSpace $root $packageBytes
     Assert-SafeRuntimePath $stagingPath $root
     Assert-SafeRuntimePath $versionDir $root
 
-    $lockStream = [System.IO.File]::Open($lockPath, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+    $txLockStream = Open-ExclusiveLock $txLockPath $root
     try {
-        $lockStream.Lock(0, 1)
+        $lockStream = Open-ExclusiveLock $lockPath $root
+        $versionPublished = $false
         try {
+            Assert-RuntimeNotInUse $root
+            Ensure-DiskSpace $root $packageBytes
             if (Test-Path -LiteralPath $versionDir) {
                 Fail "运行包版本目录已存在：$versionDir"
             }
@@ -348,8 +554,9 @@ function Install-Runtime([string]$SourceDir) {
                     "schema_version" = $SchemaVersion
                     "written_at_unix_ms" = Unix-Milliseconds
                 }
+                $versionPublished = $true
             } catch {
-                if (Test-Path -LiteralPath $versionDir) {
+                if ((-not $versionPublished) -and (Test-Path -LiteralPath $versionDir)) {
                     Remove-Item -LiteralPath $versionDir -Recurse -Force
                 }
                 throw
@@ -362,10 +569,10 @@ function Install-Runtime([string]$SourceDir) {
             if (Test-Path -LiteralPath $stagingPath) {
                 Remove-Item -LiteralPath $stagingPath -Recurse -Force
             }
-            $lockStream.Unlock(0, 1)
+            Close-ExclusiveLock $lockStream
         }
     } finally {
-        $lockStream.Dispose()
+        Close-ExclusiveLock $txLockStream
     }
     return $versionRuntime
 }
