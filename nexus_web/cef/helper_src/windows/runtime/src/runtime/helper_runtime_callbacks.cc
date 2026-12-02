@@ -211,7 +211,7 @@ bool HelperRuntime::OnCursorChangeForSurface(
 void HelperRuntime::OnLoadError(CefRefPtr<CefBrowser> browser,
                                 CefRefPtr<CefFrame> frame,
                                 CefLoadHandler::ErrorCode error_code,
-                                const CefString& error_text,
+                                const CefString& /*error_text*/,
                                 const CefString& failed_url) {
   if (!frame || !frame->IsMain() || error_code == ERR_ABORTED) {
     return;
@@ -227,8 +227,7 @@ void HelperRuntime::OnLoadError(CefRefPtr<CefBrowser> browser,
     AppendBrowserStateEvent(surface);
   }
   load_error_count_ += 1;
-  last_error_ = "load_error " + std::to_string(static_cast<int>(error_code)) +
-                " " + error_text.ToString() + " " + failed_url.ToString();
+  last_error_ = "load_error " + std::to_string(static_cast<int>(error_code));
   AppendLog(last_error_);
 }
 

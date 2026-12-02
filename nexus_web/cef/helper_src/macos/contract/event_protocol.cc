@@ -3,6 +3,8 @@
 #include <chrono>
 #include <sstream>
 
+#include "common/surface/framework_local_url.h"
+
 double SteadyNowMs() {
   return std::chrono::duration<double, std::milli>(
              std::chrono::steady_clock::now().time_since_epoch())
@@ -29,10 +31,9 @@ std::string SanitizedUrl(const std::string& url) {
   return sanitized;
 }
 
-std::string SourceKindForSurfaceUrl(const std::string& surface_id,
-                                    const std::string& url) {
-  (void)surface_id;
-  if (url.rfind("http://", 0) == 0 || url.rfind("https://", 0) == 0) {
+std::string SourceKindForSurfaceUrl(const std::string& url) {
+  if ((url.rfind("http://", 0) == 0 || url.rfind("https://", 0) == 0) &&
+      !nexus_web_helper::IsFrameworkLocalUrl(url)) {
     return "remote_url";
   }
   return "local_plugin";

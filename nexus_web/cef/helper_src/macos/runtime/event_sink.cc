@@ -63,7 +63,7 @@ bool EventSink::AppendTimingEvent(const ProbeSurfaceLaunch& launch,
       << SteadyNowMs() << ",\"runtime_id\":\""
       << JsonEscape(config_.runtime_id) << "\",\"session_id\":\""
       << JsonEscape(launch.surface_id) << "\",\"source_kind\":\""
-      << SourceKindForSurfaceUrl(launch.surface_id, launch.url)
+      << SourceKindForSurfaceUrl(launch.url)
       << "\",\"wall_time_ms\":" << WallNowMs() << "}\n";
   out.close();
   if (!out) {
