@@ -306,6 +306,7 @@ def close_demo_web_windows(window_key: str) -> bool:
 def unregister_demo_webui_client() -> bool:
     """Release every demo client and the panel's runtime requirement."""
 
+    _framework_tour_bridge.reset_tasks_and_progress()
     errors: list[RuntimeError] = []
     try:
         released = unregister_demo_window_clients()
@@ -383,6 +384,7 @@ def _dispose_runtime_requirement_plugin() -> bool:
 def abandon_demo_for_file_load() -> None:
     """Drop demo state that cannot survive Blender replacing the current file."""
 
+    _framework_tour_bridge.reset_tasks_and_progress()
     _voxel_world_bridge.abandon_for_file_load()
 
 

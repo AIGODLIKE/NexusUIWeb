@@ -9,6 +9,7 @@
     taskAddBtn: document.getElementById("taskAddBtn"),
     taskList: document.getElementById("taskList"),
     tasksNote: document.getElementById("tasksNote"),
+    taskActionError: document.getElementById("taskActionError"),
     progressStartBtn: document.getElementById("progressStartBtn"),
     progressFill: document.getElementById("progressFill"),
     progressText: document.getElementById("progressText"),
@@ -37,6 +38,9 @@
   var activeDetail = null;
   var transformDragActive = false;
   var selectPending = false;
+  var latestTaskAction = 0;
+  var progressStartPending = false;
+  var progressRunning = false;
   var resourceRenderToken = 0;
   var i18nMessages = Object.create(null);
 
@@ -311,24 +315,41 @@
     return row;
   }
 
+  function beginTaskAction() {
+    var attempt = ++latestTaskAction;
+    els.taskActionError.hidden = true;
+    return function showError(message) {
+      if (attempt !== latestTaskAction) { return; }
+      els.taskActionError.textContent = message;
+      els.taskActionError.hidden = false;
+    };
+  }
+
   function addTask() {
     if (!webuiRef) { return; }
+    var showError = beginTaskAction();
     webuiRef.action.call("plugin.demo.task.add", {}).then(function (result) {
       if (result && result.added === false) {
         var reason = resultLabel(result.status);
-        setNote(els.tasksNote, t("tasks.notAdded", { reason: reason }, "Not added: " + reason), "error");
+        showError(t("tasks.notAdded", { reason: reason }, "Not added: " + reason));
       }
     }).catch(function (error) {
       var code = errorCode(error);
-      setNote(els.tasksNote, t("tasks.addFailed", { code: code }, "Add failed: " + code), "error");
+      showError(t("tasks.addFailed", { code: code }, "Add failed: " + code));
     });
   }
 
   function cancelTask(item) {
     if (!webuiRef) { return; }
-    webuiRef.action.call("plugin.demo.task.cancel", { taskId: item.id }).catch(function (error) {
+    var showError = beginTaskAction();
+    webuiRef.action.call("plugin.demo.task.cancel", { taskId: item.id }).then(function (result) {
+      if (result && result.cancelled === false) {
+        var reason = resultLabel(result.status);
+        showError(t("tasks.cancelFailed", { code: reason }, "Cancel failed: " + reason));
+      }
+    }).catch(function (error) {
       var code = errorCode(error);
-      setNote(els.tasksNote, t("tasks.cancelFailed", { code: code }, "Cancel failed: " + code), "error");
+      showError(t("tasks.cancelFailed", { code: code }, "Cancel failed: " + code));
     });
   }
 
@@ -346,7 +367,8 @@
     var value = Math.max(0, Math.min(100, Number(snapshot.item.value) || 0));
     els.progressFill.style.width = value + "%";
     els.progressText.textContent = value + "%";
-    els.progressStartBtn.disabled = snapshot.item.running === true;
+    progressRunning = snapshot.item.running === true;
+    els.progressStartBtn.disabled = progressStartPending || progressRunning;
     setNote(
       els.progressNote,
       snapshot.item.running
@@ -358,18 +380,20 @@
   }
 
   function startProgress() {
-    if (!webuiRef) { return; }
+    if (!webuiRef || progressStartPending || progressRunning) { return; }
+    progressStartPending = true;
     els.progressStartBtn.disabled = true;
     webuiRef.action.call("plugin.demo.progress.start", {}).then(function (result) {
       if (result && result.started === false) {
         var reason = resultLabel(result.status);
         setNote(els.progressNote, t("progress.notStarted", { reason: reason }, "Not started: " + reason), "error");
-        els.progressStartBtn.disabled = false;
       }
     }).catch(function (error) {
       var code = errorCode(error);
       setNote(els.progressNote, t("progress.startFailed", { code: code }, "Start failed: " + code), "error");
-      els.progressStartBtn.disabled = false;
+    }).finally(function () {
+      progressStartPending = false;
+      els.progressStartBtn.disabled = progressRunning;
     });
   }
 

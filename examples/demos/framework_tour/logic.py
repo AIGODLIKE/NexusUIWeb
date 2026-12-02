@@ -12,6 +12,7 @@ from __future__ import annotations
 import struct
 import zlib
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Protocol, cast
 
 from ...i18n import web as _i18n
@@ -28,6 +29,7 @@ _PROGRESS_TICK_S = 0.12
 _PROGRESS_STEP = 6
 _MAX_ACTIVE_TASKS = 12
 _MAX_KEPT_TASKS = 30
+_ACTIVE_TASK_STATUSES = ("queued", "running")
 _I18N_DOMAIN = "framework_tour"
 
 InvalidateCallback = Callable[[str], None]
@@ -45,6 +47,26 @@ class ResourceImageCallback(Protocol):
     ) -> dict[str, object]: ...
 
 
+@dataclass(slots=True)
+class _Progress:
+    value: int = 0
+    running: bool = False
+
+    def tick(self) -> float | None:
+        if not self.running:
+            return None
+        self.value = min(100, self.value + _PROGRESS_STEP)
+        if self.value == 100:
+            self.running = False
+            if _notify_state_changed(PROGRESS_STATE_KEY):
+                _send_toast(_i18n.message(_I18N_DOMAIN, "host.progressCompleted"), "success")
+            return None
+        if not _notify_state_changed(PROGRESS_STATE_KEY):
+            self.running = False
+            return None
+        return _PROGRESS_TICK_S
+
+
 _invalidate_state: InvalidateCallback | None = None
 _emit_event: EmitCallback | None = None
 _resource_image: ResourceImageCallback | None = None
@@ -52,12 +74,7 @@ _resource_image: ResourceImageCallback | None = None
 _tasks: list[dict[str, object]] = []
 _task_seq = 0
 _toast_seq = 0
-_progress: dict[str, object] = {
-    "id": "demo",
-    "label": "Example task",
-    "value": 0,
-    "running": False,
-}
+_progress = _Progress()
 
 
 def bind_bridge_callbacks(
@@ -89,9 +106,14 @@ def snapshot_progress(query: object, context: object) -> dict[str, object]:
     """State provider for ``plugin.progress``."""
 
     del query, context
-    item = dict(_progress)
-    item["label"] = _i18n.message(_I18N_DOMAIN, "host.progressLabel")
-    return {"item": item}
+    return {
+        "item": {
+            "id": "demo",
+            "label": _i18n.message(_I18N_DOMAIN, "host.progressLabel"),
+            "value": _progress.value,
+            "running": _progress.running,
+        }
+    }
 
 
 def snapshot_resource_preview(query: object, context: object) -> dict[str, object]:
@@ -146,24 +168,25 @@ def handle_task_add(payload: object, context: object) -> dict[str, object]:
 
     del payload, context
     global _task_seq  # noqa: PLW0603 - demo module counter.
-    active = sum(1 for task in _tasks if task["status"] in ("queued", "running"))
+    active = sum(1 for task in _tasks if task["status"] in _ACTIVE_TASK_STATUSES)
     if active >= _MAX_ACTIVE_TASKS:
         return {"added": False, "status": "too_many_tasks"}
     _task_seq += 1
     task_id = f"task_{_task_seq}"
+    if not _register_timer(_build_task_timer(task_id), _TASK_RUN_DELAY_S):
+        return {"added": False, "scheduled": False, "status": "timer_unavailable"}
+    if len(_tasks) >= _MAX_KEPT_TASKS:
+        oldest_finished = next(task for task in _tasks if task["status"] not in _ACTIVE_TASK_STATUSES)
+        _tasks.remove(oldest_finished)
     _tasks.append(
         {
             "id": task_id,
-            "title": f"Example task {_task_seq}",
             "sequence": _task_seq,
             "status": "queued",
             "progress": None,
         }
     )
-    if len(_tasks) > _MAX_KEPT_TASKS:
-        del _tasks[: len(_tasks) - _MAX_KEPT_TASKS]
-    scheduled = _register_timer(_build_task_timer(task_id), _TASK_RUN_DELAY_S)
-    return {"added": True, "id": task_id, "scheduled": scheduled}
+    return {"added": True, "id": task_id, "scheduled": True}
 
 
 def handle_task_cancel(payload: object, context: object) -> dict[str, object]:
@@ -175,7 +198,7 @@ def handle_task_cancel(payload: object, context: object) -> dict[str, object]:
     task = _find_task(task_id) if isinstance(task_id, str) else None
     if task is None:
         return {"cancelled": False, "status": "task_not_found"}
-    if task["status"] not in ("queued", "running"):
+    if task["status"] not in _ACTIVE_TASK_STATUSES:
         return {"cancelled": False, "status": "already_finished"}
     task["status"] = "cancelled"
     _send_toast(
@@ -189,14 +212,14 @@ def handle_progress_start(payload: object, context: object) -> dict[str, object]
     """Restart the demo progress value and tick it to 100 on a timer."""
 
     del payload, context
-    if bool(_progress["running"]):
+    global _progress  # noqa: PLW0603 - each timer owns one progress run.
+    if _progress.running:
         return {"started": False, "status": "already_running"}
-    _progress["running"] = True
-    _progress["value"] = 0
-    if not _register_timer(_progress_tick, _PROGRESS_TICK_S):
+    _progress = _Progress(running=True)
+    if not _register_timer(_progress.tick, _PROGRESS_TICK_S):
         # Without Blender timers finish synchronously so the page still moves.
-        _progress["running"] = False
-        _progress["value"] = 100
+        _progress.running = False
+        _progress.value = 100
         return {"started": True, "status": "completed_immediately"}
     return {"started": True, "status": "running"}
 
@@ -235,21 +258,14 @@ def _build_task_timer(task_id: str) -> Callable[[], float | None]:
     return _run
 
 
-def _progress_tick() -> float | None:
-    if not bool(_progress["running"]):
-        return None
-    value = int(cast(int, _progress["value"])) + _PROGRESS_STEP
-    if value >= 100:
-        _progress["value"] = 100
-        _progress["running"] = False
-        if _notify_state_changed(PROGRESS_STATE_KEY):
-            _send_toast(_i18n.message(_I18N_DOMAIN, "host.progressCompleted"), "success")
-        return None
-    _progress["value"] = value
-    if not _notify_state_changed(PROGRESS_STATE_KEY):
-        _progress["running"] = False
-        return None
-    return _PROGRESS_TICK_S
+def reset_tasks_and_progress() -> None:
+    """Retire this session's timers while keeping finished task history."""
+
+    _progress.running = False
+    _progress.value = 0
+    for task in _tasks:
+        if task["status"] in _ACTIVE_TASK_STATUSES:
+            task["status"] = "cancelled"
 
 
 def _find_task(task_id: str) -> dict[str, object] | None:
@@ -260,10 +276,7 @@ def _find_task(task_id: str) -> dict[str, object] | None:
 
 
 def _task_title(task: dict[str, object]) -> str:
-    sequence = task.get("sequence")
-    if isinstance(sequence, int) and not isinstance(sequence, bool):
-        return _i18n.message(_I18N_DOMAIN, "host.taskTitle", count=sequence)
-    return str(task.get("title") or task.get("id") or "")
+    return _i18n.message(_I18N_DOMAIN, "host.taskTitle", count=task["sequence"])
 
 
 def _notify_state_changed(key: str) -> bool:
@@ -302,7 +315,7 @@ def _register_timer(callback: Callable[[], float | None], first_interval: float)
         return False
     try:
         register(callback, first_interval=first_interval)
-    except (RuntimeError, TypeError):
+    except (ReferenceError, RuntimeError, TypeError, ValueError):
         return False
     return True
 
@@ -354,6 +367,7 @@ __all__ = [
     "handle_task_add",
     "handle_task_cancel",
     "handle_toast_send",
+    "reset_tasks_and_progress",
     "snapshot_progress",
     "snapshot_resource_preview",
     "snapshot_tasks",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ...shared._web_protocols import DemoWebUIBridgeLike
 from . import logic
+from .logic import reset_tasks_and_progress
 
 _TASK_ADD_ACTION = "plugin.demo.task.add"
 _TASK_CANCEL_ACTION = "plugin.demo.task.cancel"
@@ -59,4 +60,4 @@ def unbind() -> None:
     logic.bind_bridge_callbacks(None, None, None)
 
 
-__all__ = ["configure", "unbind"]
+__all__ = ["configure", "reset_tasks_and_progress", "unbind"]
