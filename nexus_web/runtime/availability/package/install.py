@@ -50,7 +50,7 @@ from .public_runtime import (
     write_current_pointer,
     write_ready_sentinel,
 )
-from .usage import legacy_helper_state_in_use, runtime_package_in_use
+from .usage import legacy_helper_state_in_use, require_legacy_helpers_idle, runtime_package_in_use
 from .versions import remove_inactive_runtime_versions, remove_inactive_runtime_versions_before_install
 from .windows import (
     WindowsRuntimeIdentityError,
@@ -84,7 +84,6 @@ class _InstallPlan:
     install_id: str
     transaction_id: str
     package_id: str
-    owns_staging: bool
 
 
 def stage_runtime_package_source(
@@ -105,7 +104,7 @@ def stage_runtime_package_source(
     package_bytes = _directory_size_bytes(source_package_root)
     _ensure_disk_space(layout.root, required_public_install_space_bytes(package_bytes))
     staged_root = staging_path / layout.package_leaf_name
-    _remove_staging_path(layout, staging_path)
+    remove_runtime_staging_path(layout, staging_path)
     staged = False
     try:
         staging_path.parent.mkdir(parents=True, exist_ok=True)
@@ -118,7 +117,7 @@ def stage_runtime_package_source(
         staged = True
     finally:
         if not staged:
-            _remove_staging_path(layout, staging_path)
+            remove_runtime_staging_path(layout, staging_path)
     return staging_path, install_id_value
 
 
@@ -167,7 +166,7 @@ def publish_prepared_runtime_package(
             if remove_unpublished_on_failure:
                 _remove_unpublished_version_dir(layout, version_dir=version_dir, package_id=package_id_value)
             if remove_staging_on_failure:
-                _remove_staging_path(layout, staging_path)
+                remove_runtime_staging_path(layout, staging_path)
     return PublicRuntimeInstallResult(
         package_id=package_id_value,
         install_id=install_id,
@@ -264,7 +263,15 @@ def current_package_deep_usable(
 def remove_runtime_staging_path(layout: PublicRuntimePackageLayout, staging_path: Path) -> None:
     """Remove one staging directory after the shared install-tree safety checks."""
 
-    _remove_staging_path(layout, staging_path)
+    try:
+        validate_runtime_install_tree_path(staging_path, root=layout.root)
+    except ValueError:
+        return
+    if staging_path.is_symlink() or staging_path.is_file():
+        staging_path.unlink()
+        return
+    if staging_path.exists():
+        shutil.rmtree(staging_path)
 
 
 def required_public_install_space_bytes(package_bytes: int) -> int:
@@ -382,7 +389,7 @@ def _prepare_install_staging(
         raise PublicRuntimeInstallError(f"{PRODUCT_NAME} runtime package already exists: {version_dir}")
     if hooks.validate_staged_package is not None and not hooks.validate_staged_package(staged_root):
         if owns_staging:
-            _remove_staging_path(layout, staged_path)
+            remove_runtime_staging_path(layout, staged_path)
         raise PublicRuntimeInstallError(f"{PRODUCT_NAME} staged runtime package validation failed.")
     if not owns_staging:
         fsync_tree(staged_root)
@@ -391,8 +398,13 @@ def _prepare_install_staging(
         install_id=install_id_value,
         transaction_id=transaction_id_value,
         package_id=package_id_value,
-        owns_staging=owns_staging,
     )
+
+
+def _activate_prepared_package(layout: PublicRuntimePackageLayout, package_id: str) -> None:
+    # Pre-lease helpers can start during the copy without acquiring the install lock.
+    require_legacy_helpers_idle()
+    write_current_pointer(layout, package_id)
 
 
 def _commit_install_transaction(
@@ -425,7 +437,7 @@ def _commit_install_transaction(
         prepare_version_metadata=hooks.prepare_version_metadata,
         remove_unpublished_on_failure=False,
     )
-    write_current_pointer(layout, plan.package_id)
+    _activate_prepared_package(layout, plan.package_id)
     write_install_pending_marker(
         layout,
         InstallPendingMarker(
@@ -435,7 +447,7 @@ def _commit_install_transaction(
             phase="cleanup",
         ),
     )
-    remove_inactive_runtime_versions(layout=layout, lock_already_held=True)
+    remove_inactive_runtime_versions(layout=layout, lock_already_held=True, require_legacy_idle=True)
     remove_install_pending_marker(layout)
     return published
 
@@ -473,7 +485,7 @@ def _resume_install_transaction(
     _assert_published_package_usable(layout, pending.new_package_id, hooks.validate_staged_package)
     if hooks.on_commit_started is not None:
         hooks.on_commit_started()
-    remove_inactive_runtime_versions(layout=layout, lock_already_held=True)
+    remove_inactive_runtime_versions(layout=layout, lock_already_held=True, require_legacy_idle=True)
     remove_install_pending_marker(layout)
     return PublicRuntimeInstallResult(
         package_id=pending.new_package_id,
@@ -505,7 +517,7 @@ def _resume_publishing(
             if hooks.prepare_version_metadata is not None:
                 hooks.prepare_version_metadata(version_dir)
             write_ready_sentinel(layout, pending.new_package_id)
-            write_current_pointer(layout, pending.new_package_id)
+            _activate_prepared_package(layout, pending.new_package_id)
             return
         _remove_unpublished_version_dir(layout, version_dir=version_dir, package_id=pending.new_package_id)
     staged_root = staging_path / layout.package_leaf_name
@@ -519,7 +531,7 @@ def _resume_publishing(
             prepare_version_metadata=hooks.prepare_version_metadata,
             remove_unpublished_on_failure=False,
         )
-        write_current_pointer(layout, pending.new_package_id)
+        _activate_prepared_package(layout, pending.new_package_id)
         return
     _remove_unpublished_version_dir(layout, version_dir=version_dir, package_id=pending.new_package_id)
     remove_install_pending_marker(layout)
@@ -599,18 +611,6 @@ def _directory_size_bytes(root: Path) -> int:
             continue
         total += path.stat().st_size
     return total
-
-
-def _remove_staging_path(layout: PublicRuntimePackageLayout, staging_path: Path) -> None:
-    try:
-        validate_runtime_install_tree_path(staging_path, root=layout.root)
-    except ValueError:
-        return
-    if staging_path.is_symlink() or staging_path.is_file():
-        staging_path.unlink()
-        return
-    if staging_path.exists():
-        shutil.rmtree(staging_path)
 
 
 def _remove_unpublished_version_dir(layout: PublicRuntimePackageLayout, *, version_dir: Path, package_id: str) -> None:

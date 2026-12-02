@@ -157,7 +157,10 @@ def clear_helper_state(helper_paths: WebHelperDataPaths) -> None:
 
 
 def read_helper_state(helper_paths: WebHelperDataPaths) -> PersistedHelperIdentity | None:
-    path = helper_state_path(helper_paths)
+    return read_helper_state_file(helper_state_path(helper_paths))
+
+
+def read_helper_state_file(path: Path) -> PersistedHelperIdentity | None:
     try:
         raw_payload: object = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError):
@@ -191,5 +194,6 @@ __all__ = [
     "clear_helper_state",
     "helper_state_path",
     "read_helper_state",
+    "read_helper_state_file",
     "write_helper_state",
 ]

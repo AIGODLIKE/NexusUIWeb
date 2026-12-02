@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from nexus_web.build_scripts._shared.probe_cleanup import stop_probe_helpers
 from nexus_web.build_scripts._shared.repo import write_line
 from nexus_web.contracts.json import is_object_mapping
 from nexus_web.identity.runtime import CACHE_DIR_ENV_NAME, DATA_DIR_ENV_NAME
@@ -258,16 +259,4 @@ def confirm_macos_runtime(app: Path, *, repo_root: Path | None = None, blender: 
 
 
 def _stop_probe_helpers(data_root: Path, blender_pid: int, app: Path) -> None:
-    """Use existing process-identity checks to stop only this probe's helper group."""
-    from nexus_web.cef.helper_state import HELPER_STATE_FILE, read_helper_state
-    from nexus_web.cef.process_control import stop_state_process
-    from nexus_web.runtime.availability.package.usage import _helper_paths_for_state_file
-
-    expected = (app / "Contents/MacOS/NexusWebUIRuntime").resolve()
-    for path in data_root.rglob(HELPER_STATE_FILE):
-        paths = _helper_paths_for_state_file(path)
-        state = read_helper_state(paths)
-        if state is None or state.host_pid != blender_pid or Path(state.executable).resolve() != expected:
-            raise PublicRuntimeInstallError("Installation probe helper identity could not be verified for cleanup.")
-        if not stop_state_process(paths, state, dry_run=False):
-            raise PublicRuntimeInstallError("Installation probe helper is still running; recovery must wait for it.")
+    stop_probe_helpers(data_root, blender_pid, app / "Contents/MacOS/NexusWebUIRuntime")

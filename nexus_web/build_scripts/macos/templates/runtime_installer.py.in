@@ -1,19 +1,16 @@
-from __future__ import annotations
+__USAGE_PROBES__
 
 import fcntl
 import hashlib
 import json
-import os
 import plistlib
 import re
 import secrets
 import shutil
-import stat
 import subprocess
 import sys
 from contextlib import suppress
 from datetime import datetime, timezone
-from pathlib import Path
 
 PRODUCT_NAME = "Nexus UI Web"
 APP_NAME = "NexusWebUIRuntime.app"
@@ -33,12 +30,10 @@ ROLLBACK_MARGIN_BYTES = 128 * 1024 * 1024
 PACKAGE_PREFIX = "nexus-web-ui-runtime-macos-arm64-"
 IGNORABLE_VERSION_METADATA_FILES = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
 USAGE_DIR_NAME = "usage"
-LEASE_LOCK_SUFFIX = ".lock"
 TRANSACTION_LOCK_NAME = "transaction.lock"
 UPDATE_PENDING_FILENAME = "update_pending.json"
 INSTALL_PENDING_FILENAME = "install_pending.json"
 HELPER_STATE_FILE = "helper-state.json"
-MAX_LEGACY_SCAN_DEPTH = 12
 PROCESS_TOKEN_ARG_PREFIX = "--nexus-web-ui-process-token="
 IN_USE_MESSAGE = "运行组件正在使用中，或无法安全确认使用状态；请关闭正在使用运行组件的程序后重试。"
 PENDING_TRANSACTION_MESSAGE = "检测到未完成的运行组件安装或更新事务，请先恢复或完成后再重试。"
@@ -122,34 +117,8 @@ def pending_transaction_exists(root: Path) -> bool:
     return False
 
 
-def package_dir_leases_in_use(package_dir: Path) -> bool:
-    if package_dir.name in IGNORABLE_VERSION_METADATA_FILES and not package_dir.is_symlink() and package_dir.is_file():
-        return False
-    if package_dir.is_symlink() or not package_dir.is_dir():
-        return True
-    try:
-        entries = sorted(package_dir.iterdir(), key=lambda path: path.name)
-    except OSError:
-        return True
-    return any(entry.suffix == LEASE_LOCK_SUFFIX and file_lock_held(entry) for entry in entries)
-
-
-def usage_leases_in_use(root: Path) -> bool:
-    usage_root = root / USAGE_DIR_NAME
-    if not usage_root.exists() and not usage_root.is_symlink():
-        return False
-    if usage_root.is_symlink() or not usage_root.is_dir():
-        return True
-    validate_tree_path(usage_root, root=root)
-    try:
-        package_dirs = sorted(usage_root.iterdir(), key=lambda path: path.name)
-    except OSError:
-        return True
-    return any(package_dir_leases_in_use(package_dir) for package_dir in package_dirs)
-
-
-def parse_legacy_helper_state(raw: object) -> tuple[int, str, str] | None:
-    if not isinstance(raw, dict):
+def parse_legacy_helper_state(raw: object) -> tuple[int, str, str | None] | None:
+    if not isinstance(raw, dict) or any(isinstance(value, (list, dict)) for value in raw.values()):
         return None
     runtime_id = raw.get("runtime_id")
     process_token = raw.get("process_token")
@@ -159,30 +128,22 @@ def parse_legacy_helper_state(raw: object) -> tuple[int, str, str] | None:
     executable = raw.get("executable")
     if not isinstance(runtime_id, str) or not isinstance(executable, str):
         return None
-    if not isinstance(process_token, str) or not process_token or not executable:
+    if not executable or (process_token is not None and (not isinstance(process_token, str) or not process_token)):
         return None
-    if not is_json_int(helper_pid) or not is_json_int(host_pid) or helper_pid <= 0:
+    if not is_json_int(helper_pid) or not is_json_int(host_pid) or not 0 < helper_pid <= 0x7FFFFFFF:
         return None
     if helper_pgid is not None and not is_json_int(helper_pgid):
         return None
     return helper_pid, executable, process_token
 
 
-def read_legacy_helper_state(state_path: Path) -> tuple[bool, tuple[int, str, str] | None]:
-    if state_path.is_symlink():
-        return True, None
+def legacy_state_file_in_use(state_path: Path) -> bool:
     try:
-        text = state_path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return False, None
-    except OSError:
-        return True, None
-    try:
-        raw = json.loads(text)
-    except (ValueError, RecursionError):
-        return True, None
-    parsed = parse_legacy_helper_state(raw)
-    return (parsed is None), parsed
+        raw = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return True
+    state = parse_legacy_helper_state(raw)
+    return state is None or legacy_process_is_alive(*state)
 
 
 def pid_alive_status(pid: int) -> bool:
@@ -195,7 +156,7 @@ def pid_alive_status(pid: int) -> bool:
     return True
 
 
-def command_matches_helper(command: str, executable: str, process_token: str) -> bool:
+def command_matches_helper(command: str, executable: str, process_token: str | None) -> bool:
     command_text = command.lstrip()
     candidates = (executable, f'"{executable}"', f"'{executable}'")
     starts_with_exec = any(
@@ -205,11 +166,13 @@ def command_matches_helper(command: str, executable: str, process_token: str) ->
     )
     if not starts_with_exec:
         return False
+    if process_token is None:
+        return True
     token_arg = f"{PROCESS_TOKEN_ARG_PREFIX}{process_token}"
     return re.search(rf"(?<!\S){re.escape(token_arg)}(?!\S)", command) is not None
 
 
-def legacy_process_is_alive(pid: int, executable: str, process_token: str) -> bool:
+def legacy_process_is_alive(pid: int, executable: str, process_token: str | None) -> bool:
     if not pid_alive_status(pid):
         return False
     try:
@@ -219,10 +182,9 @@ def legacy_process_is_alive(pid: int, executable: str, process_token: str) -> bo
             capture_output=True,
             text=True,
             encoding="utf-8",
-            errors="replace",
             timeout=1.0,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, UnicodeError, subprocess.TimeoutExpired):
         return True
     command = completed.stdout.strip()
     if completed.returncode != 0 or not command:
@@ -230,55 +192,8 @@ def legacy_process_is_alive(pid: int, executable: str, process_token: str) -> bo
     return command_matches_helper(command, executable, process_token)
 
 
-def legacy_entry_in_use(entry: Path, parent_name: str, under_helpers: bool, depth: int, ancestors: frozenset[tuple[int, int]]) -> bool:
-    is_link = entry.is_symlink()
-    try:
-        entry_stat = os.stat(entry)
-    except FileNotFoundError:
-        return is_link
-    except OSError:
-        return True
-    if stat.S_ISDIR(entry_stat.st_mode):
-        return legacy_helper_tree_in_use(entry, under_helpers or entry.name == "helpers", depth + 1, ancestors)
-    if is_link:
-        return True
-    if under_helpers and parent_name == "state" and entry.name == HELPER_STATE_FILE:
-        unreadable, state = read_legacy_helper_state(entry)
-        return unreadable or (state is not None and legacy_process_is_alive(*state))
-    return False
-
-
-def legacy_helper_tree_in_use(dir_path: Path, under_helpers: bool = False, depth: int = 0, ancestors: frozenset[tuple[int, int]] = frozenset()) -> bool:
-    if depth > MAX_LEGACY_SCAN_DEPTH:
-        return True
-    try:
-        stat_info = os.stat(dir_path)
-    except OSError:
-        return True
-    dir_id = (stat_info.st_dev, stat_info.st_ino)
-    if not stat.S_ISDIR(stat_info.st_mode) or dir_id in ancestors:
-        return True
-    next_ancestors = ancestors | {dir_id}
-    try:
-        entries = sorted(dir_path.iterdir(), key=lambda path: path.name)
-    except FileNotFoundError:
-        return dir_path.is_symlink()
-    except OSError:
-        return True
-    return any(legacy_entry_in_use(entry, dir_path.name, under_helpers, depth, next_ancestors) for entry in entries)
-
-
-def legacy_helper_in_use() -> bool:
-    data_root = runtime_data_root()
-    for folder in ("runtimes", "processes"):
-        base = data_root / folder
-        if (base.exists() or base.is_symlink()) and legacy_helper_tree_in_use(base):
-            return True
-    return False
-
-
 def ensure_runtime_not_in_use(root: Path) -> None:
-    if usage_leases_in_use(root) or legacy_helper_in_use():
+    if held_usage_lease(root / USAGE_DIR_NAME, IGNORABLE_VERSION_METADATA_FILES, file_lock_held) or legacy_records_in_use(runtime_data_root(), HELPER_STATE_FILE, legacy_state_file_in_use):
         fail(IN_USE_MESSAGE)
     if pending_transaction_exists(root):
         fail(PENDING_TRANSACTION_MESSAGE)
@@ -529,13 +444,14 @@ def classify_inactive_runtime_entries(
     return inactive_dirs, metadata_files
 
 
-def remove_classified_runtime_entries(inactive_dirs: list[Path], metadata_files: list[Path]) -> None:
+def remove_classified_runtime_entries(root: Path, inactive_dirs: list[Path], metadata_files: list[Path]) -> None:
     for metadata_file in metadata_files:
         try:
             metadata_file.unlink()
         except OSError as exc:
             fail(f"新运行包已激活，但版本目录元数据清理失败：{metadata_file}：{exc}")
     for inactive_dir in inactive_dirs:
+        ensure_runtime_not_in_use(root)
         try:
             shutil.rmtree(inactive_dir)
         except OSError as exc:
@@ -551,7 +467,7 @@ def require_single_runtime_version(versions_dir: Path, keep_version_dir: Path) -
 def remove_inactive_runtime_versions(root: Path, versions_dir: Path, keep_version_dir: Path) -> int:
     validate_kept_runtime_version(root, versions_dir, keep_version_dir)
     inactive_dirs, metadata_files = classify_inactive_runtime_entries(root, versions_dir, keep_version_dir)
-    remove_classified_runtime_entries(inactive_dirs, metadata_files)
+    remove_classified_runtime_entries(root, inactive_dirs, metadata_files)
     require_single_runtime_version(versions_dir, keep_version_dir)
     return len(inactive_dirs)
 
@@ -600,6 +516,8 @@ def install_runtime(source_app: Path) -> Path:
                     "written_at_unix_ms": unix_ms(),
                 },
             )
+            # Legacy helpers can start during the copy without taking the install lock.
+            ensure_runtime_not_in_use(root)
             atomic_write_json(
                 root / "current.json",
                 {

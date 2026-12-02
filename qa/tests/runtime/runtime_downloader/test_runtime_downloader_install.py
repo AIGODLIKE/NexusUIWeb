@@ -880,7 +880,7 @@ def test_published_transaction_recovers_offline_after_original_zip_is_removed(
     write_prepared_package(paths.prepared_path, prepared)
     original_cleanup = versions._remove_runtime_version_directories
 
-    def interrupted(_entries: tuple[Path, ...]) -> tuple[str, ...]:
+    def interrupted(_entries: tuple[Path, ...], *, require_legacy_idle: bool) -> tuple[str, ...]:
         raise PublicRuntimeInstallError("cleanup interrupted")
 
     monkeypatch.setattr(versions, "_remove_runtime_version_directories", interrupted)

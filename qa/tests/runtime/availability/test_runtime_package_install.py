@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from nexus_web.cef import process_control
 from nexus_web.contracts.availability import WebRuntimePackageStatus
 from nexus_web.runtime.availability.package import install as public_install
 from nexus_web.runtime.availability.package import install_model as public_install_model
@@ -84,6 +85,91 @@ def test_public_runtime_install_uses_staging_then_current_pointer(
     assert not layout.version_dir(old_package_id).exists()
     assert not layout.versions_dir.joinpath(".DS_Store").exists()
     assert tuple(layout.versions_dir.iterdir()) == (layout.version_dir(result.package_id),)
+    assert _read_marker(layout) is None
+
+
+def test_public_install_preserves_old_files_when_process_query_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    old_id = "nexus-web-ui-runtime-macos-arm64-debug-old"
+    _write_current(layout, old_id)
+    pointer = layout.current_pointer_path.read_bytes()
+    old_executable = layout.package_root(old_id) / "Contents" / "MacOS" / "NexusWebUIRuntime"
+    source = tmp_path / "source"
+    _write_source_app(source)
+    state = tmp_path / "data" / "processes" / "scope" / "helpers" / "shared" / "state" / "helper-state.json"
+    state.parent.mkdir(parents=True)
+    state.write_text(
+        json.dumps(
+            {
+                "runtime_id": "r",
+                "helper_pid": os.getpid(),
+                "host_pid": os.getpid(),
+                "process_token": "old-helper",
+                "executable": str(old_executable),
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    def unavailable_command(_pid: int) -> None:
+        return None
+
+    with monkeypatch.context() as patch:
+        patch.setattr(process_control, "_process_command_line", unavailable_command)
+        with pytest.raises(PublicRuntimeInstallError) as blocked:
+            public_install.install_public_runtime_package(
+                layout=layout, runtime_version="new", source_package_root=source
+            )
+        assert blocked.value.reason == "in_use"
+    assert layout.current_pointer_path.read_bytes() == pointer
+    assert old_executable.read_bytes() == b"old-runtime"
+    assert not layout.install_pending_path.exists()
+
+    # The same live PID now identifies the unrelated test runner; retry is safe.
+    result = public_install.install_public_runtime_package(
+        layout=layout, runtime_version="new", source_package_root=source
+    )
+    assert public_runtime.read_current_pointer(layout).package_id == result.package_id
+    assert not old_executable.exists()
+
+
+def test_public_install_rechecks_legacy_state_at_cutover_and_resumes_the_same_candidate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    old_id = "nexus-web-ui-runtime-macos-arm64-debug-old"
+    _write_current(layout, old_id)
+    old_pointer = layout.current_pointer_path.read_bytes()
+    source = tmp_path / "source"
+    _write_source_app(source)
+    record = tmp_path / "data" / "runtimes" / "late" / "helpers" / "shared" / "state" / "helper-state.json"
+
+    def legacy_started(_candidate: Path) -> None:
+        record.parent.mkdir(parents=True)
+        record.write_text("{}", encoding="utf-8")
+
+    with pytest.raises(PublicRuntimeInstallError) as blocked:
+        public_install.install_public_runtime_package(
+            layout=layout,
+            runtime_version="new",
+            source_package_root=source,
+            hooks=PublicRuntimeInstallHooks(prepare_published_package=legacy_started),
+        )
+    assert blocked.value.reason == "in_use"
+    assert layout.current_pointer_path.read_bytes() == old_pointer
+    assert (layout.package_root(old_id) / "Contents" / "MacOS" / "NexusWebUIRuntime").read_bytes() == b"old-runtime"
+    pending = _read_marker(layout)
+    assert pending is not None and pending.phase == "publishing"
+    assert layout.ready_path(pending.new_package_id).is_file()
+    record.unlink()
+
+    result = public_install.install_public_runtime_package(
+        layout=layout, runtime_version="new", source_package_root=source
+    )
+    assert public_runtime.read_current_pointer(layout).package_id == result.package_id == pending.new_package_id
+    assert not layout.version_dir(old_id).exists()
     assert _read_marker(layout) is None
 
 
@@ -506,6 +592,26 @@ def test_public_runtime_install_resume_cleanup_removes_stale_versions(
         ),
     )
 
+    record = tmp_path / "data" / "processes" / "restored" / "helpers" / "shared" / "state" / "helper-state.json"
+
+    def legacy_appears_during_verification(_package: Path) -> bool:
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text("{}", encoding="utf-8")
+        return True
+
+    with pytest.raises(PublicRuntimeInstallError) as blocked:
+        public_install.install_public_runtime_package(
+            layout=layout,
+            staging_path=layout.staging_path(transaction_id),
+            runtime_version="debug",
+            hooks=PublicRuntimeInstallHooks(validate_staged_package=legacy_appears_during_verification),
+        )
+    assert blocked.value.reason == "in_use"
+    assert layout.package_root(previous_package_id).is_dir()
+    assert public_runtime.read_current_pointer(layout).package_id == new_package_id
+    assert _read_marker(layout) is not None
+    record.unlink()
+
     resumed = public_install.install_public_runtime_package(
         layout=layout,
         staging_path=layout.staging_path(transaction_id),
@@ -735,10 +841,12 @@ def test_public_runtime_install_cleanup_failure_resumes_to_single_version(
     _write_current(layout, old_package_id)
     original_remove = public_versions._remove_runtime_version_directories
 
-    def fail_when_old_version_becomes_inactive(inactive_dirs: tuple[Path, ...]) -> tuple[str, ...]:
+    def fail_when_old_version_becomes_inactive(
+        inactive_dirs: tuple[Path, ...], *, require_legacy_idle: bool
+    ) -> tuple[str, ...]:
         if inactive_dirs:
             raise PublicRuntimeInstallError("injected cleanup failure")
-        return original_remove(inactive_dirs)
+        return original_remove(inactive_dirs, require_legacy_idle=require_legacy_idle)
 
     monkeypatch.setattr(
         public_versions,

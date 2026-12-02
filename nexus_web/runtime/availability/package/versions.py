@@ -17,6 +17,7 @@ from .public_runtime import (
     read_current_pointer,
     validate_runtime_install_tree_path,
 )
+from .usage import require_legacy_helpers_idle
 
 
 def remove_inactive_runtime_versions_before_install(layout: PublicRuntimePackageLayout) -> None:
@@ -27,13 +28,14 @@ def remove_inactive_runtime_versions_before_install(layout: PublicRuntimePackage
         _validated_active_runtime_package_id(layout)
     except PublicRuntimeInstallError:
         return
-    remove_inactive_runtime_versions(layout=layout, lock_already_held=True)
+    remove_inactive_runtime_versions(layout=layout, lock_already_held=True, require_legacy_idle=True)
 
 
 def remove_inactive_runtime_versions(
     *,
     layout: PublicRuntimePackageLayout,
     lock_already_held: bool = False,
+    require_legacy_idle: bool = False,
 ) -> tuple[str, ...]:
     """Remove every published version except the package selected by current.json."""
 
@@ -46,7 +48,7 @@ def remove_inactive_runtime_versions(
         for inactive in inactive_dirs:
             members = assert_owned_runtime_version(layout, inactive)
             write_cleanup_snapshot(layout, inactive, members)
-        removed = _remove_runtime_version_directories(inactive_dirs)
+        removed = _remove_runtime_version_directories(inactive_dirs, require_legacy_idle=require_legacy_idle)
         retire_cleanup_snapshots(layout)
         _assert_single_runtime_version(layout, active_package_id)
         return removed
@@ -113,9 +115,13 @@ def _remove_runtime_version_metadata(metadata_files: tuple[Path, ...]) -> None:
             ) from exc
 
 
-def _remove_runtime_version_directories(inactive_dirs: tuple[Path, ...]) -> tuple[str, ...]:
+def _remove_runtime_version_directories(
+    inactive_dirs: tuple[Path, ...], *, require_legacy_idle: bool
+) -> tuple[str, ...]:
     removed: list[str] = []
     for inactive_dir in inactive_dirs:
+        if require_legacy_idle:
+            require_legacy_helpers_idle()
         try:
             shutil.rmtree(inactive_dir)
             fsync_directory(inactive_dir.parent)

@@ -10,6 +10,7 @@ from nexus_web.identity.runtime import (
     MACOS_RUNTIME_ICON_FILE_NAME,
     PRODUCT_NAME,
 )
+from nexus_web.runtime.availability.package import usage_probe
 from nexus_web.runtime.availability.package.macos import (
     MACOS_RUNTIME_HASH_CHECK_ENTRIES,
     MACOS_RUNTIME_IDENTITY_RELATIVE_PATH,
@@ -77,9 +78,11 @@ def macos_readme_text(*, version: str, distribution: bool = False) -> str:
 def macos_install_command_text() -> str:
     expected_identity = expected_macos_runtime_identity()
     identity_relative_path = "/".join(MACOS_RUNTIME_IDENTITY_RELATIVE_PATH)
+    probe_source = Path(usage_probe.__file__)
     python_source = render_template(
         load_template(_TEMPLATE_ROOT, _MACOS_INSTALLER_PYTHON_TEMPLATE_NAME),
         {
+            "__USAGE_PROBES__": load_template(probe_source.parent, probe_source.name).rstrip(),
             "__EXPECTED_PROTOCOL__": str(CURRENT_WEB_PROTOCOL),
             "__EXPECTED_BRIDGE_ABI__": str(current_macos_bridge_abi()),
             "__EXPECTED_CEF_VERSION__": repr(expected_identity.cef_version),

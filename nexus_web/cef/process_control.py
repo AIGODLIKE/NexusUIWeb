@@ -180,21 +180,25 @@ def state_is_protected(
     )
 
 
-def state_process_is_alive(state: PersistedHelperIdentity) -> bool:
-    """Return whether a persisted helper identity still proves a live helper."""
+def state_process_is_alive(state: PersistedHelperIdentity, *, assume_alive_if_unreadable: bool = False) -> bool:
+    """Installation can wait on uncertainty; signalling always requires positive identification."""
 
-    return pid_is_alive(state.helper_pid) and _state_process_has_matching_identity(state)
+    return pid_is_alive(state.helper_pid) and _state_process_has_matching_identity(
+        state, if_unreadable=assume_alive_if_unreadable
+    )
 
 
-def _state_process_has_matching_identity(state: PersistedHelperIdentity) -> bool:
+def _state_process_has_matching_identity(state: PersistedHelperIdentity, *, if_unreadable: bool = False) -> bool:
     process_token = state.process_token
-    if not process_token:
+    if not process_token and not if_unreadable:
         return False
     command = _process_command_line(state.helper_pid)
     if command is None:
-        return False
+        return if_unreadable
     if not _command_starts_with_executable(command, state.executable):
         return False
+    if not process_token:
+        return if_unreadable
     return _command_has_exact_argument(command, f"{cli_name('process-token')}={process_token}")
 
 
@@ -236,10 +240,9 @@ def _posix_process_command_line(pid: int) -> str | None:
             capture_output=True,
             text=True,
             encoding="utf-8",
-            errors="replace",
             timeout=0.5,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, UnicodeError, subprocess.TimeoutExpired):
         return None
     if completed.returncode != 0:
         return None
@@ -257,17 +260,17 @@ def _windows_process_command_line(pid: int) -> str | None:
                 "-ExecutionPolicy",
                 "Bypass",
                 "-Command",
+                "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
                 f'(Get-CimInstance Win32_Process -Filter "ProcessId = {pid}").CommandLine',
             ),
             check=False,
             capture_output=True,
             text=True,
             encoding="utf-8",
-            errors="replace",
             timeout=_WINDOWS_PROCESS_COMMAND_TIMEOUT_SECONDS,
             creationflags=_windows_process_command_creationflags(),
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, UnicodeError, subprocess.TimeoutExpired):
         return None
     if completed.returncode != 0:
         return None

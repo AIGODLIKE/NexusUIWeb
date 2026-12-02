@@ -9,9 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from nexus_web.cef.helper_state import HelperStateIdentity, write_helper_state
+from nexus_web.cef import process_control
+from nexus_web.cef.helper_state import HelperStateIdentity, PersistedHelperIdentity, write_helper_state
 from nexus_web.identity.paths import WebDataScope, runtime_helper_data_paths_for_scope
-from nexus_web.runtime.availability.package import public_runtime
+from nexus_web.runtime.availability.package import public_runtime, usage_probe
 from nexus_web.runtime.availability.package.file_lock import SystemFileLock
 from nexus_web.runtime.availability.package.install import public_runtime_layout
 from nexus_web.runtime.availability.package.usage import (
@@ -117,6 +118,24 @@ def test_runtime_package_in_use_covers_any_package_lease(
     assert runtime_package_in_use(layout) is False
 
 
+def test_invalid_lease_locations_block_but_regular_metadata_is_harmless(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    usage_root = layout.root / USAGE_DIR_NAME
+    usage_root.mkdir()
+    (usage_root / ".DS_Store").touch()
+    assert not runtime_package_in_use(layout)
+    wrong_type = usage_root / _PACKAGE_ID / "active.lock"
+    wrong_type.mkdir(parents=True)
+    assert runtime_package_in_use(layout)
+    wrong_type.rmdir()
+    assert not runtime_package_in_use(layout)
+    if sys.platform != "win32":
+        (usage_root / "relocated").symlink_to(tmp_path, target_is_directory=True)
+        assert runtime_package_in_use(layout)
+
+
 def _live_token_process() -> tuple[subprocess.Popen[str], str]:
     token = f"token-{os.getpid()}"
     process = subprocess.Popen(
@@ -128,12 +147,14 @@ def _live_token_process() -> tuple[subprocess.Popen[str], str]:
     return process, token
 
 
+@pytest.mark.parametrize("tokenless", (False, True))
 def test_legacy_helper_state_scan_requires_proven_live_process(
+    tokenless: bool,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     monkeypatch.setenv("NEXUS_WEB_UI_DATA_DIR", str(tmp_path / "data"))
-    scope = WebDataScope(runtime_id="runtime.legacy")
+    scope = WebDataScope(runtime_id="old/scopes/runtime.legacy", helper_key="team/shared")
     helper_paths = runtime_helper_data_paths_for_scope(scope)
     helper_paths.state_dir.mkdir(parents=True, exist_ok=True)
 
@@ -160,13 +181,22 @@ def test_legacy_helper_state_scan_requires_proven_live_process(
                 helper_process_group=None,
                 host_pid=os.getpid(),
                 executable=Path(sys.executable),
-                process_token=token,
+                process_token=None if tokenless else token,
             ),
         )
         deadline = time.monotonic() + 5
         while not legacy_helper_state_in_use() and time.monotonic() < deadline:
             time.sleep(0.05)
         assert legacy_helper_state_in_use() is True
+
+        def unavailable_command(_pid: int) -> None:
+            return None
+
+        with monkeypatch.context() as patch:
+            patch.setattr(process_control, "_process_command_line", unavailable_command)
+            assert legacy_helper_state_in_use() is True
+            identity = PersistedHelperIdentity("runtime.legacy", token, process.pid, None, os.getpid(), sys.executable)
+            assert process_control.state_process_is_alive(identity) is False
     finally:
         process.kill()
         process.wait()
@@ -190,6 +220,17 @@ def test_legacy_helper_state_scan_fails_closed_on_corrupt_and_inspects_linked_di
     state_file.write_text("{corrupt", encoding="utf-8")
     assert legacy_helper_state_in_use() is True
     state_file.unlink()
+    assert legacy_helper_state_in_use() is False
+
+    state_file.mkdir()
+    assert legacy_helper_state_in_use() is True
+    state_file.rmdir()
+    archive = helper_paths.logs_dir.joinpath(*(["archive"] * 15))
+    archive.mkdir(parents=True)
+    log = archive / "helper.log"
+    log.touch()
+    if sys.platform != "win32":
+        (archive / "latest.log").symlink_to(log)
     assert legacy_helper_state_in_use() is False
 
     moved_state = tmp_path / "moved_state"
@@ -226,3 +267,28 @@ def test_legacy_helper_state_scan_fails_closed_on_corrupt_and_inspects_linked_di
     (moved_state / "helper-state.json").unlink()
     moved_state.rmdir()
     assert legacy_helper_state_in_use() is True
+
+
+def test_legacy_directory_aliases_preserve_state_context_and_share_one_probe(tmp_path: Path) -> None:
+    helpers = tmp_path / "runtimes" / "r" / "helpers"
+    target = tmp_path / "relocated"
+    target.mkdir()
+    record = target / "helper-state.json"
+    record.touch()
+    for namespace, name in (("one", "state"), ("two", "state"), ("three", "logs")):
+        parent = helpers / namespace
+        parent.mkdir(parents=True)
+        alias = parent / name
+        if sys.platform == "win32":
+            subprocess.run(("cmd.exe", "/c", "mklink", "/J", str(alias), str(target)), check=True, capture_output=True)
+        else:
+            alias.symlink_to(target, target_is_directory=True)
+
+    inspected: list[Path] = []
+
+    def inspect(path: Path) -> bool:
+        inspected.append(path.resolve())
+        return False
+
+    assert not usage_probe.legacy_records_in_use(tmp_path, record.name, inspect)
+    assert inspected == [record.resolve()]

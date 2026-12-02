@@ -9,26 +9,25 @@ released by the OS and cleaned up by the install transaction.
 
 from __future__ import annotations
 
-import os
-import stat
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from ....cef.helper_state import HELPER_STATE_FILE, read_helper_state
+from ....cef.helper_state import HELPER_STATE_FILE, read_helper_state_file
 from ....cef.process_control import state_process_is_alive
-from ....identity.paths import WebHelperDataPaths, runtime_data_root
+from ....identity.paths import runtime_data_root
 from .file_lock import SystemFileLock
 from .file_operations import filesystem_path
+from .install_model import PublicRuntimeInstallError
 from .public_runtime import (
+    IGNORABLE_VERSION_METADATA_FILES,
     PublicRuntimePackageLayout,
     read_current_pointer,
     validate_runtime_install_id,
 )
+from .usage_probe import LEASE_LOCK_SUFFIX, held_usage_lease, legacy_records_in_use
 
 USAGE_DIR_NAME: Final = "usage"
-_LEASE_LOCK_SUFFIX: Final = ".lock"
-_MAX_LEGACY_SCAN_DEPTH: Final = 12
 
 
 class UsagePackageConflictError(RuntimeError):
@@ -116,129 +115,28 @@ def acquire_runtime_package_usage_locked(
 def runtime_package_in_use(layout: PublicRuntimePackageLayout) -> bool:
     """Return whether any live usage lease exists for any package in the store."""
 
-    usage_root = layout.root / USAGE_DIR_NAME
-    if not usage_root.is_dir():
-        return False
-    for package_dir in sorted(usage_root.iterdir(), key=lambda path: path.name):
-        if package_dir.is_symlink() or not package_dir.is_dir():
-            continue
-        for entry in sorted(package_dir.iterdir(), key=lambda path: path.name):
-            if entry.suffix != _LEASE_LOCK_SUFFIX:
-                continue
-            if _lease_lock_held(entry):
-                return True
-    return False
-
-
-def _is_link_or_reparse(path: Path) -> bool:
-    if path.is_symlink():
-        return True
-    try:
-        lstat = os.lstat(path)
-    except OSError:
-        return False
-    reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
-    return bool(reparse_attr and (getattr(lstat, "st_file_attributes", 0) & reparse_attr))
+    return held_usage_lease(layout.root / USAGE_DIR_NAME, IGNORABLE_VERSION_METADATA_FILES, _lease_lock_held)
 
 
 def legacy_helper_state_in_use() -> bool:
-    """Return whether a live or unverifiable legacy helper persists for pre-lease instances."""
-
-    root = runtime_data_root()
-    for folder in ("runtimes", "processes"):
-        base = root / folder
-        if not base.exists() and not _is_link_or_reparse(base):
-            continue
-        if _legacy_helper_tree_in_use(base, under_helpers=False, depth=0, ancestors=frozenset()):
-            return True
-    return False
+    """A live or unverifiable pre-lease helper must keep its runtime files."""
+    return legacy_records_in_use(runtime_data_root(), HELPER_STATE_FILE, _legacy_state_file_in_use)
 
 
-def _legacy_dir_identity(dir_path: Path, stat_info: os.stat_result) -> str | tuple[int, int]:
-    if os.name == "nt" or stat_info.st_ino == 0:
-        return os.path.realpath(dir_path).casefold()
-    return (stat_info.st_dev, stat_info.st_ino)
+def require_legacy_helpers_idle() -> None:
+    if legacy_helper_state_in_use():
+        raise PublicRuntimeInstallError("The runtime is in use; installation must wait.", reason="in_use")
 
 
 def _legacy_state_file_in_use(state_path: Path) -> bool:
-    if _is_link_or_reparse(state_path):
+    state = read_helper_state_file(state_path)
+    if state is None or not 0 < state.helper_pid <= 0x7FFFFFFF or state.process_token == "" or not state.executable:
         return True
-    try:
-        state_path.read_bytes()
-    except FileNotFoundError:
-        return False
-    except OSError:
-        return True
-    state = read_helper_state(_helper_paths_for_state_file(state_path))
-    if state is None or state.helper_pid <= 0 or not state.process_token or not state.executable:
-        return True
-    return state_process_is_alive(state)
-
-
-def _legacy_entry_in_use(
-    entry: Path,
-    *,
-    parent_name: str,
-    under_helpers: bool,
-    depth: int,
-    ancestors: frozenset[str | tuple[int, int]],
-) -> bool:
-    is_link = _is_link_or_reparse(entry)
-    try:
-        entry_stat = os.stat(entry)
-    except FileNotFoundError:
-        return is_link
-    except OSError:
-        return True
-    if stat.S_ISDIR(entry_stat.st_mode):
-        next_under = under_helpers or entry.name.casefold() == "helpers"
-        return _legacy_helper_tree_in_use(entry, under_helpers=next_under, depth=depth + 1, ancestors=ancestors)
-    if is_link:
-        return True
-    if under_helpers and parent_name.casefold() == "state" and entry.name.casefold() == HELPER_STATE_FILE:
-        return _legacy_state_file_in_use(entry)
-    return False
-
-
-def _legacy_helper_tree_in_use(
-    dir_path: Path,
-    *,
-    under_helpers: bool,
-    depth: int,
-    ancestors: frozenset[str | tuple[int, int]],
-) -> bool:
-    if depth > _MAX_LEGACY_SCAN_DEPTH:
-        return True
-    try:
-        stat_info = os.stat(dir_path)
-    except OSError:
-        return True
-    if not stat.S_ISDIR(stat_info.st_mode):
-        return True
-    dir_id = _legacy_dir_identity(dir_path, stat_info)
-    if dir_id in ancestors:
-        return True
-    next_ancestors = ancestors | {dir_id}
-    try:
-        entries = sorted(dir_path.iterdir(), key=lambda path: path.name)
-    except FileNotFoundError:
-        return _is_link_or_reparse(dir_path)
-    except OSError:
-        return True
-    return any(
-        _legacy_entry_in_use(
-            entry,
-            parent_name=dir_path.name,
-            under_helpers=under_helpers,
-            depth=depth,
-            ancestors=next_ancestors,
-        )
-        for entry in entries
-    )
+    return state_process_is_alive(state, assume_alive_if_unreadable=True)
 
 
 def _lease_lock_path(layout: PublicRuntimePackageLayout, package_id: str, lease_token: str) -> Path:
-    return layout.root / USAGE_DIR_NAME / package_id / f"{validate_runtime_install_id(lease_token)}{_LEASE_LOCK_SUFFIX}"
+    return layout.root / USAGE_DIR_NAME / package_id / f"{validate_runtime_install_id(lease_token)}{LEASE_LOCK_SUFFIX}"
 
 
 def _lease_lock_held(path: Path) -> bool:
@@ -251,19 +149,6 @@ def _lease_lock_held(path: Path) -> bool:
         return True
     lock.release()
     return False
-
-
-def _helper_paths_for_state_file(state_path: Path) -> WebHelperDataPaths:
-    state_dir = state_path.parent
-    root = state_dir.parent
-    return WebHelperDataPaths(
-        root=root,
-        control_dir=root / "control",
-        state_dir=state_dir,
-        logs_dir=root / "logs",
-        crash_dumps_dir=root / "crash_dumps",
-        cef_root_dir=root / "cef_root",
-    )
 
 
 __all__ = [

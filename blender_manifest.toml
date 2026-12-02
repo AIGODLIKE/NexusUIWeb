@@ -429,6 +429,7 @@ paths = [
   "nexus_web/runtime/availability/package/public_runtime.py",
   "nexus_web/runtime/availability/package/result.py",
   "nexus_web/runtime/availability/package/usage.py",
+  "nexus_web/runtime/availability/package/usage_probe.py",
   "nexus_web/runtime/availability/package/versions.py",
   "nexus_web/runtime/source/page_validation.py",
   "nexus_web/runtime/source/permissions.py",

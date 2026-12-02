@@ -149,7 +149,7 @@ def _write_helper_state(
     public_home: Path,
     *,
     pid: int,
-    token: str,
+    token: str | None,
     executable: str | None = None,
 ) -> Path:
     state_path = (
@@ -234,7 +234,10 @@ def test_standalone_installer_protects_live_usage_lock_and_allows_retry_after_re
 
 
 @pytest.mark.skipif(sys.platform not in {"darwin", "win32"}, reason="Standalone installers target macOS and Windows.")
-def test_standalone_installer_ignores_stale_empty_lease_and_blocks_live_legacy_helper(tmp_path: Path) -> None:
+@pytest.mark.parametrize("saved_token", ("legacy-token-12345", None))
+def test_standalone_installer_ignores_stale_empty_lease_and_blocks_live_legacy_helper(
+    tmp_path: Path, saved_token: str | None
+) -> None:
     script, rel_root, _prefix = _build_platform_installer(tmp_path)
     public_home = tmp_path / "public-home"
     runtime_root = public_home / rel_root
@@ -255,7 +258,7 @@ def test_standalone_installer_ignores_stale_empty_lease_and_blocks_live_legacy_h
     token = "legacy-token-12345"
     stub = _spawn_legacy_helper_stub(token)
     try:
-        _write_helper_state(public_home, pid=stub.pid, token=token)
+        _write_helper_state(public_home, pid=stub.pid, token=saved_token)
         blocked = _run_installer(script, public_home=public_home)
         assert blocked.returncode != 0
         assert json.loads(current_pointer.read_text(encoding="utf-8"))["package_id"] == second_id
@@ -437,14 +440,45 @@ def test_standalone_installer_blocks_corrupt_legacy_state_and_allows_after_remov
         / "helper-state.json"
     )
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    for corrupt_content in ("{not valid json", "{}", '{"runtime_id": "r", "helper_pid": 0, "host_pid": 1}'):
+    for corrupt_content in (
+        "{not valid json",
+        "{}",
+        '[{"runtime_id":"r","helper_pid":2147483647,"host_pid":1,"executable":"x","process_token":"old"}]',
+        '{"runtime_id": "r", "helper_pid": 0, "host_pid": 1}',
+    ):
         state_path.write_text(corrupt_content, encoding="utf-8")
         blocked = _run_installer(script, public_home=public_home)
         assert blocked.returncode != 0
         assert json.loads(current_pointer.read_text(encoding="utf-8"))["package_id"] == first_id
         assert first_dir.is_dir()
 
-    state_path.unlink()
+    # Invalid bytes inside otherwise valid JSON must never become a different executable.
+    state_path.write_bytes(
+        json.dumps(
+            {"runtime_id": "r", "helper_pid": 1, "host_pid": 1, "process_token": "old", "executable": "bad-byte"}
+        )
+        .encode()
+        .replace(b"bad-byte", b"bad-\xff")
+    )
+    for invalid_directory in (False, True):
+        if invalid_directory:
+            state_path.unlink()
+            state_path.mkdir()
+        blocked = _run_installer(script, public_home=public_home)
+        assert blocked.returncode != 0
+        assert "正在使用" in blocked.stderr + blocked.stdout
+        assert "Traceback" not in blocked.stderr
+        assert json.loads(current_pointer.read_text(encoding="utf-8"))["package_id"] == first_id
+        assert first_dir.is_dir()
+
+    state_path.rmdir()
+    # A valid log archive cannot by itself keep an idle runtime busy.
+    archive = state_path.parents[1] / "logs" / Path(*(["archive"] * 15))
+    archive.mkdir(parents=True)
+    log = archive / "helper.log"
+    log.write_text("old log", encoding="utf-8")
+    if sys.platform != "win32":
+        (archive / "latest.log").symlink_to(log)
     _assert_install_ok(_run_installer(script, public_home=public_home))
     assert json.loads(current_pointer.read_text(encoding="utf-8"))["package_id"] != first_id
 
@@ -509,6 +543,18 @@ def test_standalone_installer_inspects_linked_legacy_state_dirs_and_blocks_broke
         assert json.loads(current_pointer.read_text(encoding="utf-8"))["package_id"] == second_id
     finally:
         _remove_directory_link(loop_link)
+
+    broken_parent = tmp_path / "relocated-data"
+    target = tmp_path / "removed-data"
+    target.mkdir()
+    _link_directory(broken_parent, target)
+    target.rmdir()
+    try:
+        blocked = _run_installer(script, public_home=public_home, data_dir=broken_parent)
+        assert blocked.returncode != 0
+        assert json.loads(current_pointer.read_text(encoding="utf-8"))["package_id"] == second_id
+    finally:
+        _remove_directory_link(broken_parent)
 
     _assert_install_ok(_run_installer(script, public_home=public_home))
     assert json.loads(current_pointer.read_text(encoding="utf-8"))["package_id"] != second_id

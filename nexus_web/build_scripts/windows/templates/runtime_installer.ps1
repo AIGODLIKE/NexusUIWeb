@@ -17,7 +17,6 @@ $TransactionLockName = "transaction.lock"
 $UpdatePendingFileName = "update_pending.json"
 $InstallPendingFileName = "install_pending.json"
 $HelperStateFileName = "helper-state.json"
-$MaxLegacyScanDepth = 12
 $ProcessTokenArgPrefix = "--nexus-web-ui-process-token="
 $InUseMessage = "运行组件正在使用中，或无法安全确认使用状态；请关闭正在使用运行组件的程序后重试。"
 $PendingTransactionMessage = "检测到未完成的运行组件安装或更新事务，请先恢复或完成后再重试。"
@@ -169,24 +168,25 @@ function Test-UsageLeasesInUse([string]$Root) {
     return $false
 }
 
-function Read-LegacyHelperState([string]$StatePath) {
-    try {
-        $text = [System.IO.File]::ReadAllText($StatePath, [System.Text.Encoding]::UTF8)
-    } catch [System.IO.FileNotFoundException] {
-        return @{ "status" = "missing" }
-    } catch { return @{ "status" = "corrupt" } }
-    try { $raw = $text | ConvertFrom-Json -ErrorAction Stop } catch { return @{ "status" = "corrupt" } }
-    if ($null -eq $raw) { return @{ "status" = "corrupt" } }
-    $props = $raw.PSObject.Properties
-    $vals = @{}
-    foreach ($k in @("runtime_id", "process_token", "helper_pid", "helper_process_group", "host_pid", "executable")) {
-        $vals[$k] = if ($null -ne $props[$k]) { $props[$k].Value } else { $null }
+function Test-LegacyRecordInUse([string]$StatePath) {
+    # The tree probe treats I/O, decoding and parser failures as unknown occupancy.
+    $bytes = [System.IO.File]::ReadAllBytes($StatePath)
+    $text = [System.Text.UTF8Encoding]::new($false, $true).GetString($bytes)
+    if (-not $text.TrimStart().StartsWith("{")) { return $true }
+    $raw = ConvertFrom-Json -InputObject $text -ErrorAction Stop
+    $fields = [System.Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    foreach ($field in $raw.PSObject.Properties) {
+        if ($field.Value -is [Array] -or $field.Value -is [System.Management.Automation.PSCustomObject]) { return $true }
+        $fields[$field.Name] = $field.Value
     }
-    if (-not ($vals["runtime_id"] -is [string]) -or -not ($vals["executable"] -is [string])) { return @{ "status" = "corrupt" } }
-    if (-not ($vals["process_token"] -is [string]) -or [string]::IsNullOrEmpty($vals["process_token"]) -or [string]::IsNullOrEmpty($vals["executable"])) { return @{ "status" = "corrupt" } }
-    if ((-not (Test-JsonInt $vals["helper_pid"])) -or (-not (Test-JsonInt $vals["host_pid"])) -or ($vals["helper_pid"] -le 0)) { return @{ "status" = "corrupt" } }
-    if (($null -ne $vals["helper_process_group"]) -and (-not (Test-JsonInt $vals["helper_process_group"]))) { return @{ "status" = "corrupt" } }
-    return @{ "status" = "ok"; "helper_pid" = [int]$vals["helper_pid"]; "executable" = $vals["executable"]; "process_token" = $vals["process_token"] }
+    $token = $fields["process_token"]
+    $group = $fields["helper_process_group"]
+    $targetPid = $fields["helper_pid"]
+    if ($fields["runtime_id"] -isnot [string] -or $fields["executable"] -isnot [string] -or -not $fields["executable"]) { return $true }
+    if ($null -ne $token -and ($token -isnot [string] -or -not $token)) { return $true }
+    if (-not (Test-JsonInt $targetPid) -or $targetPid -le 0 -or $targetPid -gt [int]::MaxValue) { return $true }
+    if (-not (Test-JsonInt $fields["host_pid"]) -or ($null -ne $group -and -not (Test-JsonInt $group))) { return $true }
+    return (Test-LegacyProcessAlive $fields)
 }
 
 function Test-PidAlive([int]$TargetPid) {
@@ -208,6 +208,7 @@ function Test-CommandMatchesHelper([string]$CommandLine, [string]$Executable, [s
         }
     }
     if (-not $starts) { return $false }
+    if ([string]::IsNullOrEmpty($ProcessToken)) { return $true }
     $pattern = "(?<!\S)" + [regex]::Escape("$ProcessTokenArgPrefix$ProcessToken") + "(?!\S)"
     return ($CommandLine -cmatch $pattern)
 }
@@ -218,7 +219,6 @@ function Test-LegacyProcessAlive($State) {
     try {
         $cim = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $targetPid" -ErrorAction Stop
     } catch { return $true }
-    if ($null -eq $cim) { return (Test-PidAlive $targetPid) }
     $expectedName = Split-Path -Leaf $State["executable"]
     if (-not [string]::IsNullOrWhiteSpace($cim.Name) -and -not [string]::IsNullOrWhiteSpace($expectedName) -and -not $cim.Name.Equals($expectedName, [System.StringComparison]::OrdinalIgnoreCase)) {
         return $false
@@ -233,52 +233,69 @@ function Resolve-DirKey($Item) {
         $target = if ($Item.Target -is [array]) { $Item.Target[0] } else { [string]$Item.Target }
         if (-not [string]::IsNullOrWhiteSpace($target)) {
             $clean = $target -replace '^(\\\\\?\\|\\\?\?\\)', ''
+            if ($clean -ne $target -and $clean.StartsWith('UNC\', [System.StringComparison]::OrdinalIgnoreCase)) { $clean = '\\' + $clean.Substring(4) }
             if (-not [System.IO.Path]::IsPathRooted($clean)) { $clean = Join-Path (Split-Path -Parent $Item.FullName) $clean }
             $resolved = $clean
         }
     }
-    return [System.IO.Path]::GetFullPath($resolved).TrimEnd([System.IO.Path]::DirectorySeparatorChar).ToLowerInvariant()
+    return [System.IO.Path]::GetFullPath($resolved)
 }
 
-function Test-LegacyHelperTreeInUse([string]$DirPath, [bool]$UnderHelpers, [int]$Depth, [hashtable]$Ancestors) {
-    if ($Depth -gt $MaxLegacyScanDepth) { return $true }
+function Test-LegacyHelperTreeInUse($BaseItem, $Seen) {
+    $pending = [System.Collections.Stack]::new()
+    $pending.Push(@{ Item = $BaseItem; UnderHelpers = $false; Ancestors = @{} })
     try {
-        $dirItem = Get-Item -LiteralPath $DirPath -Force -ErrorAction Stop
-        if (-not $dirItem.PSIsContainer) { return $true }
-        $dirKey = Resolve-DirKey $dirItem
+        while ($pending.Count -gt 0) {
+            $branch = $pending.Pop()
+            $dir = $branch.Item
+            $key = Resolve-DirKey $dir
+            if ($branch.Ancestors.ContainsKey($key) -or -not [System.IO.Directory]::Exists($key)) { return $true }
+            $inState = $branch.UnderHelpers -and $dir.Name -eq "state"
+            if (-not $Seen.Add("$($branch.UnderHelpers)|$inState|$key")) { continue }
+            $ancestors = $branch.Ancestors.Clone()
+            $ancestors[$key] = $true
+            foreach ($entry in (Get-ChildItem -LiteralPath $key -Force -ErrorAction Stop)) {
+                if ($inState -and $entry.Name -eq $HelperStateFileName) {
+                    if ($entry.PSIsContainer -or (Test-IsReparsePoint $entry)) { return $true }
+                    if (Test-LegacyRecordInUse $entry.FullName) { return $true }
+                } elseif ($entry.PSIsContainer) {
+                    $pending.Push(@{ Item = $entry; UnderHelpers = ($branch.UnderHelpers -or $entry.Name -eq "helpers"); Ancestors = $ancestors })
+                } elseif (($branch.UnderHelpers -and $entry.Name -eq "state") -or
+                          ((Test-IsReparsePoint $entry) -and -not [System.IO.File]::Exists((Resolve-DirKey $entry)))) {
+                    return $true
+                }
+            }
+        }
     } catch { return $true }
-    if ($Ancestors.ContainsKey($dirKey)) { return $true }
-    $nextAncestors = @{}
-    foreach ($k in $Ancestors.Keys) { $nextAncestors[$k] = $true }
-    $nextAncestors[$dirKey] = $true
-    try { $entries = @(Get-ChildItem -LiteralPath $DirPath -Force -ErrorAction Stop) } catch { return $true }
-    foreach ($entry in $entries) {
-        if ($entry.PSIsContainer) {
-            $nextUnder = $UnderHelpers -or $entry.Name.Equals("helpers", [System.StringComparison]::OrdinalIgnoreCase)
-            if (Test-LegacyHelperTreeInUse $entry.FullName $nextUnder ($Depth + 1) $nextAncestors) { return $true }
-            continue
-        }
-        if (Test-IsReparsePoint $entry) { return $true }
-        if ($UnderHelpers -and (Split-Path -Leaf $DirPath).Equals("state", [System.StringComparison]::OrdinalIgnoreCase) -and $entry.Name.Equals($HelperStateFileName, [System.StringComparison]::OrdinalIgnoreCase)) {
-            $state = Read-LegacyHelperState $entry.FullName
-            if ($state["status"] -eq "corrupt") { return $true }
-            if (($state["status"] -eq "ok") -and (Test-LegacyProcessAlive $state)) { return $true }
-        }
-    }
     return $false
+}
+
+function Get-LegacyBase([string]$Path) {
+    $candidate = $Path
+    while ($true) {
+        $item = Get-PathItemOrNull $candidate
+        if ($null -ne $item) {
+            if (-not $item.PSIsContainer -or -not [System.IO.Directory]::Exists((Resolve-DirKey $item))) {
+                throw "Unreadable legacy helper directory: $candidate"
+            }
+            if ($candidate -eq $Path) { return $item }
+            return $null
+        }
+        $parent = [System.IO.Directory]::GetParent($candidate)
+        if ($null -eq $parent) { throw "Missing legacy helper root: $Path" }
+        $candidate = $parent.FullName
+    }
 }
 
 function Test-LegacyHelperInUse() {
     $dataRoot = Runtime-DataRoot
-    foreach ($folder in @("runtimes", "processes")) {
-        $base = Join-Path $dataRoot $folder
-        try {
-            $baseItem = Get-PathItemOrNull $base
-            if ($null -eq $baseItem) { continue }
-            if (-not $baseItem.PSIsContainer) { return $true }
-        } catch { return $true }
-        if (Test-LegacyHelperTreeInUse $base $false 0 @{}) { return $true }
-    }
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    try {
+        foreach ($folder in @("runtimes", "processes")) {
+            $item = Get-LegacyBase (Join-Path $dataRoot $folder)
+            if ($null -ne $item -and (Test-LegacyHelperTreeInUse $item $seen)) { return $true }
+        }
+    } catch { return $true }
     return $false
 }
 
@@ -530,6 +547,7 @@ function Remove-InactiveRuntimeVersions([string]$VersionsDir, [string]$KeepVersi
         }
     }
     foreach ($entry in $inactive) {
+        Assert-RuntimeNotInUse $Root
         try {
             Remove-Item -LiteralPath $entry.FullName -Recurse -Force -ErrorAction Stop
         } catch {
@@ -594,6 +612,8 @@ function Install-Runtime([string]$SourceDir) {
                     "schema_version" = $SchemaVersion
                     "written_at_unix_ms" = Unix-Milliseconds
                 }
+                # A pre-lease helper may have started while the package was copied.
+                Assert-RuntimeNotInUse $root
                 Write-AtomicJson (Join-Path $root "current.json") @{
                     "package_id" = $packageId
                     "schema_version" = $SchemaVersion
