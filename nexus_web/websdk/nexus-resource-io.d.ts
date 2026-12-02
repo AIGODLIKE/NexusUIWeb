@@ -381,7 +381,7 @@ export interface NexusResourceIO {
     actionName: string,
     options: WebUIActionWithResourceInput & { requestOptions?: WebUIRequestOptions },
   ): Promise<WebUIJSONValue>;
-  /** Rejects with code 'unsupported_feature' unless nexus-resource-dom.js was also loaded. */
+  /** Rejects with 'unsupported_feature' without the DOM module, or 'cancelled' on a closed DOM instance. */
   registerAdapter(adapter: NexusResourceAdapter): Promise<NexusResourceAdapterHandle>;
   /** Rejects with code 'unsupported_feature' unless nexus-resource-dom.js was also loaded. */
   enableDOM(options?: NexusEnableDOMOptions): Promise<boolean>;

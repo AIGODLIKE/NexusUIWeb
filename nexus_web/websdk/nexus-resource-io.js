@@ -10,7 +10,7 @@
 }(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this), function (root) {
   'use strict';
 
-  var VERSION = '0.1.0';
+  var VERSION = '0.1.1';
   var READ_CONCURRENCY = 4;
   var UPLOAD_CONCURRENCY = 3;
   var RECEIPT_DEBOUNCE_MS = 100;
@@ -571,10 +571,11 @@
     function dispose() {
       if (disposed) { return; }
       disposed = true;
-      listeners.onImport.length = 0;
-      listeners.onFiles.length = 0;
-      listeners.onImages.length = 0;
-      listeners.onText.length = 0;
+      // Adapter cleanup can attach a new instance to the same page.
+      try {
+        if (webui.__nexusResourceIOInstance === resourceIO) { webui.__nexusResourceIOInstance = null; }
+      } catch (error) { /* a frozen webui does not support memoization */ }
+      Object.keys(listeners).forEach(function (kind) { listeners[kind].length = 0; });
       receiptQueue.flushNow();
       if (domExtension && isFn(domExtension.disposeDom)) { domExtension.disposeDom(); }
       if (subscriptionHandle && isFn(subscriptionHandle.release)) {
@@ -582,7 +583,6 @@
           recordDiagnostic('resource_io_unsubscribe_failed', { errorCode: (error && error.code) || 'unknown' });
         });
       }
-      try { webui.__nexusResourceIOInstance = null; } catch (error) { /* best-effort cleanup */ }
     }
 
     var resourceIO = {

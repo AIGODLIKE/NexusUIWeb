@@ -39,7 +39,7 @@
 }(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this), function (root) {
   'use strict';
 
-  var VERSION = '0.1.0';
+  var VERSION = '0.1.1';
   var SVG_READ_CONCURRENCY = 3;
 
   function recordDomDiagnostic(kind, error) {
@@ -290,23 +290,31 @@
 
   // ---- adapter registry ----
   function installInto(resourceIO, ioCtx) {
-    var adapters = [];
+    var adapters = new Set();
     var userAdapterPriority = 50;
+    var disposed = false;
 
-    function indexOfId(id) {
-      for (var i = 0; i < adapters.length; i += 1) { if (adapters[i].id === id) { return i; } }
-      return -1;
+    function reportDisposeError(error) {
+      recordDomDiagnostic('resource_io_adapter_dispose_failed', error);
+    }
+
+    function disposeAdapter(adapter) {
+      if (typeof adapter.dispose !== 'function') { return; }
+      try { Promise.resolve(adapter.dispose()).catch(reportDisposeError); }
+      catch (error) { reportDisposeError(error); }
+    }
+
+    function unregisterAdapter(adapter) {
+      if (adapters.delete(adapter)) { disposeAdapter(adapter); }
     }
 
     function insertAdapter(adapter) {
-      var existingIndex = indexOfId(adapter.id);
-      if (existingIndex >= 0) {
-        var old = adapters[existingIndex];
-        if (typeof old.dispose === 'function') { try { old.dispose(); } catch (error) { /* adapter teardown is best-effort */ } }
-        adapters.splice(existingIndex, 1);
-      }
-      adapters.push(adapter);
-      adapters.sort(function (a, b) { return (b.priority || 0) - (a.priority || 0); });
+      var ordered = Array.from(adapters);
+      var previous = ordered.find(function (entry) { return entry.id === adapter.id; });
+      ordered.push(adapter);
+      // A fresh ordered set keeps new registrations out of an import already in progress.
+      adapters = new Set(ordered.sort(function (a, b) { return (b.priority || 0) - (a.priority || 0); }));
+      if (previous) { unregisterAdapter(previous); }
     }
 
     function registerAdapter(adapter) {
@@ -322,13 +330,12 @@
         export: adapter.export,
         dispose: adapter.dispose
       };
+      if (disposed) {
+        return Promise.reject(ioCtx.ioError('cancelled', 'Cannot register an adapter on a disposed resource IO instance.'));
+      }
       insertAdapter(normalized);
       return Promise.resolve({
-        unregister: function () {
-          var index = indexOfId(normalized.id);
-          if (index >= 0 && adapters[index] === normalized) { adapters.splice(index, 1); }
-          if (typeof normalized.dispose === 'function') { try { normalized.dispose(); } catch (error) { /* best-effort */ } }
-        }
+        unregister: function () { unregisterAdapter(normalized); }
       });
     }
 
@@ -347,11 +354,11 @@
 
     function dispatch(dispatchCtx) {
       var ctx = buildAdapterContext(dispatchCtx.element, dispatchCtx.event, dispatchCtx.webui);
-      for (var i = 0; i < adapters.length; i += 1) {
-        var adapter = adapters[i];
+      for (var adapter of adapters) {
+        if (!adapters.has(adapter)) { continue; }
         var handles = false;
         try { handles = !!adapter.canHandle(ctx); } catch (error) { handles = false; }
-        if (handles) { return Promise.resolve(adapter.import(ctx)); }
+        if (handles && adapters.has(adapter)) { return Promise.resolve(adapter.import(ctx)); }
       }
       return Promise.resolve();
     }
@@ -359,6 +366,7 @@
     var teardownClick = installClickDelegationOnce(resourceIO, ioCtx, null);
 
     function enableDOM(domOptions) {
+      if (disposed) { return Promise.resolve(false); }
       domOptions = domOptions || {};
       teardownClick();
       if (domOptions.enabled === false) { teardownClick = function () {}; return Promise.resolve(false); }
@@ -367,11 +375,12 @@
     }
 
     function disposeDom() {
+      if (disposed) { return; }
+      disposed = true;
+      var retired = adapters;
+      adapters = new Set();
       teardownClick();
-      adapters.slice().forEach(function (adapter) {
-        if (typeof adapter.dispose === 'function') { try { adapter.dispose(); } catch (error) { /* best-effort */ } }
-      });
-      adapters.length = 0;
+      retired.forEach(disposeAdapter);
     }
 
     return { dispatch: dispatch, disposeDom: disposeDom, registerAdapter: registerAdapter, enableDOM: enableDOM };

@@ -813,6 +813,118 @@ _RESOURCE_IO_BEHAVIOR_TESTS = textwrap.dedent(
       assert.strictEqual(calls, 1, 'listeners must not fire again after dispose');
     }
 
+    function adapterTestPage() {
+      const options = {};
+      const ctx = attachWithResourceIO(options);
+      const io = ctx.attached.resourceIO;
+      ctx.doc.__hitElement = createFakeElement('canvas');
+      function pick(name, instance = io) {
+        options.pickFilesResult = {
+          operationId: 'op-' + name, result: {importId: 'pick-' + name, files: [makeFileItem({name})]}
+        };
+        return instance.pickFiles();
+      }
+      return {io, pick, doc: ctx.doc, attach: () => ctx.NexusResourceKit.attach(ctx.fixture.webui).resourceIO};
+    }
+
+    async function adapterCleanupBelongsToOneRegistration() {
+      const {io, pick} = adapterTestPage();
+      const cleaned = [], imports = [];
+      const register = (id, name, priority, cleanup) => io.registerAdapter({
+        id, priority, canHandle: () => true,
+        import(ctx) { imports.push([name, ctx.importEvent.files[0].name]); },
+        dispose() { cleaned.push(name); if (cleanup) { cleanup(); } }
+      });
+      const old = await register('tool', 'old', 60, () => {
+        if (cleaned.length === 1) { old.unregister(); }
+      });
+      const neighbor = await register('other', 'neighbor', 50);
+      const current = await register('tool', 'new', 60, () => { throw new Error('cleanup failed'); });
+      old.unregister(); old.unregister();
+      assert.deepStrictEqual(cleaned, ['old']);
+      await pick('first.png');
+      current.unregister(); current.unregister();
+      await pick('second.png');
+      assert.deepStrictEqual(imports, [['new', 'first.png'], ['neighbor', 'second.png']]);
+      io.dispose(); io.dispose();
+      neighbor.unregister(); current.unregister();
+      assert.deepStrictEqual(cleaned, ['old', 'new', 'neighbor']);
+    }
+
+    async function registrationInsideCleanupHonorsTheLatestReplacement() {
+      const {io, pick, doc} = adapterTestPage();
+      const cleaned = [], imports = [];
+      const register = (name, cleanup) => io.registerAdapter({
+        id: 'tool', canHandle: () => true, import: () => imports.push(name),
+        dispose() { cleaned.push(name); if (cleanup) { cleanup(); } }
+      });
+      let newest, late;
+      const first = await register('first', () => {
+        newest = register('last', () => { late = register('during shutdown'); });
+      });
+      const middle = await register('middle');
+      first.unregister(); middle.unregister();
+      await pick('last.png');
+      assert.deepStrictEqual(imports, ['last']);
+      assert.deepStrictEqual(cleaned, ['first', 'middle']);
+      io.dispose();
+      (await newest).unregister();
+      await assert.rejects(late, { code: 'cancelled' });
+      assert.deepStrictEqual(cleaned, ['first', 'middle', 'last']);
+      assert.strictEqual(await io.enableDOM(), false);
+      assert.strictEqual(doc.listenerCount('click'), 0);
+    }
+
+    async function retiredAdaptersCannotClaimAnImport() {
+      for (const action of ['withdraw-yes', 'withdraw-no', 'replace', 'close']) {
+        const {io, pick} = adapterTestPage();
+        const handled = [];
+        const add = (id, name, priority, canHandle) => io.registerAdapter({
+          id, priority, canHandle, import() { handled.push(name); }
+        });
+        const first = await add('tool', 'retired', 60, () => {
+          if (action === 'close') { io.dispose(); }
+          else if (action === 'replace') { add('tool', 'new', 60, () => true); }
+          else { first.unregister(); }
+          return action !== 'withdraw-no';
+        });
+        await add('other', 'neighbor', 50, () => true);
+        await pick('one.png');
+        assert.deepStrictEqual(handled, action === 'close' ? [] : ['neighbor']);
+        if (action === 'replace') {
+          await pick('two.png');
+          assert.deepStrictEqual(handled, ['neighbor', 'new']);
+        }
+        io.dispose();
+      }
+    }
+
+    async function cleanupCanAttachAFreshInstance() {
+      const {io, pick, attach, doc} = adapterTestPage();
+      const handled = [];
+      let fresh, registered;
+      await io.registerAdapter({
+        id: 'tool', canHandle: () => true, import() {},
+        dispose() {
+          fresh = attach();
+          registered = fresh.registerAdapter({
+            id: 'tool', canHandle: () => true, import() { handled.push('fresh'); },
+            dispose() { return Promise.reject(new Error('asynchronous cleanup failure')); }
+          });
+        }
+      });
+      io.dispose();
+      await registered;
+      assert.notStrictEqual(fresh, io);
+      assert.strictEqual(attach(), fresh);
+      assert.strictEqual(doc.listenerCount('click'), 1);
+      await pick('current.png', fresh);
+      assert.deepStrictEqual(handled, ['fresh']);
+      fresh.dispose(); await tick(0);
+      assert.strictEqual(doc.listenerCount('click'), 0);
+      assert.ok(global.__nexusHostMessageDiagnostics.messages.some(m => m.kind === 'resource_io_adapter_dispose_failed'));
+    }
+
     async function multipleAttachesOnSameWebUIDoNotDoubleBindGlobalClickListener() {
       resetGlobals();
       var doc = createFakeDocument();
@@ -1047,6 +1159,10 @@ _RESOURCE_IO_BEHAVIOR_TESTS = textwrap.dedent(
       await reportImportBatchesTwoEventsIntoOneDebouncedCall();
       await binaryImportDoesNotAcknowledgeUnreadBytes();
       await disposeReleasesSubscriptionAndStopsFutureDelivery();
+      await adapterCleanupBelongsToOneRegistration();
+      await registrationInsideCleanupHonorsTheLatestReplacement();
+      await retiredAdaptersCannotClaimAnImport();
+      await cleanupCanAttachAFreshInstance();
       await multipleAttachesOnSameWebUIDoNotDoubleBindGlobalClickListener();
       await domDefaultAdapterRendersImagesIntoMarkedTargetOnHitTestedDrop();
       await canvasAdapterDrawsImageAtLocalPointOnCanvasTarget();

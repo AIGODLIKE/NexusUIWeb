@@ -1,5 +1,5 @@
 # 96 Page SDK Quick Reference
-<!-- source-sha256: 720e6644f243b7bb3df7ea258a4d12de00c52f0b3fad5a9f20577bcafabd971b -->
+<!-- source-sha256: 032a1e4ad6e8935501d85f37573905f16aef8c37b073cf0ec785ff2043c0eaca -->
 
 ## When to use
 
@@ -1138,7 +1138,7 @@ export interface NexusResourceIO {
     actionName: string,
     options: WebUIActionWithResourceInput & { requestOptions?: WebUIRequestOptions },
   ): Promise<WebUIJSONValue>;
-  /** Rejects with code 'unsupported_feature' unless nexus-resource-dom.js was also loaded. */
+  /** Rejects with 'unsupported_feature' without the DOM module, or 'cancelled' on a closed DOM instance. */
   registerAdapter(adapter: NexusResourceAdapter): Promise<NexusResourceAdapterHandle>;
   /** Rejects with code 'unsupported_feature' unless nexus-resource-dom.js was also loaded. */
   enableDOM(options?: NexusEnableDOMOptions): Promise<boolean>;

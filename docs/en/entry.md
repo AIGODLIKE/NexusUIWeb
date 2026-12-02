@@ -254,6 +254,8 @@ webui.resourceIO.registerAdapter({
 
 Only `id`, `canHandle(ctx)`, and `import(ctx)` are required; optional fields are `priority` (default `50`; the built-in canvas adapter is `10`), `export(ctx)`, and `dispose()`. The packaged `nexus-resource-adapter-fabric.js` is a reference fabric.js adapter implementation. When an adapter or its dependency library is missing, landing points are silently left unhandled without throwing; `registerAdapter` itself only rejects an `unsupported_feature` error when the zero-code script is not loaded.
 
+Registering the same `id` replaces the previous adapter. Replacement, calling the returned handle’s `unregister()`, or calling `resourceIO.dispose()` ends the corresponding registration and calls its optional `dispose()` exactly once. Repeatedly unregistering an old handle leaves its replacement and other adapters available. An adapter that unregisters before its import handler starts is skipped. New registrations participate from the next import. A closed resource instance rejects registration with `cancelled`, leaving cleanup to the caller. To resume importing, obtain a new instance with `NexusResourceKit.attach(webui).resourceIO`.
+
 **Custom business**: skip zero-code scanning and call `resourceIO` directly to handle import events or proactively pick / save:
 
 ```js
