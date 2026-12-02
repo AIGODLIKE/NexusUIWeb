@@ -164,7 +164,7 @@ def test_partial_response_body_cannot_exceed_content_range_without_content_lengt
         downloaded_bytes=half,
     )
     script.content_range_override = f"bytes {half}-{half + 99}/{len(body)}"
-    script.omit_content_length = True
+    script.content_lengths = ()
 
     with pytest.raises(TransferError, match="declared byte range"):
         download_artifact(
@@ -314,7 +314,7 @@ def test_download_rejects_wrong_content_length_and_excess_bytes(
         sha256=hashlib.sha256(body).hexdigest(),
     )
 
-    script.content_length_override = len(body) + 10
+    script.content_lengths = (str(len(body) + 10),)
     with pytest.raises(TransferError) as excinfo:
         download_artifact(
             artifact=artifact,
@@ -325,7 +325,7 @@ def test_download_rejects_wrong_content_length_and_excess_bytes(
         )
     assert excinfo.value.code is model.ErrorCode.NETWORK
 
-    script.content_length_override = None
+    script.content_lengths = None
     script.extra_bytes = 5
     with pytest.raises(TransferError) as excinfo:
         download_artifact(

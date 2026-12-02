@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -11,10 +12,13 @@ from nexus_web.runtime.availability.package.file_lock import SystemFileLock
 from nexus_web.runtime_downloader import model
 from nexus_web.runtime_downloader.artifact_download import download_artifact
 from nexus_web.runtime_downloader.download_cache import (
+    ArtifactCachePaths,
+    artifact_cache_paths,
     artifact_download_cache_present,
     clear_artifact_download_cache,
 )
 from nexus_web.runtime_downloader.transfer import (
+    RemoteArtifact,
     TransferError,
     TransferHooks,
     normalize_response_validator,
@@ -215,40 +219,114 @@ def test_download_deletes_corrupt_zip_and_redownloads(http_server: _ScriptedHTTP
     assert len(script.requests) == 1
 
 
-def test_download_range_ignored_rewrites_from_zero(http_server: _ScriptedHTTPServer, tmp_path: Path) -> None:
+def _saved_breakpoint(cache: Path, artifact: RemoteArtifact, prefix: bytes) -> ArtifactCachePaths:
+    paths = artifact_cache_paths(cache, "src", artifact.artifact_id)
+    paths.directory.mkdir(parents=True)
+    paths.part_path.write_bytes(prefix)
+    _write_breakpoint_metadata(
+        paths.part_json_path, artifact=artifact, source_key="src", downloaded_bytes=len(prefix), etag='"original"'
+    )
+    return paths
+
+
+@pytest.mark.parametrize("lengths", (None, (), ("4096", "4096")))
+def test_download_range_ignored_rewrites_from_zero(
+    http_server: _ScriptedHTTPServer, tmp_path: Path, lengths: tuple[str, ...] | None
+) -> None:
     script = _script(http_server)
     body = os.urandom(4096)
     script.body = body
     script.honor_range = False
+    script.content_lengths = lengths
     artifact = _artifact(
         url=_server_url(http_server, "/runtime.zip"),
         size=len(body),
         sha256=hashlib.sha256(body).hexdigest(),
     )
-    source_key = source_key_for_manifest_url("http://127.0.0.1/manifest.json")
-    cache_dir = tmp_path / "cache" / "downloads" / source_key
-    cache_dir.mkdir(parents=True)
-    artifact_key = f"artifact-{artifact.artifact_id}"
-    cache_dir.joinpath(f"{artifact_key}.zip.part").write_bytes(b"stale-prefix")
-    _write_breakpoint_metadata(
-        cache_dir / f"{artifact_key}.part.json",
-        artifact=artifact,
-        source_key=source_key,
-        downloaded_bytes=12,
-    )
-
+    prefix = b"stale-prefix"
+    paths = _saved_breakpoint(tmp_path, artifact, prefix)
     remaining_checks: list[int] = []
+
+    def check_space(remaining: int) -> None:
+        remaining_checks.append(remaining)
+        occupied = paths.part_path.stat().st_size if paths.part_path.exists() else 0
+        assert remaining <= artifact.size_bytes - occupied
+
     result = download_artifact(
         artifact=artifact,
         identity=_identity(),
-        cache_root=tmp_path / "cache",
-        source_key=source_key,
+        cache_root=tmp_path,
+        source_key="src",
         hooks=_hooks(),
-        check_space=remaining_checks.append,
+        check_space=check_space,
     )
 
     assert result.zip_path.read_bytes() == body
-    assert remaining_checks[-1] == artifact.size_bytes
+    assert remaining_checks == [artifact.size_bytes - len(prefix), artifact.size_bytes]
+    assert [request.get("Range") for request in script.requests] == [f"bytes={len(prefix)}-"]
+
+
+@pytest.mark.parametrize("lengths", (("257",), ("256", "255"), ("2_56",), ("+256",)))
+def test_invalid_full_response_preserves_breakpoint(
+    http_server: _ScriptedHTTPServer, tmp_path: Path, lengths: tuple[str, ...]
+) -> None:
+    script = _script(http_server)
+    script.body = b"x" * 256
+    script.honor_range = False
+    script.content_lengths = lengths
+    artifact = _artifact(url=_server_url(http_server, "/runtime.zip"), size=len(script.body))
+    prefix = script.body[:64]
+    paths = _saved_breakpoint(tmp_path, artifact, prefix)
+    original_metadata = paths.part_json_path.read_bytes()
+    remaining_checks: list[int] = []
+    with pytest.raises(TransferError, match="Content-Length"):
+        download_artifact(
+            artifact=artifact,
+            identity=_identity(),
+            cache_root=tmp_path,
+            source_key="src",
+            hooks=_hooks(),
+            check_space=remaining_checks.append,
+        )
+    assert remaining_checks == [artifact.size_bytes - len(prefix)]
+    assert paths.part_path.read_bytes() == prefix
+    assert paths.part_json_path.read_bytes() == original_metadata
+    assert not paths.zip_path.exists()
+
+
+def test_pause_while_waiting_for_full_response_preserves_progress(
+    http_server: _ScriptedHTTPServer, tmp_path: Path
+) -> None:
+    script = _script(http_server)
+    script.body = b"x" * 256
+    script.honor_range = False
+    artifact = _artifact(url=_server_url(http_server, "/runtime.zip"), size=len(script.body))
+    prefix = script.body[:64]
+    paths = _saved_breakpoint(tmp_path, artifact, prefix)
+    original_metadata = paths.part_json_path.read_bytes()
+
+    def pause_after_request(stage: model.WorkStage) -> None:
+        if stage is model.WorkStage.DOWNLOAD and script.requests:
+            raise model.PauseRequested
+
+    reported: list[int] = []
+
+    def record_progress(downloaded: int, total: int | None, speed: float) -> None:
+        reported.append(downloaded)
+
+    hooks = replace(_hooks(), check_control=pause_after_request, report_progress=record_progress)
+    with pytest.raises(model.PauseRequested):
+        download_artifact(artifact=artifact, identity=_identity(), cache_root=tmp_path, source_key="src", hooks=hooks)
+    assert reported[-1] == len(prefix)
+    assert paths.part_path.read_bytes() == prefix
+    assert paths.part_json_path.read_bytes() == original_metadata
+    script.honor_range = True
+    result = download_artifact(
+        artifact=artifact, identity=_identity(), cache_root=tmp_path, source_key="src", hooks=_hooks()
+    )
+    assert result.zip_path.read_bytes() == script.body
+    assert [req.get("Range") for req in script.requests] == ["bytes=64-", "bytes=64-"]
+    assert script.requests[-1].get("If-Range") == '"original"'
 
 
 def test_download_hash_mismatch_discards_cache_and_reports_invalid(

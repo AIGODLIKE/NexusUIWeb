@@ -151,9 +151,8 @@ class _Script:
         self.honor_range = True
         self.statuses: list[int] = []
         self.close_after: int | None = None
-        self.content_length_override: int | None = None
+        self.content_lengths: tuple[str, ...] | None = None
         self.content_range_override: str | None = None
-        self.omit_content_length = False
         self.content_encoding: str | None = None
         self.extra_bytes = 0
         self.redirect_to: str | None = None
@@ -226,9 +225,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(status)
         if content_range is not None:
             self.send_header("Content-Range", script.content_range_override or content_range)
-        declared = script.content_length_override if script.content_length_override is not None else len(payload)
-        if not script.omit_content_length:
-            self.send_header("Content-Length", str(declared + script.extra_bytes))
+        lengths = script.content_lengths
+        if lengths is None:
+            lengths = (str(len(payload) + script.extra_bytes),)
+        for length in lengths:
+            self.send_header("Content-Length", length)
         if script.etag is not None:
             self.send_header("ETag", script.etag)
         if script.last_modified is not None:

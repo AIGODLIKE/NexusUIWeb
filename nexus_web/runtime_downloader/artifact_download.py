@@ -182,7 +182,7 @@ def _download_attempt(
     request = _breakpoint_request(context)
     response = open_response(context.artifact.url, headers=request.headers, allow_416=True)
     try:
-        validated_response = _validate_download_response(response, context, request)
+        validated_response = _prepare_download_response(response, context, request, hooks)
         if validated_response is None:
             return
         stream_request, expected_response_bytes = validated_response
@@ -235,21 +235,27 @@ def _breakpoint_request(context: _DownloadContext) -> _BreakpointRequest:
     return _BreakpointRequest(offset=offset, etag=etag, last_modified=last_modified, headers=headers)
 
 
-def _validate_download_response(
+def _prepare_download_response(
     response: object,
     context: _DownloadContext,
     request: _BreakpointRequest,
+    hooks: TransferHooks,
 ) -> tuple[_BreakpointRequest, int] | None:
     status = response_status(response)
     if status == 416:
         _handle_range_unsatisfiable(response, artifact=context.artifact, offset=request.offset)
         return None
     if status == 200:
-        if request.offset > 0:
-            _check_download_space(context.check_space, context.artifact.size_bytes)
-            _discard_breakpoint(context.paths)
-            request = _BreakpointRequest(offset=0, etag=None, last_modified=None, headers={})
         _require_fresh_content_length(response, context.artifact)
+        if request.offset > 0:
+            try:
+                hooks.check_control(WorkStage.DOWNLOAD)
+            except PauseRequested:
+                hooks.report_progress(request.offset, context.artifact.size_bytes, 0.0)
+                raise
+            _discard_breakpoint(context.paths)
+            _check_download_space(context.check_space, context.artifact.size_bytes)
+            request = _BreakpointRequest(offset=0, etag=None, last_modified=None, headers={})
         return request, context.artifact.size_bytes
     if status == 206:
         if request.offset == 0:
@@ -357,15 +363,14 @@ def _handle_range_unsatisfiable(response: object, *, artifact: RemoteArtifact, o
 
 
 def _require_fresh_content_length(response: object, artifact: RemoteArtifact) -> None:
-    content_length = response_header(response, "Content-Length")
-    if content_length is None:
+    headers = getattr(response, "headers", None)
+    if headers is None:
         return
-    try:
-        declared = parse_transfer_int(content_length)
-    except ValueError:
-        raise TransferError(ErrorCode.NETWORK, "artifact Content-Length is not an integer") from None
-    if declared != artifact.size_bytes:
-        raise TransferError(ErrorCode.NETWORK, "artifact Content-Length contradicts the manifest size")
+    # A single-value lookup hides conflicting length fields on the same response.
+    expected = re.compile(rf"0*{artifact.size_bytes}")
+    for name, value in headers.items():
+        if name.lower() == "content-length" and expected.fullmatch(value.strip(" \t")) is None:
+            raise TransferError(ErrorCode.NETWORK, "artifact Content-Length contradicts the manifest size")
 
 
 def _validate_partial_response(
