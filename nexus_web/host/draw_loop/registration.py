@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-from ...contracts.errors import ignore_exception
+from ...contracts.errors import RECOVERABLE_EXCEPTIONS, ignore_exception
 from ..window.registry import WebWindowRecord, WebWindowRegistry
+from .port import GatewayWebHostLoopPort
 from .runtime import (
     active_area_keys,
     resolve_loop_backend,
@@ -114,7 +115,13 @@ def register_web_host_draw_loop(
             active_state.draw_handlers = active_backend.add_bindable_draw_handlers(active_state.draw_callback)
             new_draw_handlers = active_state.draw_handlers
         if active_state.timer_callback is None:
-            active_state.timer_callback = lambda: web_host_pump_timer_tick(active_state)
+
+            def pump_timer() -> float | None:
+                if active_state.timer_callback is not pump_timer:
+                    return None
+                return web_host_pump_timer_tick(active_state)
+
+            active_state.timer_callback = pump_timer
         # blender silently drops non-persistent timers across a file load, so our
         # own timer_registered flag can lie -- re-check against blender and re-register
         # if it's gone. reuse the same callback object or unregister won't find it.
@@ -140,6 +147,34 @@ def register_web_host_draw_loop(
 
         restore_declared_layer_after_web_registration()
     return active_state
+
+
+def resume_draw_loop_after_file_load(
+    *, backend: WebHostLoopBackend | None, runtime: WebHostLoopPort | None, registry: WebWindowRegistry | None
+) -> None:
+    """Restore the loop when background work survived the file switch."""
+
+    state = get_web_host_draw_loop_state()
+    active_runtime = GatewayWebHostLoopPort() if runtime is None else runtime
+    resume_downloader = state.downloader.resume_after_file_load if state.downloader is not None else None
+    if needs_background_loop(active_runtime, resume_downloader):
+        register_web_host_draw_loop(backend=backend, runtime=runtime, registry=registry, state=state)
+
+
+def needs_background_loop(runtime: WebHostLoopPort, downloader_work: Callable[[], bool] | None) -> bool:
+    """Check downloader and GPU cleanup work before starting or stopping the loop."""
+
+    try:
+        # A file-load notification must reach the downloader even when a draw is pending.
+        return (downloader_work is not None and downloader_work()) or runtime.needs_lifecycle_draw_context()
+    except RECOVERABLE_EXCEPTIONS as exc:
+        ignore_exception(
+            "WebHostLifecycle",
+            exc,
+            "deferring the background work check to the next Web host tick",
+            throttle_key="WebHostLifecycle:background_work",
+        )
+        return True
 
 
 def _rollback_failed_draw_loop_registration(

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 
-from ...contracts.errors import ignore_exception
+from ...contracts.errors import RECOVERABLE_EXCEPTIONS, ignore_exception
 from ...contracts.session import WebFrameDrawResult, WebSessionStatus
 from ..window.display_refresh import web_host_display_refresh_hz
 from ..window.registry import (
@@ -336,12 +336,7 @@ def web_host_pump_timer_tick(state: WebHostDrawLoopState) -> float | None:
     active_runtime = GatewayWebHostLoopPort() if state.runtime is None else state.runtime
     _sync_lifecycle_from_timer(state, active_registry, active_runtime, active_backend)
     active_session_ids = registered_session_ids(active_registry)
-    downloader_pump = _pump_downloader_from_timer(state)
-    downloader_interval: float | None = None
-    if downloader_pump is not None:
-        downloader_interval, panel_area = downloader_pump
-        if panel_area is not None:
-            active_backend.tag_bindable_redraw((panel_area,))
+    downloader_interval = _pump_downloader_from_timer(state, active_backend)
     downloader_animation_active = (
         downloader_interval is not None and downloader_interval <= _INTERACTIVE_REDRAW_INTERVAL_SECONDS
     )
@@ -350,13 +345,14 @@ def web_host_pump_timer_tick(state: WebHostDrawLoopState) -> float | None:
             if active_runtime.needs_lifecycle_draw_context():
                 active_backend.tag_bindable_redraw(None)
                 return _PUMP_INTERVAL_SECONDS
-        except RuntimeError as exc:
+        except RECOVERABLE_EXCEPTIONS as exc:
             ignore_exception(
                 "WebHostDrawLoop",
                 exc,
                 "failed to retain cleanup-only Web draw loop",
                 throttle_key="WebHostDrawLoop:lifecycle_redraw",
             )
+            return downloader_interval if downloader_interval is not None else 0.5
         if downloader_interval is not None:
             _pump_scheduler.set_high_resolution_timer(state, active=downloader_animation_active)
             return downloader_interval
@@ -411,27 +407,28 @@ def web_host_pump_timer_tick(state: WebHostDrawLoopState) -> float | None:
     return interval
 
 
-def _pump_downloader_from_timer(state: WebHostDrawLoopState) -> tuple[float, WebHostAreaKey | None] | None:
+def _pump_downloader_from_timer(state: WebHostDrawLoopState, backend: WebHostLoopBackend) -> float | None:
     downloader = state.downloader
     if downloader is None:
         return None
     try:
         result = downloader.pump()
-    except RuntimeError as exc:
+        if not result.keep_timer:
+            return None
+        panel = downloader.panel_state()
+        if panel is not None and panel.visible and panel.window_pointer > 0 and panel.area_pointer > 0:
+            backend.tag_bindable_redraw(
+                (WebHostAreaKey(window_pointer=panel.window_pointer, area_pointer=panel.area_pointer),)
+            )
+        return result.interval_seconds
+    except RECOVERABLE_EXCEPTIONS as exc:
         ignore_exception(
             "WebHostDrawLoop",
             exc,
             "failed to pump the runtime downloader",
             throttle_key="WebHostDrawLoop:downloader_pump",
         )
-        return (0.5, None)
-    if not result.keep_timer:
-        return None
-    panel_area: WebHostAreaKey | None = None
-    panel = downloader.panel_state()
-    if panel is not None and panel.visible and panel.window_pointer > 0 and panel.area_pointer > 0:
-        panel_area = WebHostAreaKey(window_pointer=panel.window_pointer, area_pointer=panel.area_pointer)
-    return (result.interval_seconds, panel_area)
+        return 0.5
 
 
 def _sync_lifecycle_from_timer(

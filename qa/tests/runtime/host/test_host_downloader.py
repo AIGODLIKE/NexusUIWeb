@@ -8,11 +8,15 @@ from typing import cast
 
 import pytest
 
-from nexus_web.host.draw_loop import get_web_host_draw_loop_state
+from nexus_web.host.draw_loop import WebHostDrawLoopState, get_web_host_draw_loop_state, register_web_host_draw_loop
 from nexus_web.host.draw_loop import scheduler as host_pump_scheduler
 from nexus_web.host.draw_loop.runtime import web_host_pump_timer_tick
 from nexus_web.host.lifecycle import activation
-from nexus_web.host.lifecycle.runtime import _unregister_loop_if_idle
+from nexus_web.host.lifecycle.runtime import (
+    WebHostLifecycleHookState,
+    _unregister_loop_if_idle,
+    install_web_host_lifecycle_hooks,
+)
 from nexus_web.host.window.registry import WebHostAreaKey, WebWindowRegistry
 from nexus_web.runtime.availability.package.file_lock import SystemFileLock
 from nexus_web.runtime_downloader import model
@@ -23,13 +27,14 @@ from nexus_web.runtime_downloader.controller import (
 )
 from nexus_web.runtime_downloader.job_manager import DownloaderJobManager
 from nexus_web.runtime_downloader.job_runtime import PanelEventResult
+from nexus_web.runtime_downloader.panel import build_panel_model
 from qa.tests.runtime._runtime_fixtures import (
     _controller,
     _FakeHandle,
     _FakeServices,
     _RecordingLauncher,
 )
-from qa.tests.runtime.host._host_fakes import _FakeLoopBackend
+from qa.tests.runtime.host._host_fakes import _FakeLoopBackend, _FakeLoopRuntime
 
 
 class _FakeBlenderEvent:
@@ -82,6 +87,9 @@ class _FakeDownloaderPort:
         if self.active_work_error is not None:
             raise self.active_work_error
         return self.active_work
+
+    def resume_after_file_load(self) -> bool:
+        return self.notify_runtime_package_required() or self.has_active_work()
 
     def prepare_recovery(self) -> None:
         self.recovery_prepared = True
@@ -189,7 +197,6 @@ def test_later_runtime_requirement_reopens_a_closed_prompt(tmp_path: Path) -> No
     assert view is not None
     frame = services.frame
     assert frame is not None
-    from nexus_web.runtime_downloader.panel import build_panel_model
 
     model = build_panel_model(
         view,
@@ -401,7 +408,22 @@ def test_recovery_does_not_recreate_job_removed_by_other_host(tmp_path: Path) ->
     assert not paths.job_dir.exists()
 
 
-def test_pump_finalizes_service_start_and_authorizes_install(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def _host_with_downloader(controller: DownloaderController) -> tuple[_FakeLoopBackend, WebHostDrawLoopState]:
+    backend = _FakeLoopBackend()
+    runtime = _FakeLoopRuntime(())
+    registry = WebWindowRegistry()
+    loop = register_web_host_draw_loop(backend=backend, runtime=runtime, registry=registry)
+    loop.downloader = controller
+    install_web_host_lifecycle_hooks(
+        backend=backend, runtime=runtime, registry=registry, state=WebHostLifecycleHookState()
+    )
+    return backend, loop
+
+
+@pytest.mark.parametrize("post_handler", ("load_post", "load_post_fail"))
+def test_file_load_resumes_update_through_service_start(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, post_handler: str
+) -> None:
     from nexus_web.cef import process_control
     from nexus_web.runtime.availability.package import public_runtime
     from qa.tests.runtime._runtime_fixtures import _isolated_public_runtime_layout
@@ -447,16 +469,30 @@ def test_pump_finalizes_service_start_and_authorizes_install(monkeypatch: pytest
         ),
         durable=True,
     )
-    result = controller.pump()
+    services.runtime_available = True
+    services.blocker_codes = ()
+    backend, loop = _host_with_downloader(controller)
+    backend.app_handlers["load_pre"][0]()
+    assert not loop.timer_registered
+    backend.app_handlers[post_handler][0]()
+    assert len(backend.timer_callbacks) == 1
+    assert backend.timer_callbacks[0]() is None
     assert services.invalidated == 1
     assert services.started_helper == 1
-    assert result.keep_timer is False
+    assert controller.active_job_id is None
+    assert not loop.timer_registered
 
-    job2 = controller._jobs.create(source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json")
-    controller._adopt_job(job2)
-    paths2 = model.job_paths_for(tmp_path / "jobs", job2)
+
+def test_file_load_reconciles_hidden_job_after_worker_exit(tmp_path: Path) -> None:
+    services = _FakeServices()
+    launcher = _RecordingLauncher()
+    controller = _controller(tmp_path, launcher, services)
+    controller.notify_client_bound()
+    job_id = controller._jobs.create(source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json")
+    controller._adopt_job(job_id)
+    paths = model.job_paths_for(tmp_path / "jobs", job_id)
     model.write_job_state(
-        paths2.state_path,
+        paths.state_path,
         model.JobState(
             sequence=1,
             status=model.TaskStatus.WAITING,
@@ -475,10 +511,57 @@ def test_pump_finalizes_service_start_and_authorizes_install(monkeypatch: pytest
         ),
         durable=True,
     )
-    controller._jobs.start(job2)
-    services.runtime_available = True
+    controller._jobs.start(job_id)
     controller.pump()
-    assert model.read_job_control(paths2.control_path).command is model.ControlCommand.INSTALL_ALLOWED
+    assert model.read_job_control(paths.control_path).command is model.ControlCommand.INSTALL_ALLOWED
+    assert services.stopped_broker == 1
+    view = controller.panel_state()
+    assert view is not None
+    panel = build_panel_model(view, scale=1.0, chinese=False, measure=services.measure_panel_text)
+    x, y, width, height = panel.close_rect
+    for kind in ("press", "release"):
+        controller.panel_event(
+            window_pointer=view.window_pointer,
+            area_pointer=view.area_pointer,
+            x=x + width / 2,
+            y=y + height / 2,
+            kind=kind,
+        )
+    backend, loop = _host_with_downloader(controller)
+    backend.app_handlers["load_pre"][0]()
+    launcher.handle.exit_code = 1
+    services.blocker_codes = ()
+    services.runtime_available = True
+    assert not controller.has_active_work()
+    backend.app_handlers["load_post"][0]()
+    assert loop.timer_callback is not None
+    assert loop.timer_callback() is None
+    assert services.activated_broker == 1
+    assert not loop.timer_registered
+
+
+def test_file_load_drops_panel_press_from_previous_project(tmp_path: Path) -> None:
+    services = _FakeServices()
+    controller = _controller(tmp_path, _RecordingLauncher(), services)
+    controller.notify_client_bound()
+    assert controller.request_download() is None
+    view = controller.panel_state()
+    assert view is not None
+    panel = build_panel_model(view, scale=1.0, chinese=False, measure=services.measure_panel_text)
+    x, y, width, height = panel.close_rect
+    x += width / 2
+    y += height / 2
+    controller.panel_event(window_pointer=123, area_pointer=456, x=x, y=y, kind="press")
+    backend, loop = _host_with_downloader(controller)
+    backend.app_handlers["load_pre"][0]()
+    services.blocker_codes = ()
+    services.panel_trigger = DownloaderTrigger(321, 654)
+    services.valid_panel_areas = {(321, 654)}
+    backend.app_handlers["load_post"][0]()
+    assert loop.timer_callback is not None and loop.timer_callback() is not None
+    controller.panel_event(window_pointer=321, area_pointer=654, x=x, y=y, kind="release")
+    view = controller.panel_state()
+    assert view is not None and view.window_pointer == 321 and view.visible
 
 
 def test_stop_for_host_deactivation_ladder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -853,7 +936,6 @@ def test_event_dispatch_panel_click_opens_zip_picker_and_cancel_creates_no_job(
 
     frame = services.frame
     assert frame is not None
-    from nexus_web.runtime_downloader.panel import build_panel_model
 
     view = controller.panel_state()
     assert view is not None

@@ -154,6 +154,13 @@ class DownloaderController:
         self._panel_session.refresh_for_bindings()
         return self.has_active_work()
 
+    def resume_after_file_load(self) -> bool:
+        """Rebind the card on the next pump and finish any interrupted handoff."""
+
+        self._panel_session.clear_area()
+        # Even a hidden job whose worker just exited needs a final service handoff.
+        return self.notify_runtime_package_required() or self._active_job_id is not None or self.has_active_work()
+
     def panel_state(self) -> PanelState | None:
         """Return the effective panel view, or None when no card should show."""
 

@@ -19,6 +19,7 @@ from nexus_web.host import (
     WebHostPointerState,
     WebWindowRegistry,
     close_web_window,
+    get_web_host_draw_loop_state,
     hit_test_web_host_pointer,
     open_web_window_session,
     plan_web_window_session,
@@ -27,9 +28,9 @@ from nexus_web.host import (
     sync_web_host_lifecycle,
     unregister_web_host_draw_loop,
 )
+from nexus_web.host.draw_loop import boost_web_host_event_pump
 from nexus_web.host.input.cleanup import WebHostInputDependencies
 from nexus_web.host.input.pointer import PointerPressTransaction, PointerSequenceOwner, PointerSequenceOwnerKind
-from nexus_web.host.lifecycle import activation as host_activation
 from nexus_web.host.lifecycle import install_web_host_lifecycle_hooks, uninstall_web_host_lifecycle_hooks
 from nexus_web.host.lifecycle import runtime as host_lifecycle
 from nexus_web.host.lifecycle import warmup as host_warmup
@@ -37,6 +38,7 @@ from nexus_web.host.window.area_lifecycle import visible_web_host_records
 from nexus_web.runtime.input.protocol import WEB_POINTER_BUTTON_LEFT, WebPointerInputKind
 from nexus_web.runtime.source.resource_resolver import list_web_resource_roots
 from nexus_web.sharing import shared_slot_key
+from qa.tests.runtime._runtime_fixtures import _controller, _FakeServices, _RecordingLauncher
 from qa.tests.runtime.host._host_fakes import (
     _FakeLoopBackend,
     _FakeLoopRuntime,
@@ -671,18 +673,16 @@ def test_lifecycle_hooks_close_on_file_load_and_uninstall(
     backend = _FakeLoopBackend(area_key=area_key)
     state = WebHostLifecycleHookState()
     warmup_schedule_flags: list[bool] = []
-    downloader_notifications: list[str] = []
+    services = _FakeServices()
+    services.blocker_codes = ()
+    loop = get_web_host_draw_loop_state()
+    loop.downloader = _controller(tmp_path, _RecordingLauncher(), services)
 
     def refresh_policy_for_test(*, schedule_start: bool = False) -> object:
         warmup_schedule_flags.append(schedule_start)
         return object()
 
     monkeypatch.setattr(host_warmup, "refresh_web_host_runtime_policy_after_file_load", refresh_policy_for_test)
-    monkeypatch.setattr(
-        host_activation,
-        "notify_web_host_downloader_runtime_package_required",
-        lambda: downloader_notifications.append("required"),
-    )
 
     install_web_host_lifecycle_hooks(backend=backend, runtime=runtime, registry=registry, state=state)
 
@@ -705,19 +705,31 @@ def test_lifecycle_hooks_close_on_file_load_and_uninstall(
     assert file_switch_result.intent == WebHostLifecycleIntent.FILE_SWITCH
     assert file_switch_result.helper_preserved is True
 
+    runtime.lifecycle_draw_needed = True
     backend.app_handlers["load_post"][0]()
     file_post_result = state.last_result
     assert file_post_result is not None
     assert file_post_result.intent == WebHostLifecycleIntent.FILE_SWITCH_POST
     assert warmup_schedule_flags == [False]
-    assert downloader_notifications == ["required"]
+    assert loop.timer_callback is not None and loop.draw_callback is not None
+    assert loop.timer_callback() is not None
+    assert backend.redraw_area_key_calls[-1] is None
+    assert runtime.lifecycle_draw_advances == 0
+    backend.fail_redraw = True
+    assert loop.timer_callback() is not None
+    backend.fail_redraw = False
+    loop.draw_callback()
+    assert runtime.lifecycle_draw_advances == 1
+    runtime.lifecycle_draw_needed = False
+    assert loop.timer_callback() is None
+    assert not loop.draw_handlers
 
     backend.app_handlers["load_post_fail"][0]()
     file_post_fail_result = state.last_result
     assert file_post_fail_result is not None
     assert file_post_fail_result.intent == WebHostLifecycleIntent.FILE_SWITCH_FAILED
     assert warmup_schedule_flags == [False, False]
-    assert downloader_notifications == ["required", "required"]
+    assert not loop.timer_registered
 
     state.last_result = WebHostLifecycleResult(
         reason="file_load",
@@ -725,9 +737,11 @@ def test_lifecycle_hooks_close_on_file_load_and_uninstall(
         helper_preserved=False,
         teardown_requested=True,
     )
+    services.blocker_codes = ("runtime_package_missing",)
     backend.app_handlers["load_post"][0]()
     assert warmup_schedule_flags == [False, False, True]
-    assert downloader_notifications == ["required", "required", "required"]
+    assert loop.timer_registered
+    assert loop.downloader.has_active_work()
 
     backend.app_handlers["exit_pre"][0]()
     assert runtime.teardown_calls == 1
@@ -738,6 +752,31 @@ def test_lifecycle_hooks_close_on_file_load_and_uninstall(
     assert backend.app_handlers["load_post"] == []
     assert backend.app_handlers["load_post_fail"] == []
     assert backend.app_handlers["exit_pre"] == []
+
+
+def test_file_load_invalidates_old_pump_callbacks() -> None:
+    runtime = _FakeLoopRuntime(())
+    runtime.lifecycle_draw_needed = True
+    backend = _FakeLoopBackend()
+    registry = WebWindowRegistry()
+    loop = register_web_host_draw_loop(backend=backend, runtime=runtime, registry=registry)
+    boost_web_host_event_pump(state=loop)
+    old_timer, old_kick = backend.timer_callbacks
+    install_web_host_lifecycle_hooks(
+        backend=backend, runtime=runtime, registry=registry, state=WebHostLifecycleHookState()
+    )
+    backend.fail_timer_query = True
+    backend.app_handlers["load_pre"][0]()
+    backend.fail_timer_query = False
+    backend.app_handlers["load_post"][0]()
+    boost_web_host_event_pump(state=loop)
+    assert loop.timer_callback is not None and loop.timer_callback is not old_timer
+    new_kick = loop.pump_kick_callback
+    assert new_kick is not None and new_kick is not old_kick
+    assert old_timer() is None
+    assert old_kick() is None
+    assert loop.pump_kick_callback is new_kick
+    assert loop.timer_callback() is not None
 
 
 def test_lifecycle_hook_install_allows_blender_without_exit_pre(

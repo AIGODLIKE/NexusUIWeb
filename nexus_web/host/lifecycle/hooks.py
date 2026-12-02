@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from ...contracts.errors import RECOVERABLE_EXCEPTIONS, ignore_exception, report_exception
+from ...contracts.errors import report_exception
 from ...provider import mark_extension_exiting
 from ..draw_loop import BlenderWebHostLoopBackend, WebHostLoopBackend, WebHostLoopPort
 from ..window.registry import WebWindowRegistry
@@ -93,7 +93,6 @@ def _lifecycle_callbacks(
             failed=False,
             lifecycle_state=state,
         )
-        _notify_runtime_package_required_after_file_load()
 
     def on_load_post_fail(*_args: object) -> None:
         _lifecycle.refresh_web_host_after_file_load(
@@ -101,7 +100,6 @@ def _lifecycle_callbacks(
             failed=True,
             lifecycle_state=state,
         )
-        _notify_runtime_package_required_after_file_load()
 
     def on_exit_pre(*_args: object) -> None:
         mark_extension_exiting()
@@ -120,20 +118,6 @@ def _lifecycle_callbacks(
         "load_post_fail": on_load_post_fail,
         "exit_pre": on_exit_pre,
     }
-
-
-def _notify_runtime_package_required_after_file_load() -> None:
-    try:
-        from .activation import notify_web_host_downloader_runtime_package_required
-
-        notify_web_host_downloader_runtime_package_required()
-    except RECOVERABLE_EXCEPTIONS as exc:
-        ignore_exception(
-            "WebHostLifecycle",
-            exc,
-            "failed to refresh the runtime downloader after file load",
-            throttle_key="WebHostLifecycle:file_load_downloader_refresh",
-        )
 
 
 def uninstall_web_host_lifecycle_hooks(

@@ -18,9 +18,11 @@ from ..draw_loop import (
     WebHostDrawLoopState,
     WebHostLoopBackend,
     WebHostLoopPort,
+    get_web_host_draw_loop_state,
     tag_closed_record_areas_redraw,
     unregister_web_host_draw_loop,
 )
+from ..draw_loop.registration import needs_background_loop, resume_draw_loop_after_file_load
 from ..input.cleanup import (
     WebHostInputDependencies,
     invalidate_web_host_record_input,
@@ -334,6 +336,17 @@ def refresh_web_host_after_file_load(
             "failed to refresh Web host runtime policy after file load",
             throttle_key="WebHostLifecycle:file_load_policy_refresh",
         )
+    try:
+        resume_draw_loop_after_file_load(
+            backend=active_state.backend, runtime=active_state.runtime, registry=active_state.registry
+        )
+    except RECOVERABLE_EXCEPTIONS as exc:
+        ignore_exception(
+            "WebHostLifecycle",
+            exc,
+            "failed to restore the Web draw loop after file load",
+            throttle_key="WebHostLifecycle:file_load_draw_loop",
+        )
     result = WebHostLifecycleResult(reason=reason, intent=intent, runtime_action="policy_refresh")
     active_state.last_result = result
     return result
@@ -531,8 +544,6 @@ def _unregister_loop_if_idle(
     if registered_session_ids(registry):
         return
     if draw_loop_state is None:
-        from ..draw_loop import get_web_host_draw_loop_state
-
         try:
             active_state = get_web_host_draw_loop_state()
         except RuntimeError:
@@ -540,18 +551,9 @@ def _unregister_loop_if_idle(
     else:
         active_state = draw_loop_state
     active_runtime = GatewayWebHostLoopPort() if active_state.runtime is None else active_state.runtime
-    try:
-        if active_runtime.needs_lifecycle_draw_context():
-            return
-    except RuntimeError:
-        return
-    if active_state.downloader is not None:
-        try:
-            if active_state.downloader.has_active_work():
-                return
-        except RuntimeError:
-            return
-    _unregister_loop(backend=backend, draw_loop_state=active_state)
+    downloader_work = active_state.downloader.has_active_work if active_state.downloader is not None else None
+    if not needs_background_loop(active_runtime, downloader_work):
+        _unregister_loop(backend=backend, draw_loop_state=active_state)
 
 
 def reconcile_web_host_runtime_records(
@@ -570,7 +572,6 @@ def reconcile_web_host_runtime_records(
 
 def _reconcile_event_operator_records(registry: WebWindowRegistry) -> None:
     from ...backend import reconcile_web_host_event_operator_windows
-    from ..draw_loop import get_web_host_draw_loop_state
 
     window_pointers = {
         record.area_key.window_pointer
@@ -586,7 +587,7 @@ def _reconcile_event_operator_records(registry: WebWindowRegistry) -> None:
             panel = downloader.panel_state()
             if panel is not None and panel.window_pointer > 0:
                 window_pointers.add(panel.window_pointer)
-    except RuntimeError as exc:
+    except RECOVERABLE_EXCEPTIONS as exc:
         ignore_exception(
             "WebHostLifecycle",
             exc,

@@ -52,12 +52,15 @@ class PanelSession:
     def _place(self, trigger: DownloaderTrigger) -> None:
         """Place the card in a currently valid Blender window/area."""
 
+        self.clear_area()
         self._panel_area = (trigger.window_pointer, trigger.area_pointer)
 
-    def _clear_area(self) -> None:
-        """Forget an area that is no longer eligible to host the card."""
+    def clear_area(self) -> None:
+        """Forget the previous area and any pointer gestures started there."""
 
         self._panel_area = None
+        self._pressed_button = None
+        self._hovered_button = None
 
     def refresh_for_bindings(self) -> None:
         """Reconcile plugin bindings, prompt state, and a live Blender draw area."""
@@ -71,7 +74,7 @@ class PanelSession:
         self._refresh_prompt_state(has_bindings)
         if not host._prompt_pending and host.active_job_id is None and host.update_target is None:
             host._panel_target_pending = False
-            self._clear_area()
+            self.clear_area()
             return
         if not self._visible:
             host._panel_target_pending = False
@@ -93,7 +96,7 @@ class PanelSession:
         host._prompt_pending = False
         host._panel_target_pending = False
         host._updates.clear_offer()
-        self._clear_area()
+        self.clear_area()
         return True
 
     def _refresh_prompt_state(self, has_bindings: bool) -> None:
@@ -118,7 +121,7 @@ class PanelSession:
         trigger = self._services.preferred_panel_trigger()
         if trigger is None or self._services.panel_frame(trigger.window_pointer, trigger.area_pointer) is None:
             host._panel_target_pending = True
-            self._clear_area()
+            self.clear_area()
             return
         self._place(trigger)
         self._accept_area()
@@ -129,7 +132,7 @@ class PanelSession:
             return
         if not self._services.ensure_panel_interaction(self._panel_area[0]):
             host._panel_target_pending = True
-            self._clear_area()
+            self.clear_area()
             return
         host._panel_target_pending = False
         if host._prompt_pending:

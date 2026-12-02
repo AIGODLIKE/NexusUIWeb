@@ -145,9 +145,15 @@ def ensure_pump_kick_timer(
 ) -> None:
     if state.pump_kick_registered or backend is None or not state.timer_registered:
         return
-    state.pump_kick_callback = callback
+
+    def kick_timer() -> float | None:
+        if state.pump_kick_callback is not kick_timer:
+            return None
+        return callback()
+
+    state.pump_kick_callback = kick_timer
     try:
-        backend.register_timer(callback, first_interval=0.0, persistent=False)
+        backend.register_timer(kick_timer, first_interval=0.0, persistent=False)
     except RuntimeError as exc:
         state.pump_kick_callback = None
         ignore_exception(
