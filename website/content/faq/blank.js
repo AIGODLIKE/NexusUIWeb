@@ -33,9 +33,7 @@ const SITE_FAQ_BLANK = {
       <section class="article-section">
         <h2 id="scripts">本地页面禁止内联脚本</h2>
         <p>
-          可信本地页禁止内联 script、onclick 等内联事件处理及 eval
-          类执行。把脚本放到外部文件，用 script 的 src
-          引用，再在脚本内绑定事件。不要通过放宽策略来掩盖页面写法问题。
+          可信本地页禁止执行内联 JavaScript、onclick 等内联事件处理和 eval。将代码放到外部脚本中并在那里绑定事件。用 script 标签存放的普通文本或 JSON 数据块可供脚本读取。
         </p>
         <p>
           初始化异常、脚本加载顺序错误，或辅助文件版本混用也会阻止后续渲染。先修复原始错误；不要把所有请求失败都解释为需要重新安装运行组件。

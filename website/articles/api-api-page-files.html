@@ -17,7 +17,7 @@
     <meta property="og:image" content="assets/share.jpg" />
     <title>Resource readers and file tools · Nexus UI Web</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <script src="locales/en.js?v=c0300bef59d92115"></script>
+    <script src="locales/en.js?v=83ce6199fa0d0f51"></script>
     <script src="shared/i18n.js?v=f3e85c7641f3c0e3"></script>
     <script src="shared/theme.js?v=2a200db5ee334c32"></script>
     <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
@@ -44,7 +44,7 @@
     ></script>
     <script src="shared/document.js?v=2354688533131e70" defer></script>
     <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
-    <script src="content/api/windows.js?v=6d00f37eda330971" defer></script>
+    <script src="content/api/windows.js?v=6425d47fb2bf9517" defer></script>
     <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
     <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
     <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
@@ -55,14 +55,14 @@
       defer
     ></script>
     <script src="content/faq/open.js?v=1b0827eb48ae7712" defer></script>
-    <script src="content/faq/invisible.js?v=bfa1c6e89f92cd7e" defer></script>
-    <script src="content/faq/blank.js?v=095b4c1b7add5e6e" defer></script>
+    <script src="content/faq/invisible.js?v=a094c7047ca3ecf2" defer></script>
+    <script src="content/faq/blank.js?v=1af6c21a65b34e6d" defer></script>
     <script src="content/faq/install.js?v=3cf6133c1f301ffd" defer></script>
     <script src="content/faq/action.js?v=e8f79a92cbc959c2" defer></script>
     <script src="content/faq/state.js?v=d0fa9db79be0ea4a" defer></script>
     <script src="content/faq/drag.js?v=f3ea9bddf9b16f3f" defer></script>
     <script src="content/faq/hit.js?v=72bd79f6d3fe95ee" defer></script>
-    <script src="content/faq/resource.js?v=6a5ad6e9dcf702e1" defer></script>
+    <script src="content/faq/resource.js?v=d940dd894731e587" defer></script>
     <script src="content/faq/restart.js?v=cfeab69470922537" defer></script>
     <script
       src="content/guides/architecture.js?v=16e48e1f3adea8c5"
@@ -78,7 +78,7 @@
     <script src="content/guides/obtain.js?v=494311ecb7e7d2dd" defer></script>
     <script src="content/guides/runtime.js?v=67ace033f1de582c" defer></script>
     <script
-      src="content/guides/first-addon.js?v=30deb2a21e4917e5"
+      src="content/guides/first-addon.js?v=89c934b7c6f703ab"
       defer
     ></script>
     <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
@@ -88,7 +88,7 @@
       src="content/guides/entry-points.js?v=a8420bdca8d6b410"
     ></script>
     <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
-    <script defer src="content/guides/windows.js?v=562b2c85c480db5b"></script>
+    <script defer src="content/guides/windows.js?v=0b5086dca26f608e"></script>
     <script
       defer
       src="content/guides/transparent.js?v=f7ef7c5272188b14"
@@ -102,10 +102,10 @@
     <script defer src="content/guides/actions.js?v=125661b92c7470c4"></script>
     <script defer src="content/guides/state.js?v=f900e9a3382fc746"></script>
     <script defer src="content/guides/events.js?v=cfdcdfab9677c377"></script>
-    <script defer src="content/guides/resources.js?v=e15b4fcf40ac7b80"></script>
+    <script defer src="content/guides/resources.js?v=c6ed278f22f5976a"></script>
     <script
       defer
-      src="content/guides/file-import.js?v=fc8b3ac84886490d"
+      src="content/guides/file-import.js?v=28e606fed29371ac"
     ></script>
     <script
       defer
@@ -137,10 +137,10 @@
       defer
     ></script>
     <script src="pages/home/home.js?v=4cd0defdd9879b93" defer></script>
-    <script defer src="content/api/errors.js?v=49d01682da1af60f"></script>
-    <script defer src="content/api/types.js?v=e1cf2762ed2a7336"></script>
+    <script defer src="content/api/errors.js?v=eadd5ca9d06bc6e7"></script>
+    <script defer src="content/api/types.js?v=c50930f569d0dba9"></script>
     <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
-    <script defer src="content/api/page-files.js?v=b602f25ccbbaf425"></script>
+    <script defer src="content/api/page-files.js?v=03d448fdf1f49f83"></script>
     <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
     <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
     <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
@@ -443,7 +443,7 @@
           </table>
         </div>
         <p>
-          Attachments are scoped resources. Do not mix in references from another add-on. Renew expired URLs from valid references; republish if the reference itself expired. <a href="articles/api-api-resources.html">Python resource reference</a> explains reading and consuming uploads.
+          Attachments belong to their current scope. After a temporary URL expires, the same document can request another with its complete reference if the record and data still exist, the revision matches and the budget permits. Obtain the current reference after a revision change. Republish or reimport data that has been cleaned up. <a href="articles/api-api-resources.html">Python resource reference</a> explains reading and consuming uploads.
         </p>
         <p>For video resources on a trusted virtual-local page, call resource.url(ref, {mode: "media"}) and assign the returned temporary URL to video.src. This requires a matching runtime and a video/* MIME type. Media mode supports byte-range reads without transcoding. Playback depends on the actual CEF package’s codecs; a file extension or range-read support does not prove it can play. When the URL expires or the resource changes, stop the old playback and obtain a valid reference according to current business state.</p>
         <figure class="code-block"><figcaption><span>After obtaining a valid video reference; the caller handles errors and URL expiry</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-8" aria-label="Copy After obtaining a valid video reference; the caller handles errors and URL expiry">Copy </button></div></figcaption><pre tabindex="0" aria-label="After obtaining a valid video reference; the caller handles errors and URL expiry"><code id="sample-code-8"><span class="syntax-keyword">async</span> function setVideoSource(webui, video, resourceRef) {

@@ -32,12 +32,12 @@ On Windows Vulkan, resizing may briefly keep the previous image while a GPU copy
 | Possible cause | Check | Fix |
 |---|---|---|
 | Forgot to register it | The error guidance mentions `register_provider` | Add `register_provider()` as the first line of `register()` |
-| Runtime component is missing | The missing-package notice in the panel; the `runtime` field from `check_env.py` | Install through the three paths in reference 00 |
+| Runtime component is missing | The missing-package notice in the panel; the `runtime` field from `check_env.py` | Choose the installation route in reference 00 that matches the material on hand |
 | Windows runtime sandbox permission preparation fails | Installation could not grant the restricted CEF processes read/execute access to the component payload | Keep the existing component and retry the official installer after resolving the reported filesystem restriction; do not disable the sandbox, edit the active pointer, or grant access to unrelated directories |
 | Windows reports that the runtime installation location is too long | New installation and recovery of older tasks reject the final executable location before further switching or cleanup; this differs from a missing file or corrupt ZIP | Use a shorter runtime home through the existing configuration in reference 00, then retry the existing installer. Do not rename package identities, edit pointers, move live installations or relax validation. Long ZIP and package-data paths are handled by the installer; changing Windows system policy is unnecessary |
 | macOS cannot verify `NexusWebUIRuntime` | The downloaded component has not been notarized; this warning differs from a corrupt-package error | Follow the user-operated approval steps in reference 00, keep Blender open, then click Retry on the original download card. Closing the card or quitting while awaiting approval attempts to cancel and restore the previous state; blocked recovery retains its information and reports an error. Preserve quarantine attributes and system protection |
 | Framework resource preparation fails or times out | Opening diagnostics report invalid preload content, an incompatible runtime component, or a preparation/creation timeout | Keep the framework's generated metadata and runtime resources together; use a compatible runtime component and fully restart Blender after a framework update. Do not load internal scripts from the page, add retries, or block Blender while waiting for creation |
-| Page path is wrong | The `local_app` path is relative to the `root` bound by `bind` | Check `root` and the relative path |
+| Page path is wrong | Resolve the entry against the explicit `local_app` root, or the `bind` root when omitted | Check the resolved root and entry file |
 | Window-name conflict, or a second click only reopens it | Check the entry point's semantics and actual call; look for a missing close branch or an accidental `replace_existing=True` | Fix the default Sidebar (N-panel) toggle as described in reference 30; do not use replacement reopen or change the key on every click to hide the problem. Keep an established open-only entry point's semantics, and use `replace_existing=True` only when replacement is explicitly required |
 | Error asks you to restart Blender (`restart_required`) | An add-on enabled mid-session carries a framework version or compatibility generation higher than the current provider, while the existing service is still in use; every newer calling copy must wait, and completely equivalent copies must not require a restart merely because their names sort differently | Cleanly restart Blender (the election takes effect once at startup); do not repeatedly enable the add-on in the session hoping it will work; upgrading an older framework copy is a separate task and requires an explicit user request |
 | The first window occasionally fails, then succeeds on a retry | The add-on was enabled and a window was opened immediately in the same session, during the provider convergence window | Follow [“Real Preview and Acceptance”](../SKILL.md#real-preview-and-acceptance); do not repeatedly enable it in the current session |
@@ -54,8 +54,8 @@ For an extra space after Windows candidate confirmation, test confirmation and t
 
 | Possible cause | Check | Fix |
 |---|---|---|
-| Transparent window + page did not render (empty content makes the whole window invisible) | Check whether the window declaration has `transparent=True`; open the page in an ordinary browser to determine whether the page itself is broken or simply did not render | Fix a broken page according to symptom 2; turn transparency off if it is not needed |
-| Page was dragged outside the area or moved from a large display to a small one | Check whether a grabbable strip remains at the top; the framework automatically performs a minimal vertical recovery after the area stabilizes | Drag it from the automatically restored top edge; if there is still no visible content, check whether the transparent page actually rendered |
+| Transparent window + page did not render (empty content makes the whole window invisible) | Check the explicit Python transparency setting or, when omitted, the local HTML hint. Open the page in an ordinary browser to check whether it renders | Fix a broken page according to symptom 2. Turn transparency off if it is unnecessary |
+| Page was dragged outside the area or moved from a large display to a small one | An ordinary fixed-size window recovers its top edge vertically. With automatic overflow handling, resizable and auto-fit windows can also recover horizontally. Auto-fit adjusts the viewport within its bounds | After the area stabilizes, use a reachable edge or drag region. If the page is still invisible, check its rendered content |
 
 **Key clue**: with a transparent window, "empty content = completely invisible"—there is not even an opportunity to show an error. Suspect this before suspecting a blank page.
 
@@ -64,7 +64,7 @@ For an extra space after Windows candidate confirmation, test confirmation and t
 | Possible cause | Check | Fix |
 |---|---|---|
 | SDK script returned 404 | Whether the `nexus-*.js` referenced by the page is in the page directory | Copy it from `websdk/` |
-| Inline script blocked by CSP | The page contains a `<script>` without `src` or an `onclick="..."` attribute—local pages forbid inline scripts (`script-src` has no `unsafe-inline`), so execution silently stops | Move all JavaScript into an external `.js` file and include it with `<script src>` |
+| Inline script blocked by CSP | The local page contains executable JavaScript in a script tag or HTML event handler such as `onclick` | Load executable code from an external script. An inert data block such as `<script type="text/plain">` can stay inline |
 | Frontend build artifact path is wrong | JavaScript and CSS paths referenced by `index.html` | Open it in an ordinary browser and fix the paths |
 | JavaScript error stopped execution | Add an error fallback display to the page (reference 41) | Fix the reported error |
 | Third-party library failed to load from a CDN | Whether the environment is offline or on an intranet | Vendor it locally |
@@ -135,13 +135,13 @@ If a window extends below a small editor, consider `auto_fit=True` with a tested
 
 ### Symptom 7: State data does not update
 
-`invalidate` was forgotten: connect the action through `invalidates`, or call `bridge().state.invalidate(key)` manually after the data changes.
+Check whether the action declares the affected key in `invalidates`. If another entry point changed the data, verify its notification calls `bridge().state.invalidate(key)`.
 
 ### Symptom 8: The page cannot retrieve a resource (image does not display)
 
 | Possible cause | Fix |
 |---|---|
-| TTL expired | Set a sufficiently long `ttl_seconds` at delivery |
+| URL expired | Request a fresh URL for the same reference while the matching record and data remain and capacity allows. Obtain a fresh reference from the publisher if they are gone |
 | Resource was never published | Publish it with `resource` first to obtain a ref, then call `resource.url(ref)` |
 | A disk path was sent directly | A page cannot read a disk path; publish the resource first |
 

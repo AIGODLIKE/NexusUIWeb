@@ -22,15 +22,15 @@ It watches the actual page files in Blender's loaded add-on copy: a purely stati
 
 First use the project's existing error messages, status area, and diagnostic logs to obtain the original error. A quick demo can reuse the `output` area in the template's `app.js`; ongoing development must not create a permanent debug UI just for troubleshooting. Add the smallest temporary diagnostic only when there is no visible error channel, and remove it after locating the problem. Then check in this order:
 
-1. **Script 404**: JavaScript and CSS paths referenced by the page are relative to the page file; verify that the SDK scripts have been copied from `websdk/` into the page directory;
-2. **Inline script blocked**: local-page CSP forbids inline scripts (`script-src` has no `unsafe-inline`)—a `<script>` without `src` and `onclick="..."` attributes silently do nothing; move everything into an external `.js` file and include it with `<script src>`;
+1. **Script 404**: resolve relative JavaScript and CSS URLs from the page file. Verify that each optional SDK script referenced by the page exists at that path;
+2. **Inline script blocked**: local-page CSP blocks executable inline JavaScript and HTML event handlers such as `onclick`. Put executable code in an external script. Inert script data blocks can stay in the HTML;
 3. **Bridge unavailable**: `acquireNexusWebUI` is injected only into trusted local pages; `dev_server`, remote pages, and external pages after navigation do not have it;
-4. **Declaration path is wrong**: the path passed to `local_app` is relative to the `root` bound by `bind`;
+4. **Declaration path is wrong**: resolve the entry path against `local_app(root=...)` when supplied, otherwise against `bind(root=...)`;
 5. **JavaScript syntax error**: open the page in an ordinary browser first (framework features will not work, but syntax errors will surface).
 
 ### 2.5 Window completely invisible (not even a frame)
 
-Empty content in a transparent window means the whole window is invisible. First check whether the declaration sets `transparent=True`, whether the page opens in an ordinary browser (to determine whether the page itself is broken), and whether transparency is actually needed; turn it off when it is not.
+Empty content in a transparent window means the whole window is invisible. Check the Python transparency setting, or the local HTML hint if no explicit setting was supplied. Open the page in an ordinary browser to check whether it renders. Turn transparency off if the design does not need it.
 
 If clicks fail while the entire window repeatedly changes size, follow the scaling symptom in reference 50 before diagnosing actions. A resize can temporarily wait for a new frame; repeated resizing can therefore look like an input failure.
 
@@ -49,12 +49,12 @@ Check these in order of likelihood:
 
 ### 4. Two helper declarations
 
-- `web.dev_server("http://localhost:5173")`: connect a local frontend development server for page debugging (**loopback address only**); this page does not receive the bridge, so actions and state are unavailable—use it only to debug the interface, not functionality;
+- `web.dev_server("http://localhost:5173")`: connect a loopback HTTP(S) server to test the page, its interactions and the application's own server requests. To test features that call the Blender bridge, load the built page with `web.local_app(...)`;
 - `web.window(..., debug_label="xx")`: add a debug label to a window so different windows are easy to distinguish while troubleshooting.
 
 ### 5. State does not refresh
 
-Data changed but the page did not → the usual cause is a missing `invalidate` call; use the `invalidates` linkage (reference 20) or invalidate manually.
+If a subscription still shows old data, check whether the successful action lists that state key in `invalidates`. For changes from other entry points, verify that their change notification calls `bridge.state.invalidate(key)` (reference 20).
 
 ## Debugging snippets
 
@@ -80,6 +80,6 @@ window.addEventListener("error", (e) => {
 ## Common mistakes
 
 1. **Forgetting to turn off auto_reload before delivery** —the user's machine will scan and refresh the page.
-2. **Using `dev_server` to test actions** —it does not inject the bridge; use `local_app` for functionality debugging.
+2. **Using `dev_server` to test a Blender action** — switch to a trusted `local_app` page for the part of the test that needs the framework bridge.
 3. **Guessing without obtaining the original error** —read the project's existing error channel first; add the smallest temporary diagnostic only when none exists.
 4. **Passing a non-loopback address to `dev_server`** —use `localhost`, an IPv4 address in `127.0.0.0/8`, or the IPv6 loopback address `::1` (written `[::1]` in a URL).

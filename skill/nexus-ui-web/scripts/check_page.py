@@ -1,8 +1,9 @@
 """Nexus UI Web page static checker — verify transparent-window page obligations.
 
 Usage:
-  python3 check_page.py <add-on-directory> [--allow no-hit,no-drag,no-close]
+  python3 check_page.py <add-on-directory> [--offline] [--allow no-hit,no-drag,no-close]
 
+--offline reports detected online dependencies as errors. Always verify offline operation in Blender.
 --allow silences individual checks only for an intentional design exception:
 the user explicitly opted out (for example, a fixed HUD that must not drag),
 or a strict reference image intentionally has no page close control and a
@@ -14,8 +15,8 @@ Transparent web windows (web.window(..., transparent=True)) have no native
 frame: the page itself must provide the hit shape (data-nexus-window), a drag
 handle (data-nexus-drag) and a close entry (webui.window.close(...)) loaded by
 a classic host script outside the application-module graph. The checker also
-rejects inline executable JavaScript, inline event handlers, remote assets in
-trusted local pages, and missing reachable resources. Whole-page replacement
+rejects inline executable JavaScript, inline event handlers, and missing reachable resources.
+Network references are reported separately. Whole-page replacement
 — third-party UI builds or hand rewrites — silently drops these, and a screenshot
 cannot tell a draggable window from a stuck one. Read-only, no network, stdlib only.
 
@@ -25,14 +26,17 @@ Exit codes: 0 = report produced (see the `ok` field); 2 = script failure.
 from __future__ import annotations
 
 import ast
+import ipaddress
 import json
 import re
 import sys
+from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
-_PAGE_SUFFIXES = {".html", ".htm", ".css", ".js", ".mjs", ".jsx", ".ts", ".tsx", ".vue", ".svelte"}
+_HTML_SUFFIXES = {".html", ".htm", ".xhtml"}
+_PAGE_SUFFIXES = {*_HTML_SUFFIXES, ".cjs", ".css", ".js", ".mjs", ".jsx", ".ts", ".tsx", ".vue", ".svelte"}
 _SKIP_DIRS = {"nexus_web", "node_modules", "__pycache__"}
 
 _HIT_MARK = "data-nexus-window"
@@ -49,7 +53,24 @@ _ASSET_RE_JS = re.compile(r"""["'`]([\w.-]+(?:/[\w.,-]+)+\.(?:png|svg|jpe?g|webp
 _NON_LOCAL = ("http://", "https://", "data:", "//", "#", "mailto:", "about:", "blob:", "nexus-web:")
 _REMOTE_RESOURCE = ("http://", "https://", "//")
 _URL_WHITESPACE = "\t\n\f\r "
-_NON_EXECUTABLE_SCRIPT_TYPES = {"application/json", "application/ld+json"}
+_JS_MIME_TYPES = {
+    "application/ecmascript",
+    "application/javascript",
+    "application/x-ecmascript",
+    "application/x-javascript",
+    "text/ecmascript",
+    "text/javascript",
+    "text/javascript1.0",
+    "text/javascript1.1",
+    "text/javascript1.2",
+    "text/javascript1.3",
+    "text/javascript1.4",
+    "text/javascript1.5",
+    "text/jscript",
+    "text/livescript",
+    "text/x-ecmascript",
+    "text/x-javascript",
+}
 _RESOURCE_LINK_RELATIONS = {"apple-touch-icon", "icon", "manifest", "modulepreload", "preload", "stylesheet"}
 _INLINE_EVENT_ATTRIBUTES = {
     "onanimationend",
@@ -150,8 +171,16 @@ _TEMPLATE_SCAN_SUFFIXES = _PAGE_SUFFIXES | {".py", ".toml"}
 _MANIFEST_ID_RE = re.compile(r'^\s*id\s*=\s*["\']([^"\']+)["\']', re.MULTILINE)
 
 
+def _is_loopback_resource(url: str) -> bool:
+    try:
+        host = (urlsplit(url).hostname or "").rstrip(".").lower()
+        return host == "localhost" or ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def _is_local_ref(ref: str) -> bool:
-    return not ref.startswith(_NON_LOCAL)
+    return not ref.lower().startswith(_NON_LOCAL)
 
 
 def _strip_query(ref: str) -> str:
@@ -159,9 +188,24 @@ def _strip_query(ref: str) -> str:
 
 
 def _srcset_refs(value: str) -> list[str]:
-    if not value.strip() or value.lstrip().startswith("data:"):
-        return []
-    return [part.strip().split()[0] for part in value.split(",") if part.strip()]
+    refs = []
+    # URL tokens may contain commas, especially in data: images. Descriptors
+    # end at the comma that introduces the next candidate.
+    remaining = value.lstrip(_URL_WHITESPACE + ",")
+    while remaining:
+        tokens = remaining.split(None, 1)
+        url = tokens[0]
+        refs.append(url.rstrip(","))
+        remaining = tokens[1] if len(tokens) > 1 else ""
+        if not url.endswith(","):
+            remaining = remaining.partition(",")[2]
+        remaining = remaining.lstrip(_URL_WHITESPACE + ",")
+    return refs
+
+
+def _css_refs(css: str) -> list[str]:
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    return [ref.strip(_URL_WHITESPACE) for ref in (*_REF_RE_CSS.findall(css), *_IMPORT_RE_CSS.findall(css))]
 
 
 def _looks_like_close_control(tag: str, attrs: dict[str, str]) -> bool:
@@ -252,15 +296,21 @@ def _iter_files(root: Path, suffixes: set[str]):
 
 
 def _literal_strings(tree: ast.AST) -> dict[str, str]:
-    candidates: dict[str, set[str]] = {}
+    candidates: dict[str, str | None] = {}
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-                candidates.setdefault(node.targets[0].id, set()).add(node.value.value)
-        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
-                candidates.setdefault(node.target.id, set()).add(node.value.value)
-    return {name: next(iter(values)) for name, values in candidates.items() if len(values) == 1}
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+            targets = [node.target]
+        else:
+            continue
+        value = node.value
+        literal = _literal_string(value, {}) if not isinstance(node, ast.AugAssign) else None
+        for target in targets:
+            if isinstance(target, ast.Name):
+                previous = candidates.get(target.id, literal)
+                candidates[target.id] = literal if previous == literal else None
+    return {name: value for name, value in candidates.items() if value is not None}
 
 
 def _literal_string(node: ast.AST | None, values: dict[str, str]) -> str | None:
@@ -271,27 +321,12 @@ def _literal_string(node: ast.AST | None, values: dict[str, str]) -> str | None:
     return None
 
 
-def _local_app_entry(node: ast.AST | None, values: dict[str, str]) -> str | None:
-    if not isinstance(node, ast.Call):
-        return None
-    if not _is_web_call(node, "local_app"):
-        return None
-    root_arg = next((keyword.value for keyword in node.keywords if keyword.arg == "root"), None)
-    if root_arg is not None and not (isinstance(root_arg, ast.Constant) and root_arg.value is None):
-        return None
-    path_arg = (
-        node.args[0] if node.args else next((keyword.value for keyword in node.keywords if keyword.arg == "path"), None)
-    )
-    entry = _literal_string(path_arg, values)
-    return Path(_strip_query(entry)).as_posix() if entry else None
-
-
-def _is_local_app_call(node: ast.AST | None) -> bool:
-    return _is_web_call(node, "local_app")
+def _keyword(call: ast.Call, name: str) -> ast.expr | None:
+    return next((kw.value for kw in call.keywords if kw.arg == name), None)
 
 
 def _is_web_call(node: ast.AST | None, name: str) -> bool:
-    return bool(
+    return (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == name
@@ -300,93 +335,216 @@ def _is_web_call(node: ast.AST | None, name: str) -> bool:
     )
 
 
+def _root_path(node: ast.expr | None, file: Path, literals: dict[str, str]) -> Path | None:
+    """Resolve plain Path(__file__) expressions without evaluating add-on code."""
+    if isinstance(node, ast.Name) and node.id == "__file__":
+        return file
+    literal = _literal_string(node, literals)
+    if literal is not None:
+        path = Path(literal)
+        return path if path.is_absolute() else None
+    if isinstance(node, ast.Attribute) and node.attr == "parent":
+        base = _root_path(node.value, file, literals)
+        return base.parent if base is not None else None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        base = _root_path(node.left, file, literals)
+        child = _literal_string(node.right, literals)
+        return base / child if base is not None and child is not None else None
+    if isinstance(node, ast.Call) and not node.keywords:
+        if isinstance(node.func, ast.Name) and node.func.id == "Path" and len(node.args) == 1:
+            return _root_path(node.args[0], file, literals)
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "resolve" and not node.args:
+            base = _root_path(node.func.value, file, literals)
+            return base.resolve() if base is not None else None
+    return None
+
+
+@dataclass(frozen=True)
+class _PageSource:
+    kind: str
+    root: Path | None = None
+    entry: str | None = None
+
+
+def _page_source(
+    node: ast.AST | None, file: Path, literals: dict[str, str], default_root: Path | None, plugin_root: Path
+) -> _PageSource | None:
+    if _is_web_call(node, "remote_page"):
+        return _PageSource("remote_page")
+    if _is_web_call(node, "dev_server"):
+        return _PageSource("dev_server")
+    if not isinstance(node, ast.Call) or not _is_web_call(node, "local_app"):
+        return None
+    entry = _literal_string(node.args[0] if node.args else _keyword(node, "path"), literals)
+    if entry is not None:
+        entry = entry.strip()
+    root_arg = _keyword(node, "root")
+    page_root = default_root
+    if root_arg is not None and not (isinstance(root_arg, ast.Constant) and root_arg.value is None):
+        page_root = _root_path(root_arg, file, literals)
+    if any(kw.arg is None for kw in node.keywords):
+        page_root = None
+    if page_root is not None:
+        page_root = page_root.resolve()
+        if not page_root.is_relative_to(plugin_root):
+            page_root = None
+    return _PageSource("local_app", page_root, entry)
+
+
+class _WindowHints(HTMLParser):
+    """Match the runtime's head-only, first-16,384-character HTML hint scan."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.in_head = True
+        self.transparent: bool | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "head":
+            self.in_head = True
+        elif tag == "body":
+            self.in_head = False
+        if tag != "meta" or not self.in_head:
+            return
+        attrs = dict(attrs)
+        if attrs.get("content") is None:
+            return
+        name = (attrs.get("name") or "").strip().lower()
+        if name == "nexus-web-window-size":
+            raise ValueError("retired HTML size hint")
+        if name != "nexus-web-window-transparent":
+            return
+        value = attrs["content"].strip().lower()
+        if self.transparent is not None or value not in {"true", "yes", "1", "false", "no", "0"}:
+            raise ValueError("duplicate or invalid HTML transparency hint")
+        self.transparent = value in {"true", "yes", "1"}
+
+    def handle_endtag(self, tag):
+        if tag == "head":
+            self.in_head = False
+
+
+def _transparent_hint(entry: Path) -> bool | None:
+    parser = _WindowHints()
+    with entry.open(encoding="utf-8") as stream:
+        parser.feed(stream.read(16 * 1024))
+    return parser.transparent
+
+
+def _imported_bind_calls(tree: ast.AST):
+    names, modules = set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name == "bind" and (node.module or "").split(".")[-1] == "nexus_web":
+                    names.add(alias.asname or alias.name)
+                if alias.name == "nexus_web":
+                    modules.add(alias.asname or alias.name)
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[-1] == "nexus_web":
+                    modules.add(alias.asname or alias.name)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if isinstance(node.func, ast.Name) and node.func.id in names:
+            yield node
+        elif (
+            isinstance(node.func, ast.Attribute)
+            and node.func.attr == "bind"
+            and ast.unparse(node.func.value) in modules
+        ):
+            yield node
+
+
 def _scan_window_decls(root: Path) -> dict:
-    """Find Web window declarations and literal local-page entrypoints."""
-    result: dict = {
+    """Resolve page declarations using only statically known paths and bindings."""
+    result = {
         "window_calls": 0,
         "transparent_true": 0,
         "transparent_dynamic": 0,
-        "local_entries": [],
-        "transparent_entries": [],
+        "local_entries": set(),
+        "transparent_entries": set(),
+        "nonlocal_windows": [],
         "unresolved_transparent_windows": [],
         "unresolved_local_apps": [],
         "unresolved_page_windows": [],
         "unparsed": [],
+        "invalid_pages": [],
     }
-    for path in _iter_files(root, {".py"}):
+    modules = []
+    bind_roots = set()
+    for file in _iter_files(root, {".py"}):
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        except (SyntaxError, UnicodeDecodeError):
-            result["unparsed"].append(path.name)
+            tree = ast.parse(file.read_text(encoding="utf-8"), filename=str(file))
+        except (SyntaxError, OSError, UnicodeError):
+            result["unparsed"].append(file.relative_to(root).as_posix())
             continue
         literals = _literal_strings(tree)
-        rel = path.relative_to(root).as_posix()
-        binding_candidates: dict[str, set[str | None]] = {}
-        local_binding_names: set[str] = set()
-        for statement in ast.walk(tree):
-            if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
-                target = statement.targets[0]
-                if isinstance(target, ast.Name):
-                    if _is_local_app_call(statement.value):
-                        local_binding_names.add(target.id)
-                        binding_candidates.setdefault(target.id, set()).add(_local_app_entry(statement.value, literals))
-                    else:
-                        binding_candidates.setdefault(target.id, set()).add(None)
-            elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
-                if _is_local_app_call(statement.value):
-                    local_binding_names.add(statement.target.id)
-                    binding_candidates.setdefault(statement.target.id, set()).add(
-                        _local_app_entry(statement.value, literals)
-                    )
-                else:
-                    binding_candidates.setdefault(statement.target.id, set()).add(None)
-        local_bindings = {name: binding_candidates[name] for name in local_binding_names}
+        modules.append((file, tree, literals))
+        for call in _imported_bind_calls(tree):
+            bind_roots.add(_root_path(_keyword(call, "root"), file, literals))
+    # Several possible clients require manual review unless local_app supplies a root.
+    default_root = next(iter(bind_roots)) if len(bind_roots) == 1 else None
+    if not bind_roots:
+        default_root = root  # Standalone page declarations checked in the supplied directory.
+
+    for file, tree, literals in modules:
+        bindings = {}
+        for stmt in ast.walk(tree):
+            if isinstance(stmt, (ast.Assign, ast.AnnAssign)):
+                targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+                source = _page_source(stmt.value, file, literals, default_root, root)
+                for target in targets:
+                    if isinstance(target, ast.Name):
+                        bindings.setdefault(target.id, set()).add(source)
         for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
             if not _is_web_call(node, "window"):
                 continue
             result["window_calls"] += 1
-            transparent = False
-            for keyword in node.keywords:
-                if keyword.arg != "transparent":
-                    continue
-                value = keyword.value
-                if isinstance(value, ast.Constant) and value.value is True:
-                    result["transparent_true"] += 1
-                    transparent = True
-                elif not (isinstance(value, ast.Constant) and value.value is False):
-                    result["transparent_dynamic"] += 1
-            app_arg = (
-                node.args[0]
-                if node.args
-                else next((keyword.value for keyword in node.keywords if keyword.arg == "app"), None)
-            )
-            is_local = _is_local_app_call(app_arg)
-            entry = _local_app_entry(app_arg, literals)
-            if isinstance(app_arg, ast.Name) and app_arg.id in local_bindings:
-                is_local = True
-                candidates = local_bindings[app_arg.id]
-                entry = next(iter(candidates)) if len(candidates) == 1 else None
-            location = f"{rel}:{getattr(node, 'lineno', '?')}"
-            if is_local:
-                if entry is None:
-                    result["unresolved_local_apps"].append(location)
-                elif entry not in result["local_entries"]:
-                    result["local_entries"].append(entry)
-            else:
+            location = f"{file.relative_to(root).as_posix()}:{node.lineno}"
+            app = node.args[0] if node.args else _keyword(node, "app")
+            source = _page_source(app, file, literals, default_root, root)
+            if isinstance(app, ast.Name):
+                candidates = bindings.get(app.id, set())
+                source = next(iter(candidates)) if len(candidates) == 1 else None
+            if source is None:
                 result["unresolved_page_windows"].append(location)
-            if transparent:
+                continue
+            if source.kind != "local_app":
+                result["nonlocal_windows"].append({"location": location, "kind": source.kind})
+                continue
+            entry = None
+            html_transparent = False
+            if source.root is None or source.entry is None:
+                result["unresolved_local_apps"].append(location)
+            else:
+                entry = (source.root, source.entry)
+                result["local_entries"].add(entry)
+                try:
+                    path = _resolve_entry_path(source.root, source.entry)
+                    if path.is_file():
+                        html_transparent = _transparent_hint(path)
+                except (ValueError, OSError) as exc:
+                    result["invalid_pages"].append(f"{location}: {exc}")
+            arg = _keyword(node, "transparent")
+            if any(kw.arg is None for kw in node.keywords) or arg is not None and not isinstance(arg, ast.Constant):
+                result["transparent_dynamic"] += 1
+                continue
+            transparent = html_transparent if arg is None or arg.value is None else arg.value
+            if transparent is True:
+                result["transparent_true"] += 1
                 if entry is None:
-                    result["unresolved_transparent_windows"].append(f"{rel}:{getattr(node, 'lineno', '?')}")
-                elif entry not in result["transparent_entries"]:
-                    result["transparent_entries"].append(entry)
+                    result["unresolved_transparent_windows"].append(location)
+                else:
+                    result["transparent_entries"].add(entry)
     return result
 
 
 class _HtmlScanner(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
+        self.in_style = False
         self.hit_shape = False
         self.drag_handle = False
         self.close_control = False
@@ -399,13 +557,14 @@ class _HtmlScanner(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         tag = tag.lower()
         attr_map = {name.lower(): value or "" for name, value in attrs}
+        self.in_style = tag == "style"
         self.hit_shape = self.hit_shape or _HIT_MARK in attr_map
         self.drag_handle = self.drag_handle or _DRAG_MARK in attr_map
         self.close_control = self.close_control or _looks_like_close_control(tag, attr_map)
         self.refs.extend(
             value.strip(_URL_WHITESPACE) for name, value in attrs if name.lower() in {"src", "href", "poster"} and value
         )
-        style_refs = [value.strip(_URL_WHITESPACE) for value in _REF_RE_CSS.findall(attr_map.get("style", ""))]
+        style_refs = _css_refs(attr_map.get("style", ""))
         self.refs.extend(style_refs)
         srcset = attr_map.get("srcset", "")
         srcset_refs = _srcset_refs(srcset)
@@ -418,9 +577,10 @@ class _HtmlScanner(HTMLParser):
         if tag == "script":
             src = attr_map.get("src", "").strip(_URL_WHITESPACE)
             script_type = attr_map.get("type", "").strip().lower()
-            if not src and script_type not in _NON_EXECUTABLE_SCRIPT_TYPES:
+            classic = not script_type or script_type in _JS_MIME_TYPES
+            if not src and (classic or script_type in {"module", "importmap", "speculationrules"}):
                 self.inline_scripts += 1
-            elif src and script_type != "module":
+            elif src and classic:
                 self.classic_scripts.append(src)
 
         resource_refs = [attr_map[name].strip(_URL_WHITESPACE) for name in ("src", "poster") if attr_map.get(name)]
@@ -429,10 +589,21 @@ class _HtmlScanner(HTMLParser):
             resource_refs.append(attr_map["href"].strip(_URL_WHITESPACE))
         resource_refs.extend(style_refs)
         resource_refs.extend(srcset_refs)
-        self.remote_resources.extend(ref for ref in resource_refs if ref.startswith(_REMOTE_RESOURCE))
+        self.remote_resources.extend(ref for ref in resource_refs if ref.lower().startswith(_REMOTE_RESOURCE))
+
+    def handle_data(self, data: str) -> None:
+        if self.in_style:
+            refs = _css_refs(data)
+            self.refs.extend(refs)
+            self.remote_resources.extend(ref for ref in refs if ref.lower().startswith(_REMOTE_RESOURCE))
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "style":
+            self.in_style = False
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)
+        self.handle_endtag(tag)
 
 
 def _javascript_without_comments(text: str, *, blank_strings: bool) -> str:
@@ -495,6 +666,12 @@ def _resolve_local_path(root: Path, base: Path, path: str) -> Path:
     return candidate
 
 
+def _resolve_entry_path(root: Path, entry: str) -> Path:
+    if any(part in {"", ".", ".."} for part in entry.split("/")) or any(c in entry for c in ("?", "#", "\\", "\0")):
+        raise ValueError(f"Invalid local page path: {entry!r}")
+    return _resolve_local_path(root, root, entry)
+
+
 def _resolve_local_reference(root: Path, base: Path, ref: str) -> Path:
     path = _strip_query(ref)
     # The runtime rejects malformed escapes and encoded path separators.
@@ -503,12 +680,12 @@ def _resolve_local_reference(root: Path, base: Path, ref: str) -> Path:
     return _resolve_local_path(root, base, unquote(path, errors="strict"))
 
 
-def _scan_reachable_pages(root: Path, entries: list[str]) -> dict:
+def _scan_page_group(plugin_root: Path, root: Path, entries: list[str]) -> dict:
     entry_paths: list[Path] = []
     missing: list[str] = []
     for entry in entries:
         try:
-            path = _resolve_local_path(root, root, entry)
+            path = _resolve_entry_path(root, entry)
         except ValueError:
             path = None
         if path is None or not path.is_file():
@@ -527,7 +704,7 @@ def _scan_reachable_pages(root: Path, entries: list[str]) -> dict:
     unparsed_html: list[str] = []
     inline_scripts: list[str] = []
     inline_handlers: list[str] = []
-    remote_resources: list[str] = []
+    network_refs: list[tuple[str, str]] = []
 
     while queue:
         path, origin = queue.pop(0)
@@ -537,28 +714,29 @@ def _scan_reachable_pages(root: Path, entries: list[str]) -> dict:
         files.add(path)
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
+        except OSError as exc:
+            unparsed_html.append(f"{path.relative_to(plugin_root)}: {exc}")
             continue
         suffix = path.suffix.lower()
         refs: list[str] = []
-        if suffix in {".html", ".htm"}:
+        if suffix in _HTML_SUFFIXES or (path == origin and not suffix):
             scanner = _HtmlScanner()
             try:
                 scanner.feed(text)
                 scanner.close()
             except ValueError as exc:
-                unparsed_html.append(f"{path.relative_to(root).as_posix()}: {type(exc).__name__}")
+                unparsed_html.append(f"{path.relative_to(plugin_root).as_posix()}: {type(exc).__name__}")
             html_marks[path] = {
                 "hit_shape": scanner.hit_shape,
                 "drag_handle": scanner.drag_handle,
                 "close_control": scanner.close_control,
             }
             refs = scanner.refs
-            rel = path.relative_to(root).as_posix()
+            rel = path.relative_to(plugin_root).as_posix()
             if scanner.inline_scripts:
                 inline_scripts.append(f"{rel} ({scanner.inline_scripts} occurrence(s))")
             inline_handlers.extend(f"{rel}: {item}" for item in scanner.inline_handlers)
-            remote_resources.extend(f"{rel} references {ref}" for ref in scanner.remote_resources)
+            network_refs.extend((rel, ref) for ref in scanner.remote_resources)
             if path == origin:
                 for ref in scanner.classic_scripts:
                     if not _is_local_ref(ref):
@@ -569,9 +747,9 @@ def _scan_reachable_pages(root: Path, entries: list[str]) -> dict:
                         continue
                     classic_scripts[origin].add(classic_path)
         elif suffix == ".css":
-            refs = [ref.strip(_URL_WHITESPACE) for ref in (*_REF_RE_CSS.findall(text), *_IMPORT_RE_CSS.findall(text))]
-            rel = path.relative_to(root).as_posix()
-            remote_resources.extend(f"{rel} references {ref}" for ref in refs if ref.startswith(_REMOTE_RESOURCE))
+            refs = _css_refs(text)
+            rel = path.relative_to(plugin_root).as_posix()
+            network_refs.extend((rel, ref) for ref in refs if ref.lower().startswith(_REMOTE_RESOURCE))
         else:
             contains_close = _has_nexus_close_call(text)
             close_entries[origin] = close_entries[origin] or contains_close
@@ -580,22 +758,22 @@ def _scan_reachable_pages(root: Path, entries: list[str]) -> dict:
             )
             module_source = _javascript_without_comments(text, blank_strings=False)
             for ref in _IMPORT_RE_JS.findall(module_source):
-                if ref.startswith(_REMOTE_RESOURCE):
-                    remote_resources.append(f"{path.relative_to(root).as_posix()} references {ref}")
+                if ref.lower().startswith(_REMOTE_RESOURCE):
+                    network_refs.append((path.relative_to(plugin_root).as_posix(), ref))
                 if not _is_local_ref(ref):
                     continue
                 try:
                     module_path = _resolve_local_reference(root, path.parent, ref)
                 except ValueError:
-                    missing.append(f"{path.relative_to(root).as_posix()} references {ref}")
+                    missing.append(f"{path.relative_to(plugin_root).as_posix()} references {ref}")
                     continue
                 if not module_path.is_file():
-                    missing.append(f"{path.relative_to(root).as_posix()} references {ref}")
+                    missing.append(f"{path.relative_to(plugin_root).as_posix()} references {ref}")
                 elif module_path.suffix.lower() in _PAGE_SUFFIXES and (module_path, origin) not in seen_graph:
                     queue.append((module_path, origin))
             js_candidates.extend((origin, path, ref) for ref in _ASSET_RE_JS.findall(text))
 
-        rel = path.relative_to(root).as_posix()
+        rel = path.relative_to(plugin_root).as_posix()
         for ref in refs:
             clean = _strip_query(ref)
             if not clean or not _is_local_ref(clean):
@@ -627,14 +805,21 @@ def _scan_reachable_pages(root: Path, entries: list[str]) -> dict:
         except ValueError:
             candidate = None
         if candidate is None or not candidate.is_file():
-            js_missing.append(f"{source.relative_to(root).as_posix()} contains {ref}")
+            js_missing.append(f"{source.relative_to(plugin_root).as_posix()} contains {ref}")
+
+    remote_resources = []
+    loopback_resources = []
+    for rel, url in dict.fromkeys(network_refs):
+        dependencies = loopback_resources if _is_loopback_resource(url) else remote_resources
+        dependencies.append(f"{rel} references {url}")
 
     entry_marks = []
     for entry in entry_paths:
         flags = html_marks.get(entry, {"hit_shape": False, "drag_handle": False, "close_control": False})
         entry_marks.append(
             {
-                "path": entry.relative_to(root).as_posix(),
+                "path": entry.relative_to(plugin_root).as_posix(),
+                "resource_root": root.relative_to(plugin_root).as_posix(),
                 **flags,
                 "close_entry": close_entries[entry],
                 "independent_close_entry": independent_close_entries[entry],
@@ -644,13 +829,29 @@ def _scan_reachable_pages(root: Path, entries: list[str]) -> dict:
         "entry_paths": entry_paths,
         "entry_marks": entry_marks,
         "files": files,
+        "html_files": set(html_marks),
         "missing": list(dict.fromkeys(missing))[:50],
         "js_missing": js_missing[:50],
         "unparsed_html": unparsed_html,
         "inline_scripts": inline_scripts,
         "inline_handlers": inline_handlers,
-        "remote_resources": list(dict.fromkeys(remote_resources))[:50],
+        "remote_resources": remote_resources[:50],
+        "loopback_resources": loopback_resources[:50],
     }
+
+
+def _scan_reachable_pages(root: Path, entries: set[tuple[Path, str]]) -> dict:
+    groups = {}
+    for page_root, entry in sorted(entries):
+        groups.setdefault(page_root, []).append(entry)
+    merged = _scan_page_group(root, root, [])
+    for page_root, paths in groups.items():
+        for key, values in _scan_page_group(root, page_root, paths).items():
+            if isinstance(values, set):
+                merged[key].update(values)
+            else:
+                merged[key].extend(values)
+    return merged
 
 
 class _DragSafetyScanner(HTMLParser):
@@ -739,16 +940,20 @@ _ALLOW_TOKENS = ("no-hit", "no-drag", "no-close")
 
 
 def _parse_args(argv: list[str]):
-    """Return (plugin_dir, allow_set, error)."""
+    """Return (plugin_dir, allow_set, offline, error)."""
     plugin_dir = None
+    offline = False
     allow: set[str] = set()
     args = argv[1:]
     index = 0
     while index < len(args):
         key = args[index]
-        if key == "--allow":
+        if key == "--offline":
+            offline = True
+            index += 1
+        elif key == "--allow":
             if index + 1 >= len(args):
-                return None, allow, "--allow requires an exemption (optional: no-hit,no-drag,no-close)."
+                return None, allow, offline, "--allow requires an exemption (optional: no-hit,no-drag,no-close)."
             for token in args[index + 1].split(","):
                 token = token.strip()
                 if token:
@@ -758,15 +963,20 @@ def _parse_args(argv: list[str]):
             plugin_dir = key
             index += 1
         else:
-            return None, allow, f"Unknown or extra argument: {key}"
+            return None, allow, offline, f"Unknown or extra argument: {key}"
     unknown = sorted(allow.difference(_ALLOW_TOKENS))
     if unknown:
-        return None, allow, ("Unknown --allow item(s): " + ",".join(unknown) + " (optional: no-hit,no-drag,no-close)")
-    return plugin_dir, allow, None
+        return (
+            None,
+            allow,
+            offline,
+            ("Unknown --allow item(s): " + ",".join(unknown) + " (optional: no-hit,no-drag,no-close)"),
+        )
+    return plugin_dir, allow, offline, None
 
 
 def main(argv: list[str]) -> int:
-    plugin_dir, allow, error = _parse_args(argv)
+    plugin_dir, allow, offline, error = _parse_args(argv)
     if error is not None:
         _json_out({"schema": 1, "tool": "nexus-web-check-page", "ok": False, "error": error})
         return 2
@@ -776,7 +986,7 @@ def main(argv: list[str]) -> int:
                 "schema": 1,
                 "tool": "nexus-web-check-page",
                 "ok": False,
-                "error": "Usage: python3 check_page.py <add-on-directory> [--allow no-hit,no-drag,no-close]",
+                "error": "Usage: python3 check_page.py <add-on-directory> [--offline] [--allow no-hit,no-drag,no-close]",
             }
         )
         return 2
@@ -791,17 +1001,17 @@ def main(argv: list[str]) -> int:
     pages = _scan_reachable_pages(root, decls["local_entries"])
     transparent_pages = _scan_reachable_pages(root, decls["transparent_entries"])
     entry_paths = pages["entry_paths"]
-    html_paths = [path for path in transparent_pages["files"] if path.suffix.lower() in {".html", ".htm"}]
+    html_paths = sorted(transparent_pages["html_files"])
     drag_safety = _scan_drag_safety(root, html_paths)
     entry_marks = pages["entry_marks"]
-    transparent_entries = set(decls["transparent_entries"])
-    required_marks = [item for item in entry_marks if item["path"] in transparent_entries]
+    required_marks = transparent_pages["entry_marks"]
+    transparent_entries = {item["path"] for item in required_marks}
     hit_shape = bool(required_marks) and all(item["hit_shape"] for item in required_marks)
     drag_handle = bool(required_marks) and all(item["drag_handle"] for item in required_marks)
     close_control = bool(required_marks) and all(item["close_control"] for item in required_marks)
     close_entry = bool(required_marks) and all(item["close_entry"] for item in required_marks)
     independent_close_entry = bool(required_marks) and all(item["independent_close_entry"] for item in required_marks)
-    problems: list[str] = []
+    problems: list[str] = list(decls["invalid_pages"])
     warnings: list[str] = []
     hints: list[str] = []
     template_residue = _scan_template_residue(root)
@@ -916,9 +1126,9 @@ def main(argv: list[str]) -> int:
                 "omits that item, or a strict reference image has no page close control and a real external toggle "
                 "already exists; do not use it to hide an accidentally lost marker."
             )
-    elif decls["window_calls"]:
+    elif entry_paths and not decls["transparent_dynamic"]:
         hints.append(
-            "No transparent=True window declaration found—page marker checks skipped (opaque windows use rectangular "
+            "No statically identified transparent local page—page marker checks skipped (opaque windows use rectangular "
             "hit testing)."
         )
 
@@ -929,10 +1139,21 @@ def main(argv: list[str]) -> int:
     problems.extend(
         "Trusted local pages may not contain inline event handlers: " + item for item in pages["inline_handlers"]
     )
-    problems.extend(
-        "Trusted local page resources must be local; remote dependencies are forbidden: " + item
-        for item in pages["remote_resources"]
-    )
+    if pages["remote_resources"]:
+        hints.append("Verify listed network dependencies at runtime and disclose connectivity requirements.")
+        if offline:
+            problems.extend(
+                "Offline delivery references a network resource: " + item for item in pages["remote_resources"]
+            )
+    if pages["loopback_resources"]:
+        hints.append("Verify loopback resources with the required service running on the delivery machine.")
+    for window in decls["nonlocal_windows"]:
+        kind, location = window["kind"], window["location"]
+        hints.append(f"{location}: {kind} has no packaged local document to scan; verify the running page.")
+        if kind == "dev_server":
+            hints.append(f"{location}: start the loopback service and verify offline operation if required.")
+        if offline and kind == "remote_page":
+            problems.append(f"{location}: a remote website requires a connection for offline delivery.")
     if template_residue:
         problems.append("Uncleaned template placeholders: " + ", ".join(template_residue))
         hints.append(
@@ -952,7 +1173,7 @@ def main(argv: list[str]) -> int:
         )
 
     coverage_complete = (
-        bool(decls["window_calls"] and decls["local_entries"])
+        bool(decls["local_entries"] or decls["nonlocal_windows"])
         and not warnings
         and not any(
             (
@@ -978,6 +1199,9 @@ def main(argv: list[str]) -> int:
             "transparent_windows": decls["transparent_true"],
             "transparent_entry_pages": sorted(transparent_entries),
             "entry_pages": [path.relative_to(root).as_posix() for path in entry_paths],
+            "nonlocal_windows": decls["nonlocal_windows"],
+            "remote_resources": pages["remote_resources"],
+            "loopback_resources": pages["loopback_resources"],
             "unresolved_local_apps": decls["unresolved_local_apps"],
             "unresolved_page_windows": decls["unresolved_page_windows"],
             "unresolved_transparent_windows": decls["unresolved_transparent_windows"],

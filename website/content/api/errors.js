@@ -57,7 +57,7 @@ const SITE_API_ERRORS = {
               </tr>
               <tr>
                 <td>navigation_blocked</td>
-                <td>核对受支持的页面来源；冻结的远程能力不通过重试绕过。</td>
+                <td>核对网址、端口和页面入口。打开远程页面使用非回环 HTTPS 地址，已打开窗口的导航接受 HTTP(S)。</td>
               </tr>
               <tr>
                 <td>internal_error</td>

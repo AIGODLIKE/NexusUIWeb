@@ -24,7 +24,7 @@ require_web_runtime_available() -> None                # Raise WebOperationError
 ```text
 web.local_app(path, *, root=None, auto_reload=False)   # Local page (trusted; bridge injected)
 web.dev_server(url)                                     # Loopback development-server page (bridge not injected)
-web.remote_page(url)                                    # Remote HTTPS page (bridge not injected; direction frozen)
+web.remote_page(url)                                    # Open a non-loopback HTTPS website (no Blender bridge)
 web.window_size(initial, *, minimum=None, maximum=None, resizable=False, auto_fit=False)
 web.window_placement(placement, *, margin=0, offset=(0, 0), padding=8, overflow="shift", stick=False)
    # placement: top_left/top/top_right/left/center/right/bottom_left/bottom/bottom_right

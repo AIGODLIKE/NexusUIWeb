@@ -55,7 +55,7 @@ The helper forcibly attaches a Content Security Policy to local main documents. 
 - Local and network egress: the policy allows local sources (`'self'`, or `file:` for legacy documents) for scripts, styles, images, fonts, and media; network egress is broadly open — `script-src`, `style-src`, `img-src`, `font-src`, `media-src`, and `connect-src` all allow `http:` and `https:`, with `connect-src` additionally allowing `ws:` and `wss:`, so local pages can directly access local loopback services (such as `http://127.0.0.1:<port>`).
 - Resource capability URLs: images, fonts, media, and connections explicitly allow the two reserved hosts `nexus-web://resource` and `nexus-web://upload` per directive (never the broad `nexus-web:` scheme in place of origin isolation), plus `data:` and `blob:`, so the capability URLs returned by `resource.url` can be read by images, media, fonts, or fetch / XHR, and the upload URLs returned by `resource.upload` can be POSTed to.
 - Workers and inline styles: `worker-src` allows `'self'` (legacy `file:` documents keep `file:`) and `blob:`; styles allow inline style attributes for compatibility with existing local UI writing.
-- Forbidden: inline script, `eval`, frames, objects, form submissions, and external base URLs; `nexus-web:` enters neither `script-src` nor `worker-src`.
+- Inline JavaScript cannot execute. External code can read inert HTML script data blocks such as plain text or JSON. The policy also blocks `eval`, frames, objects, form submissions, and external base URLs; `nexus-web:` enters neither `script-src` nor `worker-src`.
 
 The policy covers `.html`, `.htm`, `.xhtml`, and extensionless local main document entries.
 
@@ -96,7 +96,7 @@ Loopback includes:
 - `127.0.0.0/8`
 - `::1`
 
-Dev-server pages load as ordinary browser pages: no WebUI bridge is injected, and action requests are not accepted.
+Dev-server pages load as ordinary web pages for testing interactions and local service requests. Verify Blender actions and state subscriptions that require the WebUI bridge on a trusted local page.
 
 ## Remote Pages
 

@@ -16,7 +16,7 @@ spec = web.window(
     size=web.window_size((640, 420), minimum=(360, 260)),   # Initial viewport is required; edge resizing defaults off
     placement=web.window_placement("top_right", margin=(24, 24)),  # 3 × 3 anchor placement
     # Or exact coordinates: placement=web.window_position(100, 80),
-    transparent=True,     # Transparent card window (required for a draggable title bar)
+    transparent=True,     # Enable the page's hit shape and draggable title bar
 )
 ```
 
@@ -59,7 +59,7 @@ Ordinary hover skips Blender's superseded intermediate moves and shares one hit 
 
 A middle-button drag that begins over an unmarked gap goes to the window below or to Blender. While a transparent window is waiting for its panel layout, a new middle-button press follows the same route. The gesture keeps its owner through release.
 
-Only transparent windows read the page markers; opaque windows use rectangular hit testing, so the markers have no effect. The correct page markup is:
+Transparent local windows use these page markers. An explicit Python `transparent=True` or `False` takes priority. If omitted or set to `None`, the local entry HTML can enable transparency with `<meta name="nexus-web-window-transparent" content="true">`. The default is opaque with rectangular hit testing. Use this markup for a transparent local window:
 
 ```html
 <main data-nexus-window data-nexus-hit="rounded">   <!-- Complete clickable shape -->
@@ -75,7 +75,7 @@ Only transparent windows read the page markers; opaque windows use rectangular h
 - `data-nexus-drag`: the host drag handle; `data-nexus-no-drag`: an excluded region;
 - Automatic exclusions cover only shallow `button`, `input`, `textarea`, `select`, `a[href]`, and `[contenteditable]` elements on the current page. Buttons inside a third-party Web Component's Shadow DOM are not covered; the component host must explicitly set `data-nexus-no-drag`, or a click is treated as a drag;
 - Do not mark the title bar with both `window` and `drag` (then only the title bar can be clicked);
-- The position after dragging is remembered (`manual_position`); `placement` is applied only when the window opens. When the window or Blender area changes screens or is resized smaller, the framework makes only the necessary vertical shift to keep the top drag region fully inside the interactive area below Blender's two-level top bar, while retaining the additional mandatory top clearance. It does not scale, center, or rearrange the page;
+- Dragging sets the manual position. When the available area changes, an ordinary fixed-size window moves vertically as needed to keep its top drag region reachable. With automatic overflow handling, a resizable or auto-fit window can also shift horizontally to keep its edges accessible. With `auto_fit=True`, its viewport can shrink and expand within the declared bounds;
 - Replacing the entire page (including frontend build output) is the easiest way to lose these three markers. After replacement, check it statically with `scripts/check_page.py`; a complete static result requires both `ok=true` and `coverage_complete=true` (a screenshot cannot show whether dragging works).
 
 ### Visual shape and click shape
@@ -129,7 +129,7 @@ browser.state()                 # Current state (url, title, loading, and so on)
 browser.navigate("https://...") # Also back()/forward()/reload()/stop()
 ```
 
-`navigate()` accepts only HTTP(S). After navigating to an external page, the page no longer has the action/state/resource bridge; do not navigate a local tool window away from its page if it still needs the bridge. New add-ons should not make the frozen `remote_page` direction their primary path.
+To open a website directly, use `web.remote_page("https://…")` as the window's page source with a non-loopback HTTPS address. To change an open window's page, use `browser.navigate(url)`. Navigation supports HTTP(S) and can complete a bare host with the appropriate scheme. External pages run their own scripts and interactions. Only a trusted local document can call the Blender bridge, including after navigation.
 
 The page can close itself (trusted local page):
 
@@ -151,7 +151,7 @@ else:
     result = plugin.open_window("main", spec)  # It was not open and this click opens it
 ```
 
-Report a close failure and stop. If it was already closed, finish this operation; open a window only after confirming that it was not open. `replace_existing=True` closes the old window and immediately reopens it; it is not a toggle and should be used only when replacement is explicitly required. For a multi-area window, use `close_windows()` with the logical key; do not apply the single-window key pattern. A Sidebar toggle does not automatically exempt the page from having a close entry; when the reference image has no close control, use 13 to determine whether omitting it is allowed.
+Report a close failure and stop. A successful close result with `closed=True` means this click just closed the window. Finish the operation. With `closed=False`, the window was already absent, so open it. Use `replace_existing=True` only when the requested behavior is to reopen the window immediately. For a multi-area window, use `close_windows()` with the logical key. A Sidebar toggle does not automatically exempt the page from having a close entry; when the reference image has no close control, use 13 to determine whether omitting it is allowed.
 
 When reliable interaction is available, first confirm the initial state. If the window is already open in the preview, close it with the same Sidebar button. Then, starting closed, verify that the button opens, closes, and opens the window again in sequence; confirm that the second click really makes the window disappear and does not immediately reopen it. Do not substitute a page close or a direct close call for this step. If the page has a close button, close it from the page and open it once with the Sidebar button, confirming that the two close paths do not desynchronize state. Verify other toggle entries the same way. Without reliable interaction capability, explicitly leave this acceptance step to the user; source code or a screenshot cannot prove that a toggle works.
 
@@ -193,7 +193,7 @@ closeButton.addEventListener("click", async () => {
 });
 ```
 
-`app.js` handles the application UI. The local-page CSP forbids inline scripts and inline HTML event handlers; put all JavaScript in external files.
+`app.js` handles the application UI. The local-page CSP blocks executable inline JavaScript and inline HTML event handlers. Keep executable code in external files.
 
 ## Dragging content across a page boundary
 
@@ -217,10 +217,10 @@ The host keeps only the latest preview position until drawing and resamples reco
 
 ## Common mistakes
 
-1. **Adding drag markers to an opaque window** — they have no effect; a draggable title bar requires `transparent=True`.
+1. **Adding drag markers to an opaque window** — enable transparency in the window declaration or the local HTML as described above. An explicit Python `False` overrides the HTML hint.
 2. **Marking only the title bar as `window`** — the rest of the window cannot receive clicks; mark the complete shape as `window` and the title bar as `drag`.
 3. **Closing one multi-instance window with a logical key** — `close_window` accepts only the real key; close the group with `close_windows(logical key)`.
-4. **Assuming `placement` keeps the window attached to an edge** — it applies only when the window opens; after dragging, the manual position is used. The only exception is when the top drag region is about to become unreachable: the framework makes a minimal vertical shift to bring it back.
+4. **Assuming `placement` keeps the window attached to an edge** — placement sets the opening position. After a drag, the host uses the manual position and applies the recovery or auto-fit policy described above when editor space changes.
 5. **Putting `target` inside `web.window(...)`** — `target` is an argument to `open_window`, not part of the spec.
 
 ### Restore a temporarily hidden placement source

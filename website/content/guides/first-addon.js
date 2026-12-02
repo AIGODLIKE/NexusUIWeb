@@ -380,9 +380,7 @@ button.addEventListener("click", async () => {
           `python3 check_page.py "../../../../my_addon"`,
         )}
         <p>
-          检查结果中 <code>ok</code> 与 <code>coverage_complete</code> 都应为
-          <code>true</code
-          >。若提示模板名称残留，回到上一步完成统一改名；这项检查不能代替真实开窗。
+          先看 ok 和具体问题。coverage_complete 表示适用的本地静态检查是否完整，未覆盖的本地入口需人工核对。nonlocal_windows 中的远程页或开发服务器页应在 Blender 里打开并操作。remote_resources 列出已识别的联网依赖，承诺离线使用时加 --offline 检查，再断网验收。
         </p>
         <p>打包前，将终端的工作目录切回仓库根目录。</p>
         ${code(

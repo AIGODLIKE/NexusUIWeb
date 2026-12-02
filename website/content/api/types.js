@@ -165,8 +165,7 @@ const SITE_API_TYPES = {
           与桥接清理需要归属明确，详见${link(
             "lifecycle",
             SITE_I18N.text("生命周期教程"),
-          )}。页面导航的冻结边界同样适用于索引中保留的
-          WebBrowser 与 remote_page 定义；列出名字不意味着开放新用法。
+          )}。WebBrowser 提供已打开窗口的网页导航，remote_page 声明远程 HTTPS 页面。外部文档按普通网页运行。
         </p>
       </section>`;
   },

@@ -46,15 +46,11 @@ const SITE_API_WINDOWS = {
         </p>
         ${definition("dev_server")}
         <p>
-          接受回环主机的 HTTP 或 HTTPS 地址，返回
-          WebDevServerApp；不会替你启动开发服务器。这类页面不注入 Python 通信和
-          acquireNexusWebUI，适合前端外观开发，不能用它验收动作或状态联动。
+          接受已运行的本机回环 HTTP(S) 服务地址，返回 WebDevServerApp。可调试页面交互和本机服务请求。调用 Blender 动作或订阅 Blender 状态需要在可信本地页面验收。
         </p>
         ${definition("remote_page")}
         <p>
-          只接受 HTTPS，返回
-          WebRemotePageApp，同样不注入通信。远程页面和公共浏览器导航方向已经冻结，本页仅说明现有边界，不提供远程桥接或远程
-          Blender 控制接入方案。
+          使用非回环 HTTPS 网址声明远程网页，返回 WebRemotePageApp。用 open_window 在 Blender 中打开后，可以操作网站本身。外部网页无法通过框架读写 Blender。
         </p>
         ${types([
           "WebLocalApp",
@@ -142,8 +138,7 @@ const SITE_API_WINDOWS = {
           WebWindowPlacement。
         </p>
         <p>
-          位置只在打开时应用，拖动后保留手动位置。区域改变时的标题可达性修正是必要的纵向调整，不会重新居中或缩放内容；overflow="none"
-          保留原始越界行为。不传目标且无法取得可用区域矩形时，位置声明不会被解析，不能把任意后台上下文视为正常开窗环境。
+          placement 决定初始位置。默认越界策略下，普通固定窗口按需上下平移，让标题栏可达。启用 resizable 或 auto_fit 时也可横向移回可用区域，auto_fit 还会按空间调整视口大小。overflow="none" 保留显式越界。未指定目标且无法取得区域矩形时，位置声明不会生效。
         </p>
         ${types(["WebWindowPlacement"])}
       </section>
@@ -253,9 +248,7 @@ const SITE_API_WINDOWS = {
           进程所有可见窗口内同类且可绑定的编辑器区域。
         </p>
         <p>
-          area_type、space_type、tree_type 默认 None。same_type
-          下未提供的筛选会分别从当前区域推断；当前为着色器编辑器时，省略
-          tree_type 也不会匹配所有节点树。当前没有“显式取消某一项推断”的特殊值。
+          same_type 会从当前区域推断省略的筛选项。在着色器编辑器省略 tree_type 会匹配 ShaderNodeTree。从没有节点树类型的区域发起时，将 area_type 和 space_type 都设为 NODE_EDITOR 并省略 tree_type，可跨树匹配可绑定的节点编辑器。接口没有忽略已推断树类型的开关。
         </p>
         <p>
           existing 默认 error，遇到已有实例冲突报告失败；reuse
@@ -370,9 +363,7 @@ const SITE_API_WINDOWS = {
         </p>
         ${definition("WebBrowser")}
         <p>
-          state 查询当前快照；back / forward 操作历史；reload 整页重载；stop
-          停止页面加载，不是关闭窗口。navigate 接收
-          URL，但公共导航方向冻结，不把它作为新的远程页面集成入口。
+          state 查询当前状态，back 和 forward 切换历史记录，reload 重载页面，stop 停止加载。navigate 在已打开的窗口中访问 HTTP(S) 地址，从本地页面跳到外站后，外部文档无权通过框架操作 Blender。
         </p>
         ${definition("WebWindowState")}
         <p>

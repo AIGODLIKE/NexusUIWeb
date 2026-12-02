@@ -18,13 +18,15 @@ ref4 = res.mesh("my-mesh", object=bpy.context.active_object)               # Ble
 ```
 
 - The returned `ref` is a dict (a resource reference) that can be returned directly from an action or sent to the page as a state field;
-- Optional parameters include `ttl_seconds` (lifetime; the resource is reclaimed automatically after it expires) and `window_key` (restrict it to one window);
+- `ttl_seconds` controls expiry of the resource token. Expiry makes its URL unusable. Cache cleanup may later reclaim the underlying record and data. Use `window_key` to restrict the resource to one window;
 - The four `image` sources are mutually exclusive: choose exactly one of `data=` / `path=` / `image=` / `source=`; `mesh` allows at most 500,000 triangles by default (`max_triangles` can change the limit).
 - For Blender `image=`, relative paths resolve against the image’s linked library, or the main file for unlinked images. An unavailable original uses the existing PNG export fallback; a same-named file beside the main file does not replace a missing linked original.
 - PNG export fallback uses PNG encoding regardless of the scene output format, retains scene color management, and restores scene format, color mode, and bit depth after success or failure without changing image settings. Temporary export files are cleaned up.
 - Publish PNG, JPEG, GIF, WebP or HDR bytes with `image(data=..., mime=...)`. `bytes()` and `file()` publish binary or text resources and reject these supported image types; they do not bypass image validation.
 
 ### 2. Retrieve it on the page
+
+The trusted page's injected SDK provides these methods directly.
 
 ```js
 const webui = window.acquireNexusWebUI();
@@ -116,7 +118,7 @@ Note: `take` is one-time only (a given `resourceId` can be taken only once). The
 An uploaded thumbnail can start `WebPlugin.begin_drag` from inside the action handler, before the temporary upload file is deleted. Model or other business bytes must be read/copied separately when they need to outlive the action. See [30 Windows and Layout](30-windows-and-layout.md) for the drag lifecycle.
 
 1. **Sending a file path directly to the page** — the page cannot read a disk path; publish a resource and retrieve it through the reference.
-2. **Letting a reference expire** — the resource is reclaimed when `ttl_seconds` elapses; use a sufficiently long lifetime or avoid a short `ttl` for content that must remain available.
+2. **Reusing an expired URL** — request `webui.resource.url(ref)` again. The framework can issue a fresh URL while the record and data remain, the revision matches and the document has enough capacity. If cleanup removed the resource or the original revision is gone, obtain a fresh reference from its publisher.
 3. **Making a mesh too large** — exceeding `max_triangles` fails; decimate a large model first or increase the budget.
 4. **Filling in multiple image sources** — `data=`/`path=`/`image=`/`source=` are mutually exclusive; fill in only one.
 5. **Displaying bytes retrieved from the page as text** — `arrayBuffer` contains binary data; use `resource.url` to display an image.

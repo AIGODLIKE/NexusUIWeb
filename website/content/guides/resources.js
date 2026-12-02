@@ -108,7 +108,7 @@ const SITE_GUIDE_RESOURCES = {
       <section class="article-section">
         <h2 id="lifetime">引用失效时重新取得</h2>
         <ul class="check-list">
-          <li>资源过期：重新发布或重新读取，不能只反复加载旧地址。</li>
+          <li>临时地址过期时，用完整引用重新请求。若资源版本改变，取得最新引用。记录或数据已清理时，重新发布或导入。</li>
           <li>
             客户端已释放或窗口专属引用的窗口已关闭：重新核对引用，不继续使用失效数据。
           </li>

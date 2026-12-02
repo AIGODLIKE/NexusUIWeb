@@ -93,7 +93,7 @@ If the active provider is still serving clients from another framework copy, `un
 
 ### 6. Declare and wire the window
 
-Declare every static window property on the Python side (`web.window(...)`); the page contains only the code that consumes those declarations. The template’s Sidebar (N-panel) entry is a toggle: first call `close_window()` to check for and close an existing window, then call `open_window()` only when no window actually exists. Do not switch back to `replace_existing=True` to reopen it every time. Add `action` / `state` as needed (reference 20), file interaction (reference 22), and so on. After loading, the template page automatically calls `scene_info` once and displays the result: the result shown on the page and the Blender log can prove the JavaScript-to-action path, `check_page.py` checks static resource completeness, and a screenshot proves only what was visible at that moment; delete this self-check if it is not needed.
+Declare window properties with `web.window(...)`. A trusted local page may also declare transparency in its HTML if Python leaves the setting unspecified (reference 30). The template’s Sidebar (N-panel) entry is a toggle: first call `close_window()` to check for and close an existing window, then call `open_window()` only when no window actually exists. Do not switch back to `replace_existing=True` to reopen it every time. Add `action` / `state` as needed (reference 20), file interaction (reference 22), and so on. After loading, the template page automatically calls `scene_info` once and displays the result: the result shown on the page and the Blender log can prove the JavaScript-to-action path, `check_page.py` checks static resource completeness, and a screenshot proves only what was visible at that moment; delete this self-check if it is not needed.
 
 For windows that must fit smaller editors or follow display changes, opt in with `auto_fit=True` and a page-tested `minimum` in `web.window_size(...)`. Edge resizing remains a separate opt-in. Follow reference 30; keep responsive content and overlays inside the page rather than running a host resize timer.
 
@@ -103,7 +103,7 @@ For windows that must fit smaller editors or follow display changes, opt in with
 
 Use the single command template and all acceptance rules in [SKILL.md “Real Preview and Acceptance”](../SKILL.md#real-preview-and-acceptance). It is the only supported real-preview route for a new add-on.
 
-Before delivery, check the add-on’s own manifest, identity, and entry registration, verify that the panel follows the ownership rules in reference 12, and confirm that this task did not modify the framework or official examples. Run `python3 <skill-directory>/scripts/check_page.py <add-on-directory>`; the static check is complete only when `ok=true` and `coverage_complete=true`. Manually verify any custom resource root or dynamically declared window that cannot be statically parsed.
+Before delivery, check the add-on’s own manifest, identity, and entry registration, verify that the panel follows the ownership rules in reference 12, and confirm that this task did not modify the framework or official examples. Run `python3 <skill-directory>/scripts/check_page.py <add-on-directory>` and resolve reported errors. Check unresolved local entries manually if `coverage_complete=false`. For a declared remote or development-server page, open the window and exercise its controls in Blender.
 
 ## Core integration snippet
 
@@ -157,7 +157,7 @@ class MYADDON_OT_open_window(bpy.types.Operator):
 
 1. **Forgetting `register_provider()`** — `bind()` reports an error; it is already built into the template and is most often omitted in a hand-written skeleton.
 2. **Copying `nexus_web/` or the whole repository unchanged** — use `copy_framework.py` with the template manifest; caches, `CEF/`, `docs/`, `qa/`, and similar content must never enter the add-on.
-3. **Using the wrong page path** — `local_app("web/index.html")` is relative to the `bind` root (the add-on directory); it cannot open a file outside the resource root.
+3. **Using the wrong page path** — resolve the entry relative to the explicit `local_app` root or, if omitted, the `bind` root. For example, with the root bound to the add-on's `web/` directory, use `local_app("index.html")`. The file must be inside that root.
 4. **Overwriting an existing add-on during direct installation** — a same-named directory or same-ID conflict must be presented to the user first.
 5. **Using the wrong teardown order** — call `dispose()` before `unregister_provider()`; reversing them can leave residual state.
 6. **Renaming the page directory without updating the manifest** — each page file path must match its actual location.

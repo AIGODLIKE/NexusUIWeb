@@ -8,7 +8,7 @@ Use this when a window needs to work with the user's local files: drag in an ima
 
 **Remember these three framework characteristics first**:
 
-1. **Available by default with no declarations** — dragging and pasting work without declaring anything; declarations only narrow the accepted types and budgets;
+1. **File drop and file-list paste are enabled by default** for accepted file types. Import declarations can adjust types and budgets, enable host handling of clipboard bitmaps, and enable recursive directory import;
 2. **`external_files` and `resource_io` are mutually exclusive** — choose one per window; `resource_io` can be used only for local-page windows;
 3. **Desktop drag-and-drop is host-level input** — it is not browser HTML5 drag-and-drop: the page does not receive `dragover` highlighting, and after the drop the framework sends the file to the page as a resource. **Do not write HTML5 drag-and-drop code**; use the page SDK below.
 
@@ -18,9 +18,9 @@ For a plugin-owned image following the cursor between page content and Blender s
 
 Preview movement is coalesced by the host until drawing; terminal gestures resolve their current destination. An absent final target must not fall back to a previous preview hit.
 
-### 1. Copy the SDK scripts (required)
+### 1. Choose the file API and its scripts
 
-Copy the scripts you need from the framework copy's `nexus_web/websdk/` into the page directory (for example, `web/vendor/`), and include them in this order:
+For basic operations, the injected `webui.resource` already provides `url`, `arrayBuffer` and `pickFiles`. For the higher-level `webui.resourceIO` helpers and declarative controls below, copy the scripts you use from the embedded `nexus_web/websdk/` to the page directory (for example, `web/vendor/`) and load them in this order:
 
 ```html
 <script src="vendor/nexus-resource-io.js"></script>   <!-- Core: resource events and calls -->
@@ -104,7 +104,7 @@ The resource IO kit batches compatible image/text read receipts within the compl
 
 The first successful import subscription is confirmed before the host delivers still-valid buffered imports. The kit reads concurrently, but successful `images` and `texts` each keep their relative order from `files`, including when other reads fail. The classifications cannot be aligned by array index.
 
-### 3. Declare restrictions only when needed (Python side)
+### 3. Configure file sources, limits and optional behavior (Python side)
 
 Omitting `accept` leaves the native dialog unfiltered; `image/jpeg` shows both `.jpg` and `.jpeg`, `text/plain` shows `.txt` and `.text`, and explicit extensions such as `.csv` are also supported. This display filter does not replace the host's declared resource permissions. The same filtering applies to ordinary file inputs and custom JavaScript pick/save calls.
 
@@ -118,7 +118,7 @@ spec = web.window(
 )
 ```
 
-A clipboard bitmap (a Ctrl+V screenshot) is the only gesture that must be declared explicitly:
+To have the framework import a pasted clipboard bitmap (for example, a copied screenshot), explicitly include `paste_image`. Otherwise the page receives ordinary browser paste input. For directory picks that should include subdirectories, set `directory_recursive=True` on `web.resource_imports(...)`.
 
 ```python
 resource_io=web.resource_io(imports=web.resource_imports(sources=("drop", "paste_files", "paste_image")))
@@ -150,7 +150,7 @@ On the Python side, no declaration is needed — it works directly. To accept sc
 
 1. **Writing HTML5 `dragover`/`drop` code** — host-level drag-and-drop does not dispatch those events; use the framework SDK.
 2. **Loading the SDK in the wrong order** — `kit` must come after `io`/`dom`; with the wrong order, capabilities such as `registerAdapter` are unavailable.
-3. **Forgetting to copy the SDK scripts** — everything fails with page 404s; copy them from `websdk/` into the page directory.
+3. **Referencing a missing helper script** — copy each helper referenced by the page from `websdk/` to the path used by its script tag. Basic `webui.resource` methods are already injected.
 4. **Declaring `external_files` and `resource_io` together** — they are mutually exclusive; window planning rejects this immediately.
 5. **Attaching `resource_io` to `dev_server`/a remote page** — only local pages are allowed; window planning rejects this.
 6. **Waiting for screenshots without a declaration** — Ctrl+V bitmap input requires an explicit `paste_image`; otherwise it is handled as ordinary web paste input.

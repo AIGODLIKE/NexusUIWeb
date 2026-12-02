@@ -16,9 +16,7 @@ const SITE_GUIDE_FILE_IMPORT = {
       <section class="article-section">
         <h2 id="scripts">准备页面工具脚本</h2>
         <p>
-          从本插件框架的 websdk 目录复制以下脚本到
-          web/vendor，并逐个加入插件打包清单。只在需要资源交互的页面加载，不从
-          CDN 引用。
+          下面的拖入组件使用三个配套脚本。从插件内框架的 websdk 复制到 web/vendor，逐个列入打包清单并按顺序加载。
         </p>
         ${code(
           SITE_I18N.text("放在页面底部，保持顺序"),
@@ -26,8 +24,7 @@ const SITE_GUIDE_FILE_IMPORT = {
           '<script src="vendor/nexus-resource-io.js"></script>\n<script src="vendor/nexus-resource-dom.js"></script>\n<script src="vendor/nexus-resource-kit.js"></script>',
         )}
         <p>
-          io 提供操作，dom 提供属性与适配，kit 最后挂载。核心 action/state
-          通信是可信本地页面自动注入的，不需要复制另一个核心注入脚本。
+          io 提供便捷操作，dom 提供页面属性和适配器，kit 最后挂载。可信本地页面已经能通过 acquireNexusWebUI() 获取资源地址、读取字节和选取文件，单用这些基础接口无需复制套件。
         </p>
       </section>
       <section class="article-section">

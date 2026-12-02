@@ -42,7 +42,7 @@ plugin_b = bind("my.addon", root=Path(__file__).parent, client_key="second")
 
 ### 4. Inference rules for multiple `area_target` instances
 
-When `web.area_target(scope="same_type")` has no filters, it infers from the current area: `area_type`, `space_type`, and `tree_type` are each inferred from the current area. If the current area is a Shader Editor and `tree_type` is omitted, it infers `ShaderNodeTree`; **it will not** match Geometry Nodes. The current API cannot express a match across all node editors (there is no sentinel for “explicitly do not infer”).
+`web.area_target(scope="same_type")` infers each omitted filter from the current area. From the Shader Editor, omitting `tree_type` selects `ShaderNodeTree`. From an area without a node tree, such as the 3D Viewport, `web.area_target(scope="same_type", area_type="NODE_EDITOR", space_type="NODE_EDITOR")` matches bindable node editors across tree types because the inferred tree filter is empty. There is no public switch to ignore an existing current tree type.
 
 `existing="reuse"` reuses only an instance with the same client, logical key, and Area, whose session is still active. A real key is not guaranteed to remain stable across restarts or file changes; use the real keys in `result.instances` as the authoritative identifiers when tracking instance state.
 
@@ -60,11 +60,11 @@ Query from the page with `webui.state.get(key, { filter: {kind: "tex"}, sort: ["
 
 ### 6. `dev_server` / `remote_page` boundaries
 
-Both render as ordinary browser pages and **do not inject the bridge** (action/state/resource are all unavailable). `dev_server` is limited to a loopback address; `remote_page` must use HTTPS, and that direction is frozen. New add-ons should not depend on it.
+Use `dev_server` for a loopback HTTP(S) server and `remote_page` for a non-loopback HTTPS website. Both run the page's own JavaScript and interactions. Neither receives the Blender bridge. In an already open window, `browser.navigate(url)` can navigate to HTTP(S) addresses (reference 30).
 
 ## Common mistakes
 
 1. **Using `event` as `state`** — use `state` for status data and `event` for transient notifications.
 2. **Omitting a name for the `named` scope** — declaration validation rejects it immediately.
 3. **Expecting a multi-instance real key to remain stable forever** — it can change after a restart or file change; use the value returned in `instances`.
-4. **Making a new add-on depend on `remote_page`** — this direction is frozen; do not plan around it.
+4. **Expecting a website to control Blender** — open the site with `remote_page` for its normal browser interactions. Operations that need the framework bridge belong in a trusted local page.

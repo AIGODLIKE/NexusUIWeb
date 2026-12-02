@@ -80,7 +80,7 @@ For new add-ons, use the latest supported formal source when available. Check co
 
 Runtime installation still uses the framework's fixed manifest endpoint and platform selection. Ordinary releases do not require editing this Skill or copying a new ZIP URL into an add-on. Installing a runtime or this Skill does not upgrade an embedded framework.
 
-## Runtime component installation (three paths)
+## Runtime component installation
 
 Windows CEF 150 runtime packages use the official Chromium sandbox. Install through the existing installer so the component payload receives its required read/execute permissions; do not disable the sandbox or grant access to user configuration, scenes or credentials. This does not sandbox plugin Python code.
 
@@ -89,6 +89,8 @@ On Windows, long ZIP inputs and package-data paths are supported without changin
 **Path 1: Online installation (default when a matching component is missing).** After an add-on successfully binds, a missing or incompatible runtime component can trigger the download card in the 3D Viewport; choose **Download & Install** to start the online installation. The card avoids visible toolbars and sidebars at the current UI scale; enlarge the editor if no area has enough space. Showing the card does not access the network. An existing compatible component is used directly, so the first window does not necessarily show a card. Closing the card is not installation; follow reference 50 if the next window request still fails.
 
 **Path 2: Manual offline installation (no network / intranet).** Ask the user to provide a runtime component ZIP from an official release channel → click **Local Package…** on the card → select the ZIP. Installation is offline and uses the same validation and transaction as online installation.
+
+If you have the complete official offline delivery directory, follow its included instructions and keep the supplied files together. Run `安装运行包.command` on macOS or `安装运行包.bat` on Windows. These scripts install the shared runtime for the current user. Install the Blender add-on separately, restart Blender fully, then open its Web window to verify the installation.
 
 **Path 3: AI-assisted installation.** Run the environment check first, and continue only when `runtime_installer.available=true`. After obtaining the user’s explicit consent, execute `online_command` with `runtime_installer.cwd` as the working directory; for offline installation, replace the placeholder in `local_zip_command` with the absolute ZIP path supplied by the user, then execute it. This calls the framework’s official public entry point; do not maintain a second installation wrapper.
 

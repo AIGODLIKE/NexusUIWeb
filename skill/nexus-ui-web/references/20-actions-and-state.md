@@ -70,7 +70,7 @@ const sub = await webui.state.subscribe("plugin.my_addon.objects", null, (snapsh
 
 For a one-time read, use `await webui.state.get("plugin.my_addon.objects", null)` (it returns `{ snapshot }`; for list-shaped state, use `snapshot.items`).
 
-**The page does not refresh automatically when data changes**: after Python-side data changes, you must call `plugin.bridge().state.invalidate("plugin.my_addon.objects")`; only then will subscribed pages receive a new snapshot.
+For changes made outside a registered action, use the project's change notification to call `plugin.bridge().state.invalidate("plugin.my_addon.objects")`. For changes made by an action, declare its affected state keys as shown below. Both routes refresh subscribed pages.
 
 ### Linked refresh (refresh state after an action changes data)
 
