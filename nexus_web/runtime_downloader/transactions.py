@@ -2,13 +2,27 @@
 
 from __future__ import annotations
 
+from ..runtime.availability.package.file_lock import SystemFileLock
 from ..runtime.availability.package.install import public_runtime_layout, remove_runtime_staging_path
-from ..runtime.availability.package.install_model import InstallPendingMarker, read_install_pending_marker
+from ..runtime.availability.package.install_model import (
+    InstallPendingMarker,
+    PublicRuntimeInstallError,
+    read_install_pending_marker,
+)
 from ..runtime.availability.package.origin import RuntimeOriginSource, read_runtime_origin
 from ..runtime.availability.package.public_runtime import PublicRuntimePackageLayout
-from .compatible_update import read_compatible_update_marker
+from .compatible_update import read_compatible_update_marker, rollback_transaction_path
 from .controller_contracts import DownloaderError
-from .model import ErrorCode, JobPaths, JobRequest, JobSource, RuntimeCompatibilityIdentity
+from .model import (
+    ErrorCode,
+    JobFileError,
+    JobPaths,
+    JobPurpose,
+    JobRequest,
+    JobSource,
+    RuntimeCompatibilityIdentity,
+    read_job_request,
+)
 from .prepared_package import PackageError, PreparedRuntimePackage, _load_tree_identity, read_prepared_package
 
 
@@ -68,11 +82,41 @@ def _published_prepared(layout: PublicRuntimePackageLayout, pending: InstallPend
     )
 
 
-def cleanup_job_material(identity: RuntimeCompatibilityIdentity, job_id: str) -> None:
+def cleanup_job_material(identity: RuntimeCompatibilityIdentity, paths: JobPaths) -> None:
     """Discard temporary material only after its public references are gone."""
-    assert_job_unreferenced(identity, job_id)
     layout = public_runtime_layout(identity.platform, identity.arch)
-    remove_runtime_staging_path(layout, layout.staging_path(job_id))
+    if not layout.root.exists():
+        return
+    job_id = paths.job_dir.name
+    with SystemFileLock(layout.lock_path):
+        assert_job_unreferenced(identity, job_id)
+        if identity.platform == "windows":
+            _retire_empty_windows_setup(layout, paths, identity)
+        remove_runtime_staging_path(layout, layout.staging_path(job_id))
+
+
+def _retire_empty_windows_setup(
+    layout: PublicRuntimePackageLayout, paths: JobPaths, identity: RuntimeCompatibilityIdentity
+) -> None:
+    """Older workers could create a rollback directory before their first recovery marker."""
+    job_id = paths.job_dir.name
+    try:
+        root = rollback_transaction_path(layout, job_id)
+        if not root.is_dir() or any(root.iterdir()):
+            return
+        request = read_job_request(paths.request_path)
+        prepared = read_prepared_package(paths.prepared_path)
+    except (FileNotFoundError, JobFileError, PackageError, PublicRuntimeInstallError):
+        return
+    if (
+        request.job_id == job_id
+        and request.purpose is JobPurpose.COMPATIBLE_UPDATE
+        and request.target is not None
+        and prepared.identity == request.identity == identity
+        and prepared.zip_sha256 == request.target.sha256
+        and prepared.staging_path == layout.staging_path(job_id)
+    ):
+        root.rmdir()
 
 
 def assert_job_unreferenced(identity: RuntimeCompatibilityIdentity, job_id: str) -> None:

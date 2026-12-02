@@ -299,24 +299,32 @@ def _run_locked(paths: JobPaths, parent_pid: int, *, allow_network: bool = True)
         sys.stderr.write("parent process disappeared; exiting safely\n")
         return _EXIT_OK
     except (TransferError, PackageError) as exc:
-        reporter.error(exc.code, str(exc))
-        state = read_job_state(paths.state_path)
-        facts = failure_facts(exc)
-        if not state.commit_started:
-            try:
-                cleanup_failed_preparation(request.identity, request.job_id)
-            except (OSError, PublicRuntimeInstallError) as cleanup_error:
-                facts = replace(
-                    facts, reason="cleanup", detail=redact_detail(f"{exc}; staging cleanup failed: {cleanup_error}")
-                )
-        try:
-            write_failure(paths.job_dir / "failure.json", state, facts)
-        except OSError:
-            # Optional diagnostics cannot erase the authoritative error state.
-            pass
-        sys.stderr.write(f"work failed with code {exc.code}: {redact_detail(str(exc))}\n")
-        return _EXIT_OK
+        _record_failure(paths, request, reporter, exc)
     return _EXIT_OK
+
+
+def _record_failure(
+    paths: JobPaths, request: JobRequest, reporter: _PipelineReporter, exc: TransferError | PackageError
+) -> None:
+    reporter.error(exc.code, str(exc))
+    state = read_job_state(paths.state_path)
+    facts = failure_facts(exc)
+    directory_conflict = (
+        isinstance(exc.__cause__, PublicRuntimeInstallError) and exc.__cause__.reason == "directory_conflict"
+    )
+    if not state.commit_started and not directory_conflict:
+        try:
+            cleanup_failed_preparation(request.identity, request.job_id)
+        except (OSError, PublicRuntimeInstallError) as cleanup_error:
+            facts = replace(
+                facts, reason="cleanup", detail=redact_detail(f"{exc}; staging cleanup failed: {cleanup_error}")
+            )
+    try:
+        write_failure(paths.job_dir / "failure.json", state, facts)
+    except OSError:
+        # Optional diagnostics cannot erase the authoritative error state.
+        pass
+    sys.stderr.write(f"work failed with code {exc.code}: {redact_detail(str(exc))}\n")
 
 
 def _run_pipeline(

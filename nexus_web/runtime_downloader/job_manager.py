@@ -150,7 +150,7 @@ class DownloaderJobManager:
 
         if self.is_worker_alive(job_id):
             raise JobBusyError("cannot discard a running worker")
-        cleanup_job_material(self._identity, job_id)
+        cleanup_job_material(self._identity, self._paths(job_id))
         self._remove_job_dir(job_id)
         self._workers.pop(job_id, None)
         self._accepted_states.pop(job_id, None)
@@ -167,7 +167,7 @@ class DownloaderJobManager:
         paths = self._paths(job_id)
         if self._worker_alive(job_id, paths):
             raise JobBusyError("cannot complete installation while its worker is running")
-        cleanup_job_material(self._identity, job_id)
+        cleanup_job_material(self._identity, paths)
         completed = self._completed_paths(job_id)
         if paths.job_dir.exists() or paths.job_dir.is_symlink():
             if not self._job_dir_is_safe(paths) or completed.job_dir.exists() or completed.job_dir.is_symlink():

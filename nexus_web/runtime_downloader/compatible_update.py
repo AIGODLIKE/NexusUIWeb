@@ -30,7 +30,7 @@ from ..runtime.availability.package.install_model import (
     validate_runtime_install_location,
     write_install_pending_marker,
 )
-from ..runtime.availability.package.inventory import assert_owned_runtime_version, inspect_runtime_versions
+from ..runtime.availability.package.inventory import inspect_runtime_versions, validate_rollback_contents
 from ..runtime.availability.package.origin import (
     RuntimeOriginError,
     RuntimeOriginSource,
@@ -99,12 +99,19 @@ def commit_compatible_update(
     inspect_runtime_versions(layout).require_clear()
     if allow_missing_current and layout.platform_name != "macos":
         raise PublicRuntimeInstallError("repair rollback snapshots are supported only on macOS")
+    if layout.platform_name == "windows" and (
+        install_id != transaction_id or staging_path != layout.staging_path(transaction_id)
+    ):
+        raise PublicRuntimeInstallError("Windows update staging does not belong to this transaction")
     if compatible_update_pending(layout):
         raise PublicRuntimeInstallError("another compatible runtime update awaits startup confirmation")
     _validate_staged_candidate(layout, staging_path, hooks)
     fsync_tree(staging_path)
     marker = _prepare_rollback(layout, transaction_id, package_id, allow_missing_current)
     _write_marker(layout, marker)
+    if layout.platform_name == "windows":
+        # Recovery now owns this directory even if the worker stops immediately after mkdir.
+        rollback_transaction_path(layout, transaction_id).mkdir(parents=True, exist_ok=True)
     write_install_pending_marker(
         layout,
         InstallPendingMarker(
@@ -184,20 +191,19 @@ def _prepare_rollback(
     old_package_id = _old_package_for_rollback(layout, allow_missing_current)
     if old_package_id == package_id:
         raise PublicRuntimeInstallError("compatible update package_id must differ from the current package")
-    rollback_version = (
-        _rollback_version_path(layout, transaction_id, old_package_id) if old_package_id is not None else None
-    )
     transaction_root = rollback_transaction_path(layout, transaction_id)
-    if rollback_version is not None and rollback_version.exists():
-        raise PublicRuntimeInstallError("compatible update rollback directory already exists")
-    if transaction_root.exists() and not (allow_missing_current and layout.platform_name == "macos"):
-        raise PublicRuntimeInstallError("compatible update rollback directory already exists")
-    transaction_root.mkdir(parents=True, exist_ok=True)
-    fsync_directory(transaction_root.parent)
-    if allow_missing_current:
-        if layout.versions_dir.is_dir() and sum(path.is_dir() for path in layout.versions_dir.iterdir()) > 1:
-            raise PublicRuntimeInstallError("Mac repair requires at most one original runtime version")
-        _snapshot_repair_pointer(layout, transaction_root)
+    if layout.platform_name == "windows":
+        # An earlier worker may have left this job's empty directory before journaling.
+        validate_rollback_contents(layout, transaction_root, old_package_id=None)
+    else:
+        if old_package_id is not None and _rollback_version_path(layout, transaction_id, old_package_id).exists():
+            raise PublicRuntimeInstallError("compatible update rollback directory already exists")
+        if transaction_root.exists() and not allow_missing_current:
+            raise PublicRuntimeInstallError("compatible update rollback directory already exists")
+        transaction_root.mkdir(parents=True, exist_ok=True)
+        fsync_directory(transaction_root.parent)
+        if allow_missing_current:
+            _snapshot_repair_pointer(layout, transaction_root)
     return CompatibleUpdateMarker(transaction_id, old_package_id, package_id, "prepared")
 
 
@@ -218,17 +224,10 @@ def confirm_compatible_update(
             raise PublicRuntimeInstallError("compatible update confirmation does not match the pending switch")
         if read_current_pointer(layout).package_id != marker.new_package_id:
             raise PublicRuntimeInstallError("compatible update confirmation found a different current package")
-        if marker.transaction_id != transaction_id and not _current_target_matches(
-            layout,
-            marker,
-            expected_target=expected_target,
-        ):
+        target_matches = _current_target_matches(layout, marker, expected_target=expected_target)
+        if marker.transaction_id != transaction_id and not target_matches:
             raise PublicRuntimeInstallError("compatible update confirmation does not match the pending switch")
-        if expected_target is not None and not _current_target_matches(
-            layout,
-            marker,
-            expected_target=expected_target,
-        ):
+        if expected_target is not None and not target_matches:
             raise PublicRuntimeInstallError("compatible update confirmation origin does not match the target artifact")
         _confirm_locked(layout, marker)
         return True
@@ -351,6 +350,8 @@ def _rollback_locked(layout: PublicRuntimePackageLayout, marker: CompatibleUpdat
         return
     if marker.old_package_id is not None and snapshot is None:
         _assert_original_package(layout, marker.transaction_id, marker.old_package_id)
+    if _restore_prepared_windows_update(layout, marker, transaction_root):
+        return
     _write_marker(layout, replace(marker, phase="rolling_back"))
     if runtime_package_in_use(layout):
         raise PublicRuntimeInstallError("the runtime is in use and recovery cannot replace it")
@@ -396,6 +397,9 @@ def _only_rollback_metadata_remains(
 def _rollback_pointer_snapshot(
     layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker, root: Path
 ) -> RepairPointerSnapshot | None:
+    if layout.platform_name == "windows":
+        stashed = None if marker.phase == "rolled_back" else marker.old_package_id
+        validate_rollback_contents(layout, root, old_package_id=stashed)
     path = validate_runtime_install_tree_path(layout.current_pointer_path, root=layout.root)
     try:
         current = read_current_pointer(layout).package_id
@@ -429,11 +433,32 @@ def _assert_original_package(layout: PublicRuntimePackageLayout, transaction_id:
         )
 
 
+def _restore_prepared_windows_update(
+    layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker, root: Path
+) -> bool:
+    # The pointer has not switched, but the old directory may already have moved.
+    if layout.platform_name != "windows" or marker.phase != "prepared":
+        return False
+    if marker.old_package_id is None:
+        raise PublicRuntimeInstallError("Windows update is missing its original package")
+    saved = root / marker.old_package_id
+    if saved.exists():
+        if runtime_package_in_use(layout):
+            raise PublicRuntimeInstallError("the runtime is in use and recovery cannot replace it")
+        _restore_old_version(layout.version_dir(marker.old_package_id), saved)
+    _clear_rollback_records(layout, marker)
+    return True
+
+
 def _cleanup_rolled_back_update(layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker) -> None:
     new_version = layout.version_dir(marker.new_package_id)
     if new_version.exists() or new_version.is_symlink():
         remove_owned_runtime_version(layout, new_version)
     remove_runtime_staging_path(layout, layout.staging_path(marker.transaction_id))
+    _clear_rollback_records(layout, marker)
+
+
+def _clear_rollback_records(layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker) -> None:
     _remove_rollback_transaction(layout, marker.transaction_id)
     remove_install_pending_marker(layout)
     _remove_marker(layout)
@@ -453,6 +478,8 @@ def _restore_old_version(old_version: Path, rollback_version: Path) -> None:
 def _snapshot_repair_pointer(layout: PublicRuntimePackageLayout, root: Path) -> None:
     from ..runtime.helper.frame_broker_service import _replace_service_file
 
+    if layout.versions_dir.is_dir() and sum(path.is_dir() for path in layout.versions_dir.iterdir()) > 1:
+        raise PublicRuntimeInstallError("Mac repair requires at most one original runtime version")
     exists = layout.current_pointer_path.is_file()
     if layout.current_pointer_path.is_symlink() or (layout.current_pointer_path.exists() and not exists):
         raise PublicRuntimeInstallError("Mac repair cannot snapshot an unsafe current pointer")
@@ -535,61 +562,37 @@ def _rollback_version_path(layout: PublicRuntimePackageLayout, transaction_id: s
 def _remove_rollback_transaction(layout: PublicRuntimePackageLayout, transaction_id: str) -> None:
     retire_cleanup_snapshots(layout)
     path = rollback_transaction_path(layout, transaction_id)
-    if path.is_symlink() or path.is_file():
-        path.unlink()
-    elif path.exists():
+    if path.exists():
         marker = read_compatible_update_marker(layout)
-        _assert_rollback_contents(layout, path, marker, transaction_id)
-        if marker is not None and marker.old_package_id is not None:
-            old = path / marker.old_package_id
-            if old.exists():
-                remove_owned_runtime_version(layout, old)
-        shutil.rmtree(path)
+        if marker is None or marker.transaction_id != transaction_id:
+            raise PublicRuntimeInstallError("Rollback cleanup requires its transaction marker")
+        stashed = None if marker.phase == "rolled_back" else marker.old_package_id
+        validate_rollback_contents(layout, path, old_package_id=stashed)
+        if stashed is not None and (path / stashed).exists():
+            remove_owned_runtime_version(layout, path / stashed)
+        if layout.platform_name == "windows":
+            path.rmdir()
+        else:
+            shutil.rmtree(path)
     if path.parent.exists():
         fsync_directory(path.parent)
-    root = layout.root / _ROLLBACK_DIRNAME
-    if root.is_dir() and not any(root.iterdir()):
-        root.rmdir()
-
-
-def _assert_rollback_contents(
-    layout: PublicRuntimePackageLayout, path: Path, marker: CompatibleUpdateMarker | None, transaction_id: str
-) -> None:
-    files = {
-        "pointer-state.json",
-        "current-pointer.json",
-        "frame_broker_state.json",
-        "frame_broker.plist",
-        "bridge-files.json",
-        "bridge-0",
-        "bridge-1",
-        "bridge-2",
-        "new-bridge",
-        "new-manifest",
-        "new-proof",
-    }
-    for child in path.iterdir():
-        if child.name in files and child.is_file() and not child.is_symlink():
-            continue
-        if marker is not None and marker.transaction_id == transaction_id and child.name == marker.old_package_id:
-            assert_owned_runtime_version(layout, child)
-            continue
-        raise PublicRuntimeInstallError(
-            "Unknown contents block rollback cleanup", reason="directory_conflict", path=child, remaining=1
-        )
+    if path.parent.is_dir() and not any(path.parent.iterdir()):
+        path.parent.rmdir()
 
 
 def rollback_transaction_path(layout: PublicRuntimePackageLayout, transaction_id: str) -> Path:
     """Resolve shared rollback storage before any snapshot or recovery accesses it."""
     path = layout.root / _ROLLBACK_DIRNAME / validate_runtime_package_id(transaction_id)
-    validate_runtime_install_tree_path(path, root=layout.root)
-    return path
+    try:
+        return validate_runtime_install_tree_path(path, root=layout.root)
+    except ValueError as exc:
+        if layout.platform_name != "windows":
+            raise
+        raise PublicRuntimeInstallError(str(exc), reason="directory_conflict", path=path) from exc
 
 
 def _marker_path(layout: PublicRuntimePackageLayout) -> Path:
-    path = layout.root / UPDATE_PENDING_FILENAME
-    validate_runtime_install_tree_path(path, root=layout.root)
-    return path
+    return validate_runtime_install_tree_path(layout.root / UPDATE_PENDING_FILENAME, root=layout.root)
 
 
 def _write_marker(layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker) -> None:

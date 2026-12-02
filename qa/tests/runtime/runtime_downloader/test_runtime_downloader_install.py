@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import time
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,7 @@ from nexus_web.runtime_downloader.prepared_package import (
     PackageHooks,
     PreparedRuntimePackage,
     read_prepared_package,
+    write_prepared_package,
 )
 from qa.tests.runtime._runtime_fixtures import (
     _MACOS_TOP_ROOT,
@@ -923,6 +925,267 @@ def test_recovery_checks_worker_liveness_before_shared_transaction(
         assert calls == []
     controller.pump()
     assert calls == [None]
+
+
+@dataclass(frozen=True)
+class _WindowsUpdate:
+    layout: public_runtime.PublicRuntimePackageLayout
+    paths: model.JobPaths
+    prepared: PreparedRuntimePackage
+    target: model.RuntimeArtifactTarget
+
+    @property
+    def job_id(self) -> str:
+        return self.paths.job_dir.name
+
+    def run(self) -> model.JobState:
+        assert worker.run_worker(self.paths.job_dir, os.getpid(), allow_network=False) == 0
+        return model.read_job_state(self.paths.state_path)
+
+
+@pytest.fixture
+def windows_update(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _WindowsUpdate:
+    from nexus_web.runtime_downloader.transfer import runtime_artifact_target, source_key_for_manifest_url
+    from nexus_web.runtime_downloader.update_model import identity_payload
+    from qa.tests.runtime._runtime_fixtures import _artifact_for, _write_windows_runtime
+
+    _layout(monkeypatch, tmp_path)
+    identity = _windows_identity()
+    layout = public_install.public_runtime_layout(identity.platform, identity.arch)
+    old_id = "nexus-web-ui-runtime-windows-x64-old"
+    _write_windows_runtime(layout.package_root(old_id))
+    public_runtime.write_ready_sentinel(layout, old_id)
+    public_runtime.write_current_pointer(layout, old_id)
+    archive = _windows_zip(tmp_path / "update", nexus_web_ui_version="0.1.1")
+    artifact = replace(
+        _artifact_for(archive, nexus_web_ui_version="0.1.1"), artifact_id="windows-update", **identity_payload(identity)
+    )
+    job_id = "1111111111111111"
+    url = "https://packages.test/windows.json"
+    target = runtime_artifact_target(artifact)
+    request = model.JobRequest(
+        job_id=job_id,
+        created_at_unix_ms=1,
+        source=JobSource.ONLINE,
+        identity=identity,
+        manifest_url=url,
+        local_zip_path=None,
+        supersedes_job_id=None,
+        purpose=model.JobPurpose.COMPATIBLE_UPDATE,
+        target=target,
+    )
+    paths = _write_job(tmp_path / "jobs", request)
+    prepared = prepare_runtime_package(
+        zip_path=archive,
+        source=JobSource.ONLINE,
+        layout=layout,
+        job_id=job_id,
+        identity=identity,
+        artifact=PackageArtifactInput(
+            online_artifact=artifact, zip_sha256=artifact.sha256, manifest_source_key=source_key_for_manifest_url(url)
+        ),
+        hooks=PackageHooks(check_control=lambda _stage: None, report_stage=lambda _stage: None),
+    )
+    write_prepared_package(paths.prepared_path, prepared)
+    model.write_job_control(paths.control_path, model.JobControl(model.ControlCommand.INSTALL_ALLOWED))
+    return _WindowsUpdate(layout, paths, prepared, target)
+
+
+class _InterruptedUpdate(BaseException):
+    pass
+
+
+@pytest.mark.parametrize("stop", ("before_record", "after_record", "before_stash", "after_stash"))
+def test_windows_interruption_at_start_of_switch(
+    windows_update: _WindowsUpdate, monkeypatch: pytest.MonkeyPatch, stop: str
+) -> None:
+    from nexus_web.runtime_downloader import compatible_update as updates
+
+    job = windows_update
+    root = updates.rollback_transaction_path(job.layout, job.job_id)
+    pointer = job.layout.current_pointer_path.read_bytes()
+    old_id = public_runtime.read_current_pointer(job.layout).package_id
+    write_marker = updates._write_marker
+    stash = updates._stash_old_version
+
+    def interrupt_record(
+        layout: public_runtime.PublicRuntimePackageLayout, marker: updates.CompatibleUpdateMarker
+    ) -> None:
+        if stop == "after_record":
+            write_marker(layout, marker)
+        raise _InterruptedUpdate()
+
+    def interrupt_stash(
+        layout: public_runtime.PublicRuntimePackageLayout, marker: updates.CompatibleUpdateMarker
+    ) -> None:
+        if stop == "after_stash":
+            stash(layout, marker)
+        raise _InterruptedUpdate()
+
+    with monkeypatch.context() as patch:
+        if stop in {"before_record", "after_record"}:
+            patch.setattr(updates, "_write_marker", interrupt_record)
+        else:
+            patch.setattr(updates, "_stash_old_version", interrupt_stash)
+        with pytest.raises(_InterruptedUpdate):
+            job.run()
+    assert root.exists() == (stop in {"before_stash", "after_stash"})
+    assert job.layout.current_pointer_path.read_bytes() == pointer
+    recovery = updates.recover_pending_compatible_update(job.layout)
+    assert recovery is (
+        updates.CompatibleUpdateRecovery.NONE
+        if stop == "before_record"
+        else updates.CompatibleUpdateRecovery.ROLLED_BACK
+    )
+    assert _single_version_id(job.layout) == old_id
+    assert public_runtime.resolve_current_runtime_package(job.layout).status.value == "available"
+    assert not root.exists() and not updates.compatible_update_pending(job.layout)
+    assert not job.layout.install_pending_path.exists()
+    assert job.layout.current_pointer_path.read_bytes() == pointer
+    assert job.prepared.staging_path.is_dir()
+    assert job.run().stage is model.WorkStage.START
+    assert updates.confirm_compatible_update(job.layout, transaction_id=job.job_id, expected_target=job.target)
+    assert _single_version_id(job.layout) == job.prepared.package_id
+
+
+@pytest.mark.parametrize("residue", ("empty", "file", "subdirectory", "not_directory"))
+def test_windows_update_retries_interrupted_rollback_setup(windows_update: _WindowsUpdate, residue: str) -> None:
+    from nexus_web.runtime_downloader import compatible_update as updates
+
+    job = windows_update
+    root = updates.rollback_transaction_path(job.layout, job.job_id)
+    root.mkdir(parents=True)  # Earlier builds created this before recording the switch.
+    other = updates.rollback_transaction_path(job.layout, "2222222222222222")
+    other.mkdir()
+    if residue != "empty":
+        pointer = job.layout.current_pointer_path.read_bytes()
+        if residue == "file":
+            (root / "unknown").write_bytes(b"keep")
+        elif residue == "subdirectory":
+            (root / "unknown").mkdir()
+        else:
+            root.rmdir()
+            root.write_bytes(b"keep")
+        assert job.run().error_code is model.ErrorCode.INSTALL
+        assert not updates.compatible_update_pending(job.layout) and not job.layout.install_pending_path.exists()
+        assert job.layout.current_pointer_path.read_bytes() == pointer
+        assert job.prepared.staging_path.is_dir()
+        if residue == "file":
+            assert (root / "unknown").read_bytes() == b"keep"
+            (root / "unknown").unlink()
+        elif residue == "subdirectory":
+            (root / "unknown").rmdir()
+        else:
+            assert root.read_bytes() == b"keep"
+            root.unlink()
+    assert job.run().stage is model.WorkStage.START
+    assert updates.confirm_compatible_update(job.layout, transaction_id=job.job_id, expected_target=job.target)
+    assert _single_version_id(job.layout) == job.prepared.package_id
+    assert not root.exists() and not job.prepared.staging_path.exists()
+    assert list(other.iterdir()) == []
+
+
+@pytest.mark.parametrize("evidence", ("matched", "missing", "nonempty"))
+def test_discard_windows_update_retires_only_its_proven_empty_directory(
+    windows_update: _WindowsUpdate, tmp_path: Path, evidence: str
+) -> None:
+    from nexus_web.runtime_downloader import compatible_update as updates
+
+    job = windows_update
+    root = updates.rollback_transaction_path(job.layout, job.job_id)
+    root.mkdir(parents=True)
+    other = updates.rollback_transaction_path(job.layout, "2222222222222222")
+    other.mkdir()
+    if evidence == "missing":
+        job.paths.prepared_path.unlink()
+    elif evidence == "nonempty":
+        (root / "unrelated").write_bytes(b"keep")
+    jobs = _controller(tmp_path, _RecordingLauncher(), identity=job.prepared.identity)._jobs
+    pointer = job.layout.current_pointer_path.read_bytes()
+    jobs.discard(job.job_id)
+    assert root.exists() == (evidence != "matched")
+    if evidence == "nonempty":
+        assert (root / "unrelated").read_bytes() == b"keep"
+    assert list(other.iterdir()) == []
+    assert not job.prepared.staging_path.exists() and not job.paths.job_dir.exists()
+    assert job.layout.current_pointer_path.read_bytes() == pointer
+
+
+def test_windows_update_refuses_another_jobs_staging(windows_update: _WindowsUpdate) -> None:
+    from nexus_web.runtime_downloader import compatible_update as updates
+
+    job = windows_update
+    other = updates.rollback_transaction_path(job.layout, "2222222222222222")
+    other.mkdir(parents=True)
+    with pytest.raises(PackageError, match="does not belong"):
+        run_install_stage(
+            layout=job.layout,
+            prepared=job.prepared,
+            transaction_id=other.name,
+            hooks=_HooksRecorder().hooks(),
+            purpose=model.JobPurpose.COMPATIBLE_UPDATE,
+            target=job.target,
+        )
+    assert list(other.iterdir()) == [] and job.prepared.staging_path.is_dir()
+    assert not updates.compatible_update_pending(job.layout)
+
+
+@pytest.mark.parametrize("unexpected", ("plain_file", "new-manifest"))
+def test_windows_recovery_preserves_replaced_rollback_storage(
+    windows_update: _WindowsUpdate, monkeypatch: pytest.MonkeyPatch, unexpected: str
+) -> None:
+    from nexus_web.runtime_downloader import compatible_update as updates
+
+    job = windows_update
+
+    def interrupt(_layout: public_runtime.PublicRuntimePackageLayout, _marker: updates.CompatibleUpdateMarker) -> None:
+        raise _InterruptedUpdate()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(updates, "_stash_old_version", interrupt)
+        with pytest.raises(_InterruptedUpdate):
+            job.run()
+    root = updates.rollback_transaction_path(job.layout, job.job_id)
+    root.mkdir(parents=True, exist_ok=True)
+    if unexpected == "plain_file":
+        root.rmdir()
+        item = root
+    else:
+        item = root / unexpected
+    item.write_bytes(b"unrelated")
+    pointer = job.layout.current_pointer_path.read_bytes()
+    marker = updates.read_compatible_update_marker(job.layout)
+    with pytest.raises(PublicRuntimeInstallError):
+        updates.recover_pending_compatible_update(job.layout)
+    assert item.read_bytes() == b"unrelated" and job.prepared.staging_path.is_dir()
+    assert job.layout.current_pointer_path.read_bytes() == pointer
+    assert updates.read_compatible_update_marker(job.layout) == marker
+
+
+def test_windows_confirmation_preserves_files_added_during_cleanup(
+    windows_update: _WindowsUpdate, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from nexus_web.runtime_downloader import compatible_update as updates
+
+    job = windows_update
+    assert job.run().stage is model.WorkStage.START
+    root = updates.rollback_transaction_path(job.layout, job.job_id)
+    other = root / "unrelated"
+    remove_old = updates.remove_owned_runtime_version
+
+    def remove_with_arrival(layout: public_runtime.PublicRuntimePackageLayout, path: Path) -> None:
+        remove_old(layout, path)
+        other.write_bytes(b"keep")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(updates, "remove_owned_runtime_version", remove_with_arrival)
+        with pytest.raises(updates.ConfirmedUpdateCleanupError):
+            updates.confirm_compatible_update(job.layout, transaction_id=job.job_id, expected_target=job.target)
+    assert other.read_bytes() == b"keep"
+    assert _single_version_id(job.layout) == job.prepared.package_id
+    other.unlink()
+    assert updates.recover_pending_compatible_update(job.layout) is updates.CompatibleUpdateRecovery.CONFIRMED
+    assert not root.exists()
 
 
 @pytest.mark.parametrize("failure", ("startup", "missing_confirmation"))

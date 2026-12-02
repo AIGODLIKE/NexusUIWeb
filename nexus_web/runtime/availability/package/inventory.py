@@ -150,6 +150,38 @@ def assert_owned_runtime_version(layout: PublicRuntimePackageLayout, path: Path)
     return members
 
 
+def validate_rollback_contents(layout: PublicRuntimePackageLayout, path: Path, *, old_package_id: str | None) -> None:
+    """Allow only the transaction's original runtime and platform-specific rollback materials."""
+    if not path.exists():
+        if path.parent.exists() and not path.parent.is_dir():
+            raise PublicRuntimeInstallError("Invalid rollback directory", reason="directory_conflict", path=path.parent)
+        return
+    if not path.is_dir():
+        raise PublicRuntimeInstallError("Invalid rollback directory", reason="directory_conflict", path=path)
+    macos_files = {
+        "pointer-state.json",
+        "current-pointer.json",
+        "frame_broker_state.json",
+        "frame_broker.plist",
+        "bridge-files.json",
+        "bridge-0",
+        "bridge-1",
+        "bridge-2",
+        "new-bridge",
+        "new-manifest",
+        "new-proof",
+    }
+    for child in path.iterdir():
+        if layout.platform_name == "macos" and child.name in macos_files and child.is_file() and not child.is_symlink():
+            continue
+        if old_package_id is not None and child.name == old_package_id:
+            assert_owned_runtime_version(layout, child)
+            continue
+        raise PublicRuntimeInstallError(
+            "Unknown contents block rollback", reason="directory_conflict", path=child, remaining=1
+        )
+
+
 def _remaining_snapshot_members(
     layout: PublicRuntimePackageLayout, root: Path, expected: dict[str, str]
 ) -> dict[str, str] | None:
