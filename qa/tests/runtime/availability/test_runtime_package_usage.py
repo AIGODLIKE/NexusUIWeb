@@ -174,3 +174,55 @@ def test_legacy_helper_state_scan_requires_proven_live_process(
     while legacy_helper_state_in_use() and time.monotonic() < deadline:
         time.sleep(0.05)
     assert legacy_helper_state_in_use() is False
+
+
+def test_legacy_helper_state_scan_fails_closed_on_corrupt_and_inspects_linked_dirs(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    data_root = tmp_path / "data"
+    monkeypatch.setenv("NEXUS_WEB_UI_DATA_DIR", str(data_root))
+    scope = WebDataScope(runtime_id="runtime.legacy")
+    helper_paths = runtime_helper_data_paths_for_scope(scope)
+    helper_paths.state_dir.mkdir(parents=True, exist_ok=True)
+    state_file = helper_paths.state_dir / "helper-state.json"
+
+    state_file.write_text("{corrupt", encoding="utf-8")
+    assert legacy_helper_state_in_use() is True
+    state_file.unlink()
+    assert legacy_helper_state_in_use() is False
+
+    moved_state = tmp_path / "moved_state"
+    moved_state.mkdir()
+    helper_paths.state_dir.rmdir()
+    if sys.platform == "win32":
+        subprocess.run(
+            ("cmd.exe", "/c", "mklink", "/J", str(helper_paths.state_dir), str(moved_state)),
+            check=True,
+            capture_output=True,
+        )
+    else:
+        os.symlink(moved_state, helper_paths.state_dir, target_is_directory=True)
+
+    process, token = _live_token_process()
+    try:
+        write_helper_state(
+            helper_paths,
+            HelperStateIdentity(
+                runtime_id="runtime.legacy",
+                helper_pid=process.pid,
+                helper_process_group=None,
+                host_pid=os.getpid(),
+                executable=Path(sys.executable),
+                process_token=token,
+            ),
+        )
+        assert legacy_helper_state_in_use() is True
+    finally:
+        process.kill()
+        process.wait()
+    assert legacy_helper_state_in_use() is False
+
+    (moved_state / "helper-state.json").unlink()
+    moved_state.rmdir()
+    assert legacy_helper_state_in_use() is True

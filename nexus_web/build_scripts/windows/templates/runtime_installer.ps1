@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 
 $ProductName = "Nexus UI Web"
 $RuntimeDirName = "nexus_web_ui_runtime"
@@ -17,6 +17,7 @@ $TransactionLockName = "transaction.lock"
 $UpdatePendingFileName = "update_pending.json"
 $InstallPendingFileName = "install_pending.json"
 $HelperStateFileName = "helper-state.json"
+$MaxLegacyScanDepth = 12
 $ProcessTokenArgPrefix = "--nexus-web-ui-process-token="
 $InUseMessage = "运行组件正在使用中，或无法安全确认使用状态；请关闭正在使用运行组件的程序后重试。"
 $PendingTransactionMessage = "检测到未完成的运行组件安装或更新事务，请先恢复或完成后再重试。"
@@ -29,10 +30,32 @@ function Fail([string]$Message) {
     exit 1
 }
 
+function Expand-UserPath([string]$RawPath) {
+    if ([string]::IsNullOrEmpty($RawPath) -or (-not $RawPath.StartsWith("~"))) { return $RawPath }
+    $sepIdx = $RawPath.IndexOfAny(@('\', '/'))
+    $prefixLen = if ($sepIdx -lt 0) { $RawPath.Length } else { $sepIdx }
+    $userHome = [Environment]::GetEnvironmentVariable("USERPROFILE")
+    if ([string]::IsNullOrEmpty($userHome)) {
+        $homePath = [Environment]::GetEnvironmentVariable("HOMEPATH")
+        if ([string]::IsNullOrEmpty($homePath)) { return $RawPath }
+        $homeDrive = [Environment]::GetEnvironmentVariable("HOMEDRIVE")
+        $userHome = if ([string]::IsNullOrEmpty($homeDrive)) { $homePath } else { Join-Path $homeDrive $homePath }
+    }
+    if ($prefixLen -gt 1) {
+        $targetUser = $RawPath.Substring(1, $prefixLen - 1)
+        $currentUser = [Environment]::GetEnvironmentVariable("USERNAME")
+        if ($targetUser -ne $currentUser) {
+            if ($currentUser -ne (Split-Path -Leaf $userHome)) { return $RawPath }
+            $userHome = Join-Path (Split-Path -Parent $userHome) $targetUser
+        }
+    }
+    return ($userHome + $RawPath.Substring($prefixLen))
+}
+
 function User-Root() {
     $override = [Environment]::GetEnvironmentVariable("NEXUS_WEB_UI_HOME")
     if (-not [string]::IsNullOrWhiteSpace($override)) {
-        return [System.IO.Path]::GetFullPath($override)
+        return [System.IO.Path]::GetFullPath((Expand-UserPath $override))
     }
     $localAppData = [Environment]::GetFolderPath("LocalApplicationData")
     if ([string]::IsNullOrWhiteSpace($localAppData)) {
@@ -47,7 +70,7 @@ function Runtime-Root() {
 
 function Runtime-DataRoot() {
     $override = [Environment]::GetEnvironmentVariable("NEXUS_WEB_UI_DATA_DIR")
-    $base = if (-not [string]::IsNullOrWhiteSpace($override)) { [System.IO.Path]::GetFullPath($override) } else { User-Root }
+    $base = if (-not [string]::IsNullOrWhiteSpace($override)) { [System.IO.Path]::GetFullPath((Expand-UserPath $override)) } else { User-Root }
     return (Join-Path $base "runtime_data\v1")
 }
 
@@ -150,21 +173,20 @@ function Read-LegacyHelperState([string]$StatePath) {
     try {
         $text = [System.IO.File]::ReadAllText($StatePath, [System.Text.Encoding]::UTF8)
     } catch [System.IO.FileNotFoundException] {
-        return $null
-    }
-    try { $raw = $text | ConvertFrom-Json -ErrorAction Stop } catch { return $null }
-    if ($null -eq $raw) { return $null }
+        return @{ "status" = "missing" }
+    } catch { return @{ "status" = "corrupt" } }
+    try { $raw = $text | ConvertFrom-Json -ErrorAction Stop } catch { return @{ "status" = "corrupt" } }
+    if ($null -eq $raw) { return @{ "status" = "corrupt" } }
     $props = $raw.PSObject.Properties
     $vals = @{}
     foreach ($k in @("runtime_id", "process_token", "helper_pid", "helper_process_group", "host_pid", "executable")) {
         $vals[$k] = if ($null -ne $props[$k]) { $props[$k].Value } else { $null }
     }
-    if (-not ($vals["runtime_id"] -is [string]) -or -not ($vals["executable"] -is [string])) { return $null }
-    if (($null -ne $vals["process_token"]) -and (-not ($vals["process_token"] -is [string]))) { return $null }
-    if ((-not (Test-JsonInt $vals["helper_pid"])) -or (-not (Test-JsonInt $vals["host_pid"]))) { return $null }
-    if (($null -ne $vals["helper_process_group"]) -and (-not (Test-JsonInt $vals["helper_process_group"]))) { return $null }
-    if (($vals["helper_pid"] -le 0) -or [string]::IsNullOrEmpty($vals["process_token"]) -or [string]::IsNullOrEmpty($vals["executable"])) { return $null }
-    return @{ "helper_pid" = [int]$vals["helper_pid"]; "executable" = $vals["executable"]; "process_token" = $vals["process_token"] }
+    if (-not ($vals["runtime_id"] -is [string]) -or -not ($vals["executable"] -is [string])) { return @{ "status" = "corrupt" } }
+    if (-not ($vals["process_token"] -is [string]) -or [string]::IsNullOrEmpty($vals["process_token"]) -or [string]::IsNullOrEmpty($vals["executable"])) { return @{ "status" = "corrupt" } }
+    if ((-not (Test-JsonInt $vals["helper_pid"])) -or (-not (Test-JsonInt $vals["host_pid"])) -or ($vals["helper_pid"] -le 0)) { return @{ "status" = "corrupt" } }
+    if (($null -ne $vals["helper_process_group"]) -and (-not (Test-JsonInt $vals["helper_process_group"]))) { return @{ "status" = "corrupt" } }
+    return @{ "status" = "ok"; "helper_pid" = [int]$vals["helper_pid"]; "executable" = $vals["executable"]; "process_token" = $vals["process_token"] }
 }
 
 function Test-PidAlive([int]$TargetPid) {
@@ -205,19 +227,42 @@ function Test-LegacyProcessAlive($State) {
     return (Test-CommandMatchesHelper $cim.CommandLine $State["executable"] $State["process_token"])
 }
 
-function Test-LegacyHelperTreeInUse([string]$DirPath, [bool]$UnderHelpers) {
+function Resolve-DirKey($Item) {
+    $resolved = $Item.FullName
+    if (Test-IsReparsePoint $Item) {
+        $target = if ($Item.Target -is [array]) { $Item.Target[0] } else { [string]$Item.Target }
+        if (-not [string]::IsNullOrWhiteSpace($target)) {
+            $clean = $target -replace '^(\\\\\?\\|\\\?\?\\)', ''
+            if (-not [System.IO.Path]::IsPathRooted($clean)) { $clean = Join-Path (Split-Path -Parent $Item.FullName) $clean }
+            $resolved = $clean
+        }
+    }
+    return [System.IO.Path]::GetFullPath($resolved).TrimEnd([System.IO.Path]::DirectorySeparatorChar).ToLowerInvariant()
+}
+
+function Test-LegacyHelperTreeInUse([string]$DirPath, [bool]$UnderHelpers, [int]$Depth, [hashtable]$Ancestors) {
+    if ($Depth -gt $MaxLegacyScanDepth) { return $true }
+    try {
+        $dirItem = Get-Item -LiteralPath $DirPath -Force -ErrorAction Stop
+        if (-not $dirItem.PSIsContainer) { return $true }
+        $dirKey = Resolve-DirKey $dirItem
+    } catch { return $true }
+    if ($Ancestors.ContainsKey($dirKey)) { return $true }
+    $nextAncestors = @{}
+    foreach ($k in $Ancestors.Keys) { $nextAncestors[$k] = $true }
+    $nextAncestors[$dirKey] = $true
     try { $entries = @(Get-ChildItem -LiteralPath $DirPath -Force -ErrorAction Stop) } catch { return $true }
     foreach ($entry in $entries) {
         if ($entry.PSIsContainer) {
-            if (Test-IsReparsePoint $entry) { continue }
-            $nextUnderHelpers = $UnderHelpers -or $entry.Name.Equals("helpers", [System.StringComparison]::OrdinalIgnoreCase)
-            if (Test-LegacyHelperTreeInUse $entry.FullName $nextUnderHelpers) { return $true }
+            $nextUnder = $UnderHelpers -or $entry.Name.Equals("helpers", [System.StringComparison]::OrdinalIgnoreCase)
+            if (Test-LegacyHelperTreeInUse $entry.FullName $nextUnder ($Depth + 1) $nextAncestors) { return $true }
             continue
         }
+        if (Test-IsReparsePoint $entry) { return $true }
         if ($UnderHelpers -and (Split-Path -Leaf $DirPath).Equals("state", [System.StringComparison]::OrdinalIgnoreCase) -and $entry.Name.Equals($HelperStateFileName, [System.StringComparison]::OrdinalIgnoreCase)) {
-            if (Test-IsReparsePoint $entry) { return $true }
-            try { $state = Read-LegacyHelperState $entry.FullName } catch { return $true }
-            if (($null -ne $state) -and (Test-LegacyProcessAlive $state)) { return $true }
+            $state = Read-LegacyHelperState $entry.FullName
+            if ($state["status"] -eq "corrupt") { return $true }
+            if (($state["status"] -eq "ok") -and (Test-LegacyProcessAlive $state)) { return $true }
         }
     }
     return $false
@@ -230,9 +275,9 @@ function Test-LegacyHelperInUse() {
         try {
             $baseItem = Get-PathItemOrNull $base
             if ($null -eq $baseItem) { continue }
-            if ((Test-IsReparsePoint $baseItem) -or (-not $baseItem.PSIsContainer)) { return $true }
+            if (-not $baseItem.PSIsContainer) { return $true }
         } catch { return $true }
-        if (Test-LegacyHelperTreeInUse $base $false) { return $true }
+        if (Test-LegacyHelperTreeInUse $base $false 0 @{}) { return $true }
     }
     return $false
 }

@@ -14,6 +14,8 @@ def load_template(template_root: Path, name: str) -> str:
     """Load one repository-owned UTF-8/LF template."""
 
     source = (template_root / name).read_bytes().decode("utf-8")
+    if source.startswith("\ufeff"):
+        raise ValueError(f"Template must not contain a UTF-8 BOM: {name}")
     if "\r" in source:
         raise ValueError(f"Template must use LF newlines: {name}")
     if not source.endswith("\n") or source.endswith("\n\n"):

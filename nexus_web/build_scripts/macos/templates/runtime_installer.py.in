@@ -8,6 +8,7 @@ import plistlib
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import sys
 from contextlib import suppress
@@ -37,6 +38,7 @@ TRANSACTION_LOCK_NAME = "transaction.lock"
 UPDATE_PENDING_FILENAME = "update_pending.json"
 INSTALL_PENDING_FILENAME = "install_pending.json"
 HELPER_STATE_FILE = "helper-state.json"
+MAX_LEGACY_SCAN_DEPTH = 12
 PROCESS_TOKEN_ARG_PREFIX = "--nexus-web-ui-process-token="
 IN_USE_MESSAGE = "运行组件正在使用中，或无法安全确认使用状态；请关闭正在使用运行组件的程序后重试。"
 PENDING_TRANSACTION_MESSAGE = "检测到未完成的运行组件安装或更新事务，请先恢复或完成后再重试。"
@@ -178,8 +180,9 @@ def read_legacy_helper_state(state_path: Path) -> tuple[bool, tuple[int, str, st
     try:
         raw = json.loads(text)
     except (ValueError, RecursionError):
-        return False, None
-    return False, parse_legacy_helper_state(raw)
+        return True, None
+    parsed = parse_legacy_helper_state(raw)
+    return (parsed is None), parsed
 
 
 def pid_alive_status(pid: int) -> bool:
@@ -227,36 +230,49 @@ def legacy_process_is_alive(pid: int, executable: str, process_token: str) -> bo
     return command_matches_helper(command, executable, process_token)
 
 
-def legacy_helper_tree_in_use(base: Path) -> bool:
-    walk_failed = False
+def legacy_entry_in_use(entry: Path, parent_name: str, under_helpers: bool, depth: int, ancestors: frozenset[tuple[int, int]]) -> bool:
+    is_link = entry.is_symlink()
+    try:
+        entry_stat = os.stat(entry)
+    except FileNotFoundError:
+        return is_link
+    except OSError:
+        return True
+    if stat.S_ISDIR(entry_stat.st_mode):
+        return legacy_helper_tree_in_use(entry, under_helpers or entry.name == "helpers", depth + 1, ancestors)
+    if is_link:
+        return True
+    if under_helpers and parent_name == "state" and entry.name == HELPER_STATE_FILE:
+        unreadable, state = read_legacy_helper_state(entry)
+        return unreadable or (state is not None and legacy_process_is_alive(*state))
+    return False
 
-    def on_walk_error(exc: OSError) -> None:
-        nonlocal walk_failed
-        if not isinstance(exc, FileNotFoundError):
-            walk_failed = True
 
-    for current_root, dir_names, file_names in os.walk(base, followlinks=False, onerror=on_walk_error):
-        if walk_failed:
-            return True
-        current_path = Path(current_root)
-        dir_names[:] = sorted(name for name in dir_names if not (current_path / name).is_symlink())
-        if current_path.name != "state" or HELPER_STATE_FILE not in file_names:
-            continue
-        if "helpers" not in current_path.relative_to(base).parts[:-1]:
-            continue
-        unreadable, state = read_legacy_helper_state(current_path / HELPER_STATE_FILE)
-        if unreadable or (state is not None and legacy_process_is_alive(*state)):
-            return True
-    return walk_failed
+def legacy_helper_tree_in_use(dir_path: Path, under_helpers: bool = False, depth: int = 0, ancestors: frozenset[tuple[int, int]] = frozenset()) -> bool:
+    if depth > MAX_LEGACY_SCAN_DEPTH:
+        return True
+    try:
+        stat_info = os.stat(dir_path)
+    except OSError:
+        return True
+    dir_id = (stat_info.st_dev, stat_info.st_ino)
+    if not stat.S_ISDIR(stat_info.st_mode) or dir_id in ancestors:
+        return True
+    next_ancestors = ancestors | {dir_id}
+    try:
+        entries = sorted(dir_path.iterdir(), key=lambda path: path.name)
+    except FileNotFoundError:
+        return dir_path.is_symlink()
+    except OSError:
+        return True
+    return any(legacy_entry_in_use(entry, dir_path.name, under_helpers, depth, next_ancestors) for entry in entries)
 
 
 def legacy_helper_in_use() -> bool:
     data_root = runtime_data_root()
     for folder in ("runtimes", "processes"):
         base = data_root / folder
-        if not base.exists() and not base.is_symlink():
-            continue
-        if base.is_symlink() or not base.is_dir() or legacy_helper_tree_in_use(base):
+        if (base.exists() or base.is_symlink()) and legacy_helper_tree_in_use(base):
             return True
     return False
 

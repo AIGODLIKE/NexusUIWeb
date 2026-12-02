@@ -640,6 +640,7 @@ def test_macos_internal_install_script_installs_to_public_pointer(tmp_path: Path
     )
 
     assert completed.returncode == 0, completed.stderr
+    assert completed.stderr.strip() == "", completed.stderr
     current_pointer = public_home / "runtime" / "packages" / "macos-arm64" / "v1" / "current.json"
     payload = json.loads(current_pointer.read_text(encoding="utf-8"))
     package_id = payload["package_id"]
@@ -670,6 +671,7 @@ def test_macos_internal_install_script_replaces_pointer_and_prunes_inactive_vers
         env=env,
     )
     assert first_completed.returncode == 0, first_completed.stderr
+    assert first_completed.stderr.strip() == "", first_completed.stderr
     current_pointer = public_home / "runtime" / "packages" / "macos-arm64" / "v1" / "current.json"
     first_payload = json.loads(current_pointer.read_text(encoding="utf-8"))
 
@@ -682,6 +684,7 @@ def test_macos_internal_install_script_replaces_pointer_and_prunes_inactive_vers
     )
 
     assert second_completed.returncode == 0, second_completed.stderr
+    assert second_completed.stderr.strip() == "", second_completed.stderr
     second_payload = json.loads(current_pointer.read_text(encoding="utf-8"))
     assert second_payload["package_id"] != first_payload["package_id"]
     first_version_dir = current_pointer.parent / "versions" / first_payload["package_id"]
@@ -717,6 +720,7 @@ def test_windows_internal_install_script_installs_to_public_pointer(tmp_path: Pa
     )
 
     assert completed.returncode == 0, completed.stderr
+    assert completed.stderr.strip() == "", completed.stderr
     assert "运行包复制成功。" in completed.stdout
     assert "安装完成。请回到 Web 面板点击“重新检测”。" in completed.stdout
     current_pointer = public_home / "runtime" / "packages" / "windows-x64" / "v1" / "current.json"
@@ -755,6 +759,7 @@ def test_windows_internal_install_script_replaces_pointer_and_prunes_inactive_ve
         env=env,
     )
     assert first_completed.returncode == 0, first_completed.stderr
+    assert first_completed.stderr.strip() == "", first_completed.stderr
     current_pointer = public_home / "runtime" / "packages" / "windows-x64" / "v1" / "current.json"
     first_payload = json.loads(current_pointer.read_text(encoding="utf-8"))
 
@@ -769,6 +774,7 @@ def test_windows_internal_install_script_replaces_pointer_and_prunes_inactive_ve
     )
 
     assert second_completed.returncode == 0, second_completed.stderr
+    assert second_completed.stderr.strip() == "", second_completed.stderr
     assert "运行包复制成功。" in second_completed.stdout
     second_payload = json.loads(current_pointer.read_text(encoding="utf-8"))
     assert second_payload["package_id"] != first_payload["package_id"]
