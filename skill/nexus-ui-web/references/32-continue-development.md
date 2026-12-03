@@ -29,6 +29,7 @@ A confirmed demo frontend remains the source of truth even when its source lives
 
 - Keep the existing directory structure, add-on ID, display name, window entries, naming, and frontend technology;
 - For an existing site or web project being added to this add-on, follow [14](14-web-migration.md) for the page and its acceptance.
+- When adjusting a port's transparency or which areas receive mouse input, use the [interior transparency guidance](14-web-migration.md#decide-whether-an-interior-background-should-be-transparent) and its Blender checks for the affected states. Continue with the existing add-on and its chosen delivery mode.
 - When the user requests design from a reference image, continue modifying the same add-on and apply [13](13-image-recreation.md) as well. The image changes the visual constraints of the current UI; it does not trigger a template, new add-on, or new frontend project;
 - Continue using an existing React, Vue, Svelte, Vite, or other toolchain. Do not introduce Node or a frontend framework into a plain HTML/CSS/JS project for an ordinary change;
 - Without the user's explicit request, do not upgrade the embedded framework, replace build tools, change the add-on format, or recreate the add-on;
