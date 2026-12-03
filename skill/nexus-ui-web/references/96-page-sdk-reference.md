@@ -1,5 +1,5 @@
 # 96 Page SDK Quick Reference
-<!-- source-sha256: 032a1e4ad6e8935501d85f37573905f16aef8c37b073cf0ec785ff2043c0eaca -->
+<!-- source-sha256: 486861314bbf3d83fd0165b6f3477d483e2958e55cc2b42facfb62a7ac369fb9 -->
 
 ## When to use
 

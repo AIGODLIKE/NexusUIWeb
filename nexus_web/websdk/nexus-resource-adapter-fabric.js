@@ -64,12 +64,15 @@
       || isInside(canvasInstance.wrapperEl, element);
   }
 
-  function toFabricPoint(canvasInstance, ctx) {
+  function toFabricPoint(canvasInstance, fabricLib, ctx) {
     var anchor = canvasInstance.upperCanvasEl || canvasInstance.lowerCanvasEl;
-    var local = anchor ? ctx.localPoint(anchor) : ctx.point;
-    var zoom = typeof canvasInstance.getZoom === 'function' ? canvasInstance.getZoom() : 1;
-    if (zoom && zoom !== 1) { return { x: local.x / zoom, y: local.y / zoom }; }
-    return local;
+    var local = ctx.localPoint(anchor);
+    // localPoint is in backing pixels. Fabric's viewport is in logical pixels.
+    var viewportPoint = new fabricLib.Point(
+      local.x * canvasInstance.getWidth() / anchor.width,
+      local.y * canvasInstance.getHeight() / anchor.height
+    );
+    return fabricLib.util.transformPoint(viewportPoint, fabricLib.util.invertTransform(canvasInstance.viewportTransform));
   }
 
   function fabricImageFactory(fabricLib) {
@@ -113,7 +116,7 @@
 
     function importContent(ctx) {
       if (!canvasInstance || !fabricLib) { return Promise.resolve(); }
-      var point = toFabricPoint(canvasInstance, ctx);
+      var point = toFabricPoint(canvasInstance, fabricLib, ctx);
       var placedImages = ctx.importEvent.images.map(function (entry) {
         return addImageAt(canvasInstance, fabricLib, entry.image, point);
       });

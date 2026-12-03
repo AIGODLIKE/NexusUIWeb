@@ -63,18 +63,31 @@ def test_fabric_adapter_propagates_image_failures_and_preserves_zero_priority(tm
 
             function canvasFixture() {{
               return {{
-                lowerCanvasEl: {{}},
+                lowerCanvasEl: {{ width: 640, height: 480 }},
+                getWidth() {{ return 320; }},
+                getHeight() {{ return 240; }},
+                viewportTransform: [2, 0, 0, 2, 40, 20],
                 added: [],
                 add(image) {{ this.added.push(image); }},
-                requestRenderAll() {{}},
-                getZoom() {{ return 1; }}
+                requestRenderAll() {{}}
               }};
             }}
+
+            const geometry = {{
+              Point: class {{ constructor(x, y) {{ this.x = x; this.y = y; }} }},
+              util: {{
+                invertTransform(matrix) {{
+                  assert.deepStrictEqual(matrix, [2, 0, 0, 2, 40, 20]);
+                  return [0.5, 0, 0, 0.5, -20, -10];
+                }},
+                transformPoint(point, m) {{ return {{ x: point.x * m[0] + m[4], y: point.y * m[3] + m[5] }}; }}
+              }}
+            }};
 
             function importContext() {{
               return {{
                 point: {{ x: 4, y: 5 }},
-                localPoint() {{ return {{ x: 4, y: 5 }}; }},
+                localPoint() {{ return {{ x: 560, y: 280 }}; }},
                 importEvent: {{ images: [{{ image: {{ src: 'blob:test' }} }}], texts: [] }}
               }};
             }}
@@ -82,9 +95,10 @@ def test_fabric_adapter_propagates_image_failures_and_preserves_zero_priority(tm
             async function main() {{
               const callbackCanvas = canvasFixture();
               const callbackFabric = {{
+                ...geometry,
                 Image: {{ fromURL(url, callback) {{
                   assert.strictEqual(url, 'blob:test');
-                  callback({{ set() {{}} }});
+                  callback({{ set(options) {{ assert.strictEqual(options.left, 120); assert.strictEqual(options.top, 60); }} }});
                 }} }}
               }};
               const callbackAdapter = FabricAdapter.create({{
@@ -98,7 +112,7 @@ def test_fabric_adapter_propagates_image_failures_and_preserves_zero_priority(tm
 
               const rejectingAdapter = FabricAdapter.create({{
                 canvas: canvasFixture(),
-                fabric: {{ Image: {{ fromURL() {{ return Promise.reject(new Error('image load failed')); }} }} }}
+                fabric: {{ ...geometry, Image: {{ fromURL() {{ return Promise.reject(new Error('image load failed')); }} }} }}
               }});
               await assert.rejects(
                 Promise.race([
