@@ -10,6 +10,7 @@
     selection: [],
     selectionTruncated: false,
     active: null,
+    activeSource: null,
     pendingDelete: null,
     subscriptionsReady: false,
     subscriptionError: null,
@@ -287,14 +288,25 @@
     if (meta && meta.textContent !== metaText) { meta.textContent = metaText; }
   }
 
-  function objectGuardArgs(id, snapshotRevision, source) {
-    var owner = source || state.objectsSource;
+  function snapshotSource(key, snapshot, meta) {
+    if (snapshot.loading || snapshot.error || !meta.canonicalKey || !meta.subscriptionId || !snapshot.snapshotRevision) {
+      return null;
+    }
+    return {
+      stateKey: key,
+      canonicalKey: meta.canonicalKey,
+      subscriptionId: meta.subscriptionId,
+      snapshotRevision: snapshot.snapshotRevision
+    };
+  }
+
+  function objectGuardArgs(id, source) {
     return {
       id: id,
-      stateKey: "blender.objects",
-      canonicalKey: owner.canonicalKey,
-      subscriptionId: owner.subscriptionId,
-      snapshotRevision: snapshotRevision
+      stateKey: source.stateKey,
+      canonicalKey: source.canonicalKey,
+      subscriptionId: source.subscriptionId,
+      snapshotRevision: source.snapshotRevision
     };
   }
 
@@ -303,7 +315,7 @@
     setStatus(t("status.selecting", {}, "Selecting"), "busy");
     state.webui.action.call(
       "blender.object.select",
-      objectGuardArgs(item.id, state.objectsSource.snapshotRevision)
+      objectGuardArgs(item.id, state.objectsSource)
     ).then(function () {
       setStatus(t("status.connected", {}, "Connected"), "live");
     }).catch(function (error) {
@@ -320,18 +332,14 @@
 
   function requestDeleteActiveObject() {
     var active = state.active;
-    if (!state.webui || !state.objectsSource || !active || !active.id) {
+    if (!state.connected || !state.activeSource || !active || !active.id) {
       setGuard(t("guard.noActive", {}, "There is no active object to delete."), "idle");
       return;
     }
     state.pendingDelete = {
       id: String(active.id),
       name: text(active.name, active.id),
-      snapshotRevision: state.objectsSource.snapshotRevision,
-      source: {
-        canonicalKey: state.objectsSource.canonicalKey,
-        subscriptionId: state.objectsSource.subscriptionId
-      }
+      source: state.activeSource
     };
     if (els.deleteTarget) { els.deleteTarget.textContent = state.pendingDelete.name; }
     if (els.deleteConfirm) { els.deleteConfirm.hidden = false; }
@@ -348,7 +356,7 @@
     setStatus(t("status.deleting", {}, "Deleting"), "busy");
     state.webui.action.call(
       "blender.object.delete",
-      objectGuardArgs(pending.id, pending.snapshotRevision, pending.source)
+      objectGuardArgs(pending.id, pending.source)
     ).then(function () {
       setStatus(t("status.connected", {}, "Connected"), "live");
       setGuard(t("guard.deleted", {}, "Deleted successfully."), "ok");
@@ -363,21 +371,22 @@
 
   function guardTest() {
     var active = state.active;
-    if (!state.webui || !state.objectsSource || !active || !active.id) {
+    if (!state.connected || !state.activeSource || !active || !active.id) {
       setGuard(t("guard.needsSnapshot", {}, "Select an active object before testing outdated-action protection."), "idle");
       return;
     }
-    var current = Number(state.objectsSource.snapshotRevision || 1);
-    var staleRevision = Math.max(0, current - 1);
+    var args = objectGuardArgs(active.id, state.activeSource);
+    var staleRevision = args.snapshotRevision - 1;
+    args.snapshotRevision = staleRevision;
     setGuard(t("guard.testing", { revision: staleRevision }, "Testing a delete request from outdated scene state " + staleRevision + "…"), "idle");
     state.webui.action.call(
       "blender.object.delete",
-      objectGuardArgs(active.id, staleRevision)
+      args
     ).then(function () {
       setGuard(t("guard.leaked", {}, "Protection failed: the outdated delete request was executed."), "leaked");
     }).catch(function (error) {
       var code = error && error.code ? error.code : "";
-      if (code === "resync_required" || code === "state_not_found") {
+      if (code === "resync_required" || code === "state_not_found" || (staleRevision === 0 && code === "invalid_params")) {
         setGuard(t("guard.protected", { code: code }, "Protection passed: the outdated request was rejected (" + code + "); the object was not changed."), "rejected");
       } else {
         var errorCode = code || t("fallback.unknown", {}, "Unknown");
@@ -948,11 +957,7 @@
         fields: ["id", "name", "type", "selected", "visible", "active"],
         limit: 100
       }, "list", function (snapshot, meta) {
-        state.objectsSource = !snapshot.loading && !snapshot.error && meta.canonicalKey && meta.subscriptionId ? {
-          canonicalKey: meta.canonicalKey,
-          subscriptionId: meta.subscriptionId,
-          snapshotRevision: snapshot.snapshotRevision
-        } : null;
+        state.objectsSource = snapshotSource("blender.objects", snapshot, meta);
         state.objects = snapshot.items;
         state.objectsTruncated = snapshot.truncated;
         renderObjects(state.objects);
@@ -972,7 +977,14 @@
     }).then(function () {
       return startStore(webui, "blender.activeObject", {
         fields: ["id", "name", "type", "location", "rotation", "scale", "visible", "selected"]
-      }, "item", function (snapshot) {
+      }, "item", function (snapshot, meta) {
+        var source = snapshotSource("blender.activeObject", snapshot, meta);
+        var pending = state.pendingDelete;
+        if (pending && (!source || source.subscriptionId !== pending.source.subscriptionId ||
+            source.canonicalKey !== pending.source.canonicalKey || source.snapshotRevision !== pending.source.snapshotRevision)) {
+          hideDeleteConfirmation();
+        }
+        state.activeSource = source;
         state.active = snapshot.item;
         render();
         if (!snapshot.loading && !snapshot.error) { flashCard("active"); }
@@ -991,12 +1003,16 @@
     });
     webui.lifecycle.on("disconnected", function (payload) {
       state.connected = false;
+      state.activeSource = null;
+      hideDeleteConfirmation();
       setStatus(t("status.reconnecting", {}, "Reconnecting"), "busy");
       pushTimeline(t("timeline.disconnected", {}, "Disconnected"), payload ? payload.connectionEpoch : null);
       flashCard("connection");
     });
     webui.lifecycle.on("stale", function (payload) {
       state.connected = false;
+      state.activeSource = null;
+      hideDeleteConfirmation();
       setStatus(t("status.stale", {}, "Out of date"), "error");
       pushTimeline(t("timeline.stale", {}, "Connection expired"), payload ? payload.connectionEpoch : null);
       flashCard("connection");
