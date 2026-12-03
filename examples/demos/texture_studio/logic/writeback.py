@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -13,6 +13,7 @@ _ALLOWED_MAP_TYPES = frozenset(("diffuse", "height", "normal", "metallic", "roug
 _NON_COLOR_MAP_TYPES = frozenset(("height", "normal", "metallic", "roughness", "ao", "edge", "combined"))
 _NODE_X_GAP = 80.0
 _NODE_Y_STEP = 260.0
+_NODE_Y_GAP = 20.0
 
 
 class _TakenResourceLike(Protocol):
@@ -23,7 +24,13 @@ class _MutableImageLike(Protocol):
     name: str
 
 
-class _MutableImageNodeLike(Protocol):
+class _LayoutNode(Protocol):
+    type: str
+    width: float
+    dimensions: Iterable[float]
+
+
+class _MutableImageNodeLike(_LayoutNode, Protocol):
     name: str
     label: str
     image: object
@@ -133,19 +140,43 @@ def _create_image_node(*, target: state.SourceImageTarget, image: object, map_ty
         mutable_node.name = node_name
         mutable_node.label = node_name
         mutable_node.image = image
-        mutable_node.location = _next_node_location(target)
+        mutable_node.location = _next_node_location(
+            cast(_LayoutNode, target.source_node), mutable_node, cast(Iterable[_LayoutNode], nodes)
+        )
     except (AttributeError, ReferenceError, RuntimeError, TypeError):
         _remove_node_safely(nodes, node)
         raise
-    state.record_writeback(target.target_id)
     return node
 
 
-def _next_node_location(target: state.SourceImageTarget) -> tuple[float, float]:
-    count = state.writeback_count(target.target_id)
-    width = source.numeric(source.safe_getattr(target.source_node, "width", 240.0), fallback=240.0)
-    x, y = target.node_location
-    return (x + width + _NODE_X_GAP, y - count * _NODE_Y_STEP)
+def _next_node_location(
+    source_node: _LayoutNode, new_node: _LayoutNode, nodes: Iterable[_LayoutNode]
+) -> tuple[float, float]:
+    x, y = source.node_location(source_node)
+    x += source_node.width + _NODE_X_GAP
+    right = x + new_node.width
+    height = _node_height(new_node)
+    occupied: list[tuple[float, float]] = []
+    for node in nodes:
+        if node == new_node:
+            continue
+        left, top = source.node_location(node)
+        if left < right and left + node.width > x:
+            occupied.append((top, top - _node_height(node)))
+    for top, bottom in sorted(occupied, reverse=True):
+        if y > bottom - _NODE_Y_GAP and y - height < top + _NODE_Y_GAP:
+            y = min(top - _NODE_Y_STEP, bottom - _NODE_Y_GAP)
+    return x, y
+
+
+def _node_height(node: _LayoutNode) -> float:
+    # Drawn dimensions are in display pixels; locations and width use node-tree units.
+    width_px, height_px = node.dimensions
+    if width_px > 0 and height_px > 0:
+        return height_px * node.width / width_px
+    # Newly created nodes have no measured bounds. Expanded image controls
+    # need more than one standard row even before the editor first draws them.
+    return 320.0 if node.type == "TEX_IMAGE" else _NODE_Y_STEP
 
 
 def _output_image_name(target: state.SourceImageTarget, map_type: str) -> str:

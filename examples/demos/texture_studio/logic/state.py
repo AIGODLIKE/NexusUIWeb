@@ -55,7 +55,6 @@ class SourceImageTarget:
     width: int
     height: int
     colorspace: str
-    node_location: tuple[float, float]
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,7 +85,6 @@ _mesh_item: dict[str, object] = {
     "revision": 0,
 }
 _mesh_revision = 0
-_writeback_counts: dict[str, int] = {}
 _last_context_summary: str | None = None
 
 
@@ -112,9 +110,8 @@ def set_context_metadata(summary: str, environment_hdr: HDRResourceTarget | None
 
 
 def set_source_target(target: SourceImageTarget | None) -> None:
-    global _source_target, _writeback_counts  # noqa: PLW0603 - selected image state.
+    global _source_target  # noqa: PLW0603 - selected image state.
     _source_target = target
-    _writeback_counts = {} if target is None else {target.target_id: 0}
 
 
 def source_target() -> SourceImageTarget | None:
@@ -191,14 +188,6 @@ def next_mesh_revision() -> int:
     return _mesh_revision
 
 
-def writeback_count(target_id: str) -> int:
-    return _writeback_counts.get(target_id, 0)
-
-
-def record_writeback(target_id: str) -> None:
-    _writeback_counts[target_id] = _writeback_counts.get(target_id, 0) + 1
-
-
 __all__ = [
     "DEFAULT_MAX_TRIANGLES",
     "HDRResourceTarget",
@@ -217,7 +206,6 @@ __all__ = [
     "mesh_item",
     "message",
     "next_mesh_revision",
-    "record_writeback",
     "reset_mesh_state",
     "resource_image",
     "resource_mesh",
@@ -225,5 +213,4 @@ __all__ = [
     "set_mesh_item",
     "set_source_target",
     "source_target",
-    "writeback_count",
 ]

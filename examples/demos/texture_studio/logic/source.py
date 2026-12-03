@@ -444,7 +444,6 @@ def _source_target_from_node(context: object, candidate: _SourceNodeCandidate) -
         width=dimensions[0],
         height=dimensions[1],
         colorspace=_image_colorspace(image),
-        node_location=_node_location(candidate.node),
     )
 
 
@@ -472,8 +471,11 @@ def _rna_target_id(prefix: str, value: object | None) -> str | None:
     return None
 
 
-def _node_location(node: object) -> tuple[float, float]:
-    location = safe_getattr(node, "location")
+def node_location(node: object) -> tuple[float, float]:
+    # Output nodes have no parent. Compare all nodes in node-tree coordinates.
+    location = safe_getattr(node, "location_absolute")
+    if location is None:
+        location = safe_getattr(node, "location")
     try:
         values = tuple(cast(Iterable[object], location))
     except (ReferenceError, RuntimeError, TypeError):
@@ -605,6 +607,7 @@ def _empty_source_item(status: str, reason: str) -> dict[str, object]:
 __all__ = [
     "context_image",
     "current_source_target",
+    "node_location",
     "numeric",
     "safe_getattr",
     "selected_nodes_from_context",
