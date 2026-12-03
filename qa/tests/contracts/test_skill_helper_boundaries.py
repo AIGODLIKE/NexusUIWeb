@@ -133,7 +133,7 @@ def _skill_doc_link_errors(skill_root: Path, source_path: str, source: str) -> t
 
 def test_skill_task_routes_cover_exact_reference_set() -> None:
     skill_source = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
-    assert len(_skill_reference_paths(SKILL_ROOT)) == 19
+    assert len(_skill_reference_paths(SKILL_ROOT)) == 20
     assert _skill_route_errors(SKILL_ROOT, skill_source) == ()
 
 

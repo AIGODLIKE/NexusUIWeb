@@ -113,7 +113,7 @@ Follow the action checklist in reference 41 (names differ → not registered →
 | Possible cause | Fix |
 |---|---|
 | Hit shape is not marked | Without `data-nexus-window`, the whole page rectangle receives clicks; mark both `data-nexus-window` and the correct `data-nexus-hit` so only the specified shape receives clicks and rounded-corner areas pass through |
-| The click is outside the shape | Areas outside the rounded shape or in transparent regions pass through (the click reaches Blender); move the content inside the shape |
+| The click is outside the shape | Clicks outside the reported shape can reach Blender as intended. If a control passes clicks through unexpectedly, check that its active area is included in the hit shapes, including when a popup opens |
 
 ### Symptom 6: Dragging the title bar does not work
 

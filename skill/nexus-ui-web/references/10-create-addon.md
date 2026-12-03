@@ -2,7 +2,7 @@
 
 ## When to use
 
-Use this reference when the user explicitly wants a complete Nexus UI Web add-on created from scratch and there is no existing target to continue maintaining. Route an existing Nexus project to reference 32; route an existing add-on that has not yet integrated Nexus to reference 31 for a limited modification; route a new demo to reference 11. Determine whether this is a new add-on according to `SKILL.md`, not by request length or by whether the user says “standalone add-on.”
+Use this reference for the Blender extension scaffolding when the requested target is a new add-on. For an existing website or web project, use [14](14-web-migration.md) for the content, window source and acceptance. Route an existing Nexus project to reference 32; route an existing add-on that has not yet integrated Nexus to reference 31 for a limited modification; route a new demo to reference 11. Determine whether this is a new add-on according to `SKILL.md`, not by request length or by whether the user says “standalone add-on.”
 
 ## Steps
 
@@ -12,7 +12,7 @@ When environment facts are unclear or may have changed, follow reference 00 firs
 
 ### 2. Copy the template and rename it
 
-Before entering this reference, confirm that the user wants a new standalone add-on. The current working directory provides context only; it does not automatically become the write target. In particular, do not write into the Nexus UI Web framework repository or its `examples/`. If the user has not specified a version, use `blender.recommended.extensions_dir/user_default/<add-on-id>/` from the environment report: the highest launchable version meeting the current platform's minimum (macOS 5.0, Windows 5.0). The Blender instance currently running does not change the new add-on’s version; if the framework repository is installed there too, the new add-on is placed beside it.
+Use the new target established in `SKILL.md`, including an implicit standalone target for a web migration. The current working directory provides context only; it does not automatically become the write target. In particular, do not write into the Nexus UI Web framework repository or its `examples/`. If the user has not specified a version, use `blender.recommended.extensions_dir/user_default/<add-on-id>/` from the environment report: the highest launchable version meeting the current platform's minimum (macOS 5.0, Windows 5.0). The Blender instance currently running does not change the new add-on’s version; if the framework repository is installed there too, the new add-on is placed beside it.
 
 Before writing any file, run:
 
@@ -101,7 +101,7 @@ For windows that must fit smaller editors or follow display changes, opt in with
 
 **Check for conflicts first:** if the target extension directory already contains a same-named directory, or an add-on with the same ID is already installed, ask the user whether to update or stop; do not overwrite it directly.
 
-Use the single command template and all acceptance rules in [SKILL.md “Real Preview and Acceptance”](../SKILL.md#real-preview-and-acceptance). It is the only supported real-preview route for a new add-on.
+Use the single command template and all acceptance rules in [SKILL.md “Real Preview and Acceptance”](../SKILL.md#real-preview-and-acceptance). Use it for previews in the normal user environment. Offline first-use and ZIP installation checks use the isolated conditions in references 14 and 40.
 
 Before delivery, check the add-on’s own manifest, identity, and entry registration, verify that the panel follows the ownership rules in reference 12, and confirm that this task did not modify the framework or official examples. Run `python3 <skill-directory>/scripts/check_page.py <add-on-directory>` and resolve reported errors. Check unresolved local entries manually if `coverage_complete=false`. For a declared remote or development-server page, open the window and exercise its controls in Blender.
 

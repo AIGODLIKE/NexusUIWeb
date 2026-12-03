@@ -221,7 +221,7 @@ function publicCopy(language, root) {
   }
   const aiBody = publicLinks(ai.render({ escape, link }), language, projectLinks);
   checkReadingMarkup(aiBody, new Set([
-    workflows.install, workflows.recognize, workflows.first, ...workflows.cases.map(item => workflows.casePrompt(item)),
+    workflows.install, workflows.recognize, workflows.liveSite, ...workflows.cases.map(item => workflows.casePrompt(item)),
   ].map(escape)));
   const result = { version, sections: catalog.sections, entries, articles,
     product: { sourceUrl: product.sourceUrl, issuesUrl: product.issuesUrl, blenderMinimum: product.blenderMinimum,

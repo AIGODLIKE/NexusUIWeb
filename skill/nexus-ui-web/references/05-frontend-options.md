@@ -6,6 +6,8 @@
 - The user names a UI library, visual style, or frontend framework;
 - Third-party frontend dependencies need to be downloaded, included in an extension package, or vendored locally.
 
+For a web migration, start with [14](14-web-migration.md). A live site runs its own frontend. When bundling, keep the original project’s toolchain or usable production build. The choices below apply when selecting or adding frontend technology.
+
 ## Three paths
 
 ### Path 1: Plain HTML, CSS, and JavaScript (default)

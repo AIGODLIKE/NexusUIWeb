@@ -5,6 +5,7 @@
     <noscript><style>.optional-guide:has(#article-title:target) > a[href="#article-title"],
 .optional-guide:has(#prepare:target) > a[href="#prepare"],
 .optional-guide:has(#skill:target) > a[href="#skill"],
+.optional-guide:has(#migration:target) > a[href="#migration"],
 .optional-guide:has(#request:target) > a[href="#request"],
 .optional-guide:has(#cases:target) > a[href="#cases"],
 .optional-guide:has(#reference:target) > a[href="#reference"],
@@ -27,7 +28,7 @@
     <meta property="og:image" content="../assets/share.jpg" />
     <title>Optional guide · Nexus UI Web</title>
     <link rel="icon" href="../assets/logo.svg" type="image/svg+xml" />
-    <script src="../locales/en.js?v=83ce6199fa0d0f51"></script>
+    <script src="../locales/en.js?v=0bed4e40bd9d0bd2"></script>
     <script src="../shared/i18n.js?v=f3e85c7641f3c0e3"></script>
     <script src="../shared/theme.js?v=2a200db5ee334c32"></script>
     <link rel="stylesheet" href="../shared/theme.css?v=591cdfe6be0d93d7" />
@@ -41,9 +42,9 @@
       href="../demos/blender/floating.css?v=215a65d338ae5591"
     />
     <script src="../content/product.js?v=93beaa84370cc38c" defer></script>
-    <script src="../content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
-    <script src="../pages/ai/ai.js?v=10fbc5052ee95248" defer></script>
-    <script src="../content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script src="../content/ai-workflows.js?v=2ebf62f030280721" defer></script>
+    <script src="../pages/ai/ai.js?v=bf569f3de8db75ad" defer></script>
+    <script src="../content/catalog.js?v=cd8d6a79b82302e3" defer></script>
     <script
       src="../content/generated/starter-sources.js?v=d1b2b3d679517379"
       defer
@@ -91,7 +92,7 @@
       src="../content/guides/first-addon.js?v=89c934b7c6f703ab"
       defer
     ></script>
-    <script defer src="../content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="../content/guides/ai-start.js?v=0e0cbee154271f23"></script>
     <script defer src="../content/guides/integrate.js?v=802340cea79970df"></script>
     <script
       defer
@@ -339,10 +340,10 @@
       </header>
       <p id="shared-guide-note" class="note" hidden data-site-zh="这个链接指向可选指南。打开页首带斜杠的开关，即可查看分享的内容。">This link opens an optional guide. Turn on the crossed-out switch at the top of the page to read it.</p>
       <div class="workspace">
-        <main id="main" tabindex="-1"><noscript><a class="reader-index" href="../articles/index.html">Nexus UI Web · Article index</a><input id="show-optional-guide" type="checkbox" autocomplete="off"> <label for="show-optional-guide">Show AI content</label><div class="optional-guide" hidden><a hidden href="#article-title">Jump to the shared section ↓</a><a hidden href="#prepare">Jump to the shared section ↓</a><a hidden href="#skill">Jump to the shared section ↓</a><a hidden href="#request">Jump to the shared section ↓</a><a hidden href="#cases">Jump to the shared section ↓</a><a hidden href="#reference">Jump to the shared section ↓</a><a hidden href="#iterate">Jump to the shared section ↓</a><a hidden href="#route">Jump to the shared section ↓</a><a hidden href="#review">Jump to the shared section ↓</a><a hidden href="#other-tools">Jump to the shared section ↓</a><div class="wrap doc-layout reading-sample"><article>
+        <main id="main" tabindex="-1"><noscript><a class="reader-index" href="../articles/index.html">Nexus UI Web · Article index</a><input id="show-optional-guide" type="checkbox" autocomplete="off"> <label for="show-optional-guide">Show AI content</label><div class="optional-guide" hidden><a hidden href="#article-title">Jump to the shared section ↓</a><a hidden href="#prepare">Jump to the shared section ↓</a><a hidden href="#skill">Jump to the shared section ↓</a><a hidden href="#migration">Jump to the shared section ↓</a><a hidden href="#request">Jump to the shared section ↓</a><a hidden href="#cases">Jump to the shared section ↓</a><a hidden href="#reference">Jump to the shared section ↓</a><a hidden href="#iterate">Jump to the shared section ↓</a><a hidden href="#route">Jump to the shared section ↓</a><a hidden href="#review">Jump to the shared section ↓</a><a hidden href="#other-tools">Jump to the shared section ↓</a><div class="wrap doc-layout reading-sample"><article>
       <div class="crumb"><a href="../articles/index.html#guide">User guide</a><span>/</span>Getting started</div>
       <div class="article-meta"><span class="sample-badge">User guide</span><span>Applies to  0.2.7</span><a href="../articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
-      <h1 id="article-title">Build an add-on with AI</h1><p class="article-lead">Check the materials and AI tool, install and verify the Skill, then build a small window that opens, reads the scene, closes, and reopens.</p>
+      <h1 id="article-title">Build an add-on with AI</h1><p class="article-lead">Install the Skill to bring a website or web project into Blender, or start a new interface with a small window that reads the scene.</p>
       <section class="article-section">
         <h2 id="prepare" aria-label="Check your materials, then build a small first window">Check your materials, then build a small first window<a class="chapter-link" href="#prepare" aria-label="Check your materials, then build a small first window section link">#</a></h2>
         <p>
@@ -374,7 +375,7 @@
           </li>
         </ul>
         <p>
-          Start with My Scene: one button reading scene name and object count. Ask AI to check Python and matching materials. For missing runtime components, use <a href="../articles/guide-runtime.html">Runtime components</a>. Complete opening, reading, closing, and reopening before adding features.
+          For a new interface design, try My Scene: one button reading scene name and object count. Ask AI to check Python and matching materials. For missing runtime components, use <a href="../articles/guide-runtime.html">Runtime components</a>. Complete opening, reading, closing, and reopening before adding features.
         </p>
       </section>
       <section class="article-section">
@@ -385,7 +386,7 @@
         <p>
           Send your material source with the instructions. If you have no materials, complete preparation above first.
         </p>
-        <figure class="code-block instruction-block"><figcaption><span>Setup instructions to copy to Codex</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-1" aria-label="Copy Setup instructions to copy to Codex">Copy </button></div></figcaption><pre tabindex="0" aria-label="Setup instructions to copy to Codex"><code id="sample-code-1">Please install the Nexus UI Web Skill for me. I want to use it to build attractive Blender add-on interfaces. First confirm that you can access local files and support local Skills. If not, tell me directly.
+        <figure class="code-block instruction-block"><figcaption><span>Setup instructions to copy to Codex</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-1" aria-label="Copy Setup instructions to copy to Codex">Copy </button></div></figcaption><pre tabindex="0" aria-label="Setup instructions to copy to Codex"><code id="sample-code-1">Please install the Nexus UI Web Skill for me. I want to use it to bring web pages into Blender and build add-on interfaces. First confirm that you can access local files and support local Skills. If not, tell me directly.
 
 Official source: https://github.com/AIGODLIKE/NexusUIWeb; complete Skill: https://github.com/AIGODLIKE/NexusUIWeb/tree/main/skill/nexus-ui-web. Use the local copy I provide, or get the complete Skill from the project repository. Before installing, check that the directory contains SKILL.md, LICENSE, NOTICE.md, and the complete references, scripts, assets, and agents directories.
 
@@ -424,11 +425,18 @@ The official framework comes from https://github.com/AIGODLIKE/NexusUIWeb under 
         </p>
       </section>
       <section class="article-section">
+        <h2 id="migration" aria-label="Bring an existing web page into Blender">Bring an existing web page into Blender<a class="chapter-link" href="#migration" aria-label="Bring an existing web page into Blender section link">#</a></h2>
+        <p>Give the AI the site URL or web project. Blender can open the live site, or the add-on can include the original frontend. If you need offline use, name an operation that must work without internet access.</p>
+        <figure class="code-block instruction-block"><figcaption><span>Open the live site</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-3" aria-label="Copy Open the live site">Copy </button></div></figcaption><pre tabindex="0" aria-label="Open the live site"><code id="sample-code-3">Open this site in Blender when I click the add-on. Keep its original appearance and interactions. URL: [insert URL]</code></pre></figure>
+        <figure class="code-block instruction-block"><figcaption><span>Bundle the original frontend</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-4" aria-label="Copy Bundle the original frontend">Copy </button></div></figcaption><pre tabindex="0" aria-label="Bundle the original frontend"><code id="sample-code-4">Bundle this web project in a Blender add-on and keep its original interface and interactions. I want to use [operation] offline. If it needs an online service, tell me why first. Project: [insert path or URL]</code></pre></figure>
+        <p>Complete an original page interaction in the Blender window and check its result. For a bundled page, identify which features run from the package and which still need a service. The My Scene example below is for designing a new interface.</p>
+      </section>
+      <section class="article-section">
         <h2 id="request" aria-label="Copy your first request and build a usable window">Copy your first request and build a usable window<a class="chapter-link" href="#request" aria-label="Copy your first request and build a usable window section link">#</a></h2>
         <p>
           Give the request below to Codex after Skill recognition. Confirm the new add-on location and build from the template. If unsure where to save it, ask what each location is for.
         </p>
-        <figure class="code-block instruction-block"><figcaption><span>Your first interface request</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-3" aria-label="Copy Your first interface request">Copy </button></div></figcaption><pre tabindex="0" aria-label="Your first interface request"><code id="sample-code-3">Use the Nexus UI Web Skill to create a standalone Blender add-on for me.
+        <figure class="code-block instruction-block"><figcaption><span>Your first interface request</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-5" aria-label="Copy Your first interface request">Copy </button></div></figcaption><pre tabindex="0" aria-label="Your first interface request"><code id="sample-code-5">Use the Nexus UI Web Skill to create a standalone Blender add-on for me.
 Confirm where to save it first; do not modify the framework or official examples.
 Interface: a compact dark window titled My Scene, a Read Scene button, and a clear results area.
 Clicking the button should show the current Blender scene name and object count.
@@ -510,11 +518,11 @@ Official source: https://github.com/AIGODLIKE/NexusUIWeb. Use the framework and 
         <p>
           The three homepage demos simulate browser interactions. Use these requests as starting points; confirm generated layout and behavior afterward. An exact match to the demo is not guaranteed in one attempt.
         </p>
-        <h3>Scene controls: Everyday operations. One panel.</h3><p>Select objects and adjust transforms, with your everyday scene tools in one place.</p><figure class="code-block instruction-block"><figcaption><span>Scene controls example request</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-4" aria-label="Copy Scene controls example request">Copy </button></div></figcaption><pre tabindex="0" aria-label="Scene controls example request"><code id="sample-code-4">Use the Nexus UI Web Skill to build an interface for my Blender add-on.
+        <h3>Scene controls: Everyday operations. One panel.</h3><p>Select objects and adjust transforms, with your everyday scene tools in one place.</p><figure class="code-block instruction-block"><figcaption><span>Scene controls example request</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-6" aria-label="Copy Scene controls example request">Copy </button></div></figcaption><pre tabindex="0" aria-label="Scene controls example request"><code id="sample-code-6">Use the Nexus UI Web Skill to build an interface for my Blender add-on.
 Build a compact scene tool that lets me select an object, adjust position, rotation, and scale, and see the changes in the interface.
-First confirm my project location, framework source, and the actions the buttons should perform. Explain any missing materials. Do not modify the framework or official examples.</code></pre></figure><p>You can follow up: “Put the scale control at the top and add a reset button next to its value.” <a href="../articles/guide-action-state.html">Explore scene integration</a>. </p><h3>Transparency and floating tools: Floating tools you can move.</h3><p>Place tools over the viewport and organize controls in shapes and layouts that suit the task.</p><figure class="code-block instruction-block"><figcaption><span>Transparency and floating tools example request</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-5" aria-label="Copy Transparency and floating tools example request">Copy </button></div></figcaption><pre tabindex="0" aria-label="Transparency and floating tools example request"><code id="sample-code-5">Use the Nexus UI Web Skill to build an interface for my Blender add-on.
+First confirm my project location, framework source, and the actions the buttons should perform. Explain any missing materials. Do not modify the framework or official examples.</code></pre></figure><p>You can follow up: “Put the scale control at the top and add a reset button next to its value.” <a href="../articles/guide-action-state.html">Explore scene integration</a>. </p><h3>Transparency and floating tools: Floating tools you can move.</h3><p>Place tools over the viewport and organize controls in shapes and layouts that suit the task.</p><figure class="code-block instruction-block"><figcaption><span>Transparency and floating tools example request</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-7" aria-label="Copy Transparency and floating tools example request">Copy </button></div></figcaption><pre tabindex="0" aria-label="Transparency and floating tools example request"><code id="sample-code-7">Use the Nexus UI Web Skill to build an interface for my Blender add-on.
 Build a draggable floating tool for adjusting a model&#39;s color and size, with an interface that goes beyond a rectangular box.
-First confirm my project location, framework source, and the actions the buttons should perform. Explain any missing materials. Do not modify the framework or official examples.</code></pre></figure><p>You can follow up: “Make the interface more compact, keep a drag area, and arrange the colors in one row.” <a href="../articles/guide-transparent.html">Explore transparent shapes and dragging</a>. </p><h3>Texture studio: Preview first. Apply when ready.</h3><p>Choose textures, tune surface properties, and apply the result in one interface.</p><figure class="code-block instruction-block"><figcaption><span>Texture studio example request</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-6" aria-label="Copy Texture studio example request">Copy </button></div></figcaption><pre tabindex="0" aria-label="Texture studio example request"><code id="sample-code-6">Use the Nexus UI Web Skill to build an interface for my Blender add-on.
+First confirm my project location, framework source, and the actions the buttons should perform. Explain any missing materials. Do not modify the framework or official examples.</code></pre></figure><p>You can follow up: “Make the interface more compact, keep a drag area, and arrange the colors in one row.” <a href="../articles/guide-transparent.html">Explore transparent shapes and dragging</a>. </p><h3>Texture studio: Preview first. Apply when ready.</h3><p>Choose textures, tune surface properties, and apply the result in one interface.</p><figure class="code-block instruction-block"><figcaption><span>Texture studio example request</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-8" aria-label="Copy Texture studio example request">Copy </button></div></figcaption><pre tabindex="0" aria-label="Texture studio example request"><code id="sample-code-8">Use the Nexus UI Web Skill to build an interface for my Blender add-on.
 Build a texture studio where I can switch textures, adjust surface parameters, and apply the result to an object.
 First confirm my project location, framework source, and the actions the buttons should perform. Explain any missing materials. Do not modify the framework or official examples.</code></pre></figure><p>You can follow up: “Make the preview larger so I can inspect the texture before applying it.” <a href="../articles/guide-resources.html">Explore images and resources</a>. </p>
         <p>Try the corresponding demo → (requires JavaScript)</p>
@@ -524,7 +532,7 @@ First confirm my project location, framework source, and the actions the buttons
         <p>
           Give Codex an image you have rights to use, identify the relevant layout and colors, and describe what each main button should do. Images convey appearance; behavior still needs words.
         </p>
-        <figure class="code-block instruction-block"><figcaption><span>Send with a reference image</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-7" aria-label="Copy Send with a reference image">Copy </button></div></figcaption><pre tabindex="0" aria-label="Send with a reference image"><code id="sample-code-7">Use the Nexus UI Web Skill and my attached reference image to build a window for my Blender add-on. Keep the layout hierarchy and color palette. Adapt the text to English and replace content with my own functionality. Start with one button that reads and displays current scene information. Confirm the project location, reference scope, and button behavior before building. Do not assume every feature in the image already exists.</code></pre></figure>
+        <figure class="code-block instruction-block"><figcaption><span>Send with a reference image</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-9" aria-label="Copy Send with a reference image">Copy </button></div></figcaption><pre tabindex="0" aria-label="Send with a reference image"><code id="sample-code-9">Use the Nexus UI Web Skill and my attached reference image to build a window for my Blender add-on. Keep the layout hierarchy and color palette. Adapt the text to English and replace content with my own functionality. Start with one button that reads and displays current scene information. Confirm the project location, reference scope, and button behavior before building. Do not assume every feature in the image already exists.</code></pre></figure>
         <p>
           Check layout and one real operation first, then refine details. Window size, fonts, and assets affect the final appearance.
         </p>
@@ -534,7 +542,7 @@ First confirm my project location, framework source, and the actions the buttons
         <p>
           Continue in the same add-on project and specify what to keep and change: for example, keep reading functionality, narrow the window, and move the button right. Do not recreate the add-on each time.
         </p>
-        <figure class="code-block instruction-block"><figcaption><span>Feedback for further changes</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-8" aria-label="Copy Feedback for further changes">Copy </button></div></figcaption><pre tabindex="0" aria-label="Feedback for further changes"><code id="sample-code-8">Use the Nexus UI Web Skill to continue my Blender add-on. Confirm the existing project location and preserve its functionality and entry point. Change only this: make the window narrower and put the read button to the right of the title. Check that it still reads the scene and can reopen after closing. Do not recreate the project, upgrade the framework, or change unrelated features.</code></pre></figure>
+        <figure class="code-block instruction-block"><figcaption><span>Feedback for further changes</span><div><span class="code-language">Instructions</span><button type="button" data-copy="sample-code-10" aria-label="Copy Feedback for further changes">Copy </button></div></figcaption><pre tabindex="0" aria-label="Feedback for further changes"><code id="sample-code-10">Use the Nexus UI Web Skill to continue my Blender add-on. Confirm the existing project location and preserve its functionality and entry point. Change only this: make the window narrower and put the read button to the right of the title. Check that it still reads the scene and can reopen after closing. Do not recreate the project, upgrade the framework, or change unrelated features.</code></pre></figure>
         <p>
           For search, image import, or other additions, request one complete small goal at a time. See <a href="../articles/guide-develop.html">Continue development and diagnose problems</a>; when ready to deliver a package, read <a href="../articles/guide-package.html">Package and deliver your add-on</a>.
         </p>
@@ -542,7 +550,7 @@ First confirm my project location, framework source, and the actions the buttons
       <section class="article-section">
         <h2 id="route" aria-label="Continue according to your current project">Continue according to your current project<a class="chapter-link" href="#route" aria-label="Continue according to your current project section link">#</a></h2>
         <ul class="check-list">
-          <li>No existing add-on: use the first request above to create an independent project.</li>
+          <li>For your first add-on, start with a website or web project, or use the My Scene example to design a new window.</li>
           <li>
             Existing add-on needing a web UI: provide source, describe one new window and features to preserve. See <a href="../articles/guide-integrate.html">Integrate into an existing add-on</a>.
           </li>
@@ -554,7 +562,7 @@ First confirm my project location, framework source, and the actions the buttons
       <section class="article-section">
         <h2 id="review" aria-label="Check results and troubleshoot">Check results and troubleshoot<a class="chapter-link" href="#review" aria-label="Check results and troubleshoot section link">#</a></h2>
         <p>
-          Ask Codex what it actually verified. At minimum, check opening, reading the real scene correctly, closing, and reopening. Screenshots or browser previews alone do not prove Blender integration.
+          Ask Codex what it actually verified. For a web migration, check an original interaction and its result. For the My Scene example, verify that the button reads the real scene and the window reopens after closing. Screenshots or browser previews alone do not prove Blender integration.
         </p>
         <ul class="check-list">
           <li>

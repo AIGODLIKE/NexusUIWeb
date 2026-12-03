@@ -28,7 +28,8 @@ A confirmed demo frontend remains the source of truth even when its source lives
 ## 3. Preserve project choices
 
 - Keep the existing directory structure, add-on ID, display name, window entries, naming, and frontend technology;
-- When the user provides a reference image, continue modifying the same add-on and apply [13](13-image-recreation.md) as well. The image changes the visual constraints of the current UI; it does not trigger a template, new add-on, or new frontend project;
+- For an existing site or web project being added to this add-on, follow [14](14-web-migration.md) for the page and its acceptance.
+- When the user requests design from a reference image, continue modifying the same add-on and apply [13](13-image-recreation.md) as well. The image changes the visual constraints of the current UI; it does not trigger a template, new add-on, or new frontend project;
 - Continue using an existing React, Vue, Svelte, Vite, or other toolchain. Do not introduce Node or a frontend framework into a plain HTML/CSS/JS project for an ordinary change;
 - Without the user's explicit request, do not upgrade the embedded framework, replace build tools, change the add-on format, or recreate the add-on;
 - Check the support boundary in reference 00 when an older 0.x copy affects this task. If confirmed retired, proactively explain the upgrade needed and obtain authorization for that scope. A local UI change does not authorize replacing the framework, and a missing runtime download alone does not establish retirement;
@@ -46,7 +47,7 @@ Read only the pages, window entry points, action/state/resource wiring, and Blen
 
 Ongoing development does not mean designing the entire product automatically. For users who do not write code, confirm only decisions that change the result, such as the function's effect, entry point, and interaction flow; determine API, directory, and wiring details from the project's current structure.
 
-“Build another demo window” still extends the same add-on. Carry forward the demo goal and confirmed limits from 11; do not turn real Blender operations into web simulations. Ordinary page changes, troubleshooting, and ongoing feature development do not inherit a demo feature count; preserve existing functionality and connect only the functionality needed for this request.
+“Build another demo window” in this add-on keeps its existing target. If the demo brings in an existing website, carry forward its original interactions under reference 14. For an interface design demo, keep the goal and confirmed Blender operations from reference 11. Ordinary page changes, troubleshooting, and ongoing feature development do not inherit a demo feature count; preserve existing functionality and connect only the functionality needed for this request.
 
 ## 5. Validate affected paths
 

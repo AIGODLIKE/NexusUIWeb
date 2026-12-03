@@ -1,19 +1,25 @@
 ---
 name: nexus-ui-web
-description: "Use Nexus UI Web in user-owned Blender add-ons: create web interfaces or quick demos, recreate interfaces from reference images or screenshots, continue development, perform narrowly scoped integrations, troubleshoot, and package deliverables. Use it when no interface technology has been specified. Decide from the user's requested target rather than the current working directory, so user add-on or standalone demo requests still apply inside the framework workspace. Do not use it to maintain the framework itself, its official examples, documentation, tests, runtime component, or this Skill, or for traditional bpy-only interfaces or tasks with no interface."
+description: "Bring an existing website or web project into Blender as an add-on. Open the live site inside Blender or bundle its frontend locally while preserving its appearance and interactions. Also use for user add-on UI design, screenshot recreation, quick demos, continued development, scoped integration, troubleshooting, and packaging when Nexus UI Web is requested or no UI technology is specified. Choose by the requested target even inside the framework workspace. Excludes framework maintenance, traditional bpy-only UI, and tasks without a UI."
 ---
 
 # Nexus UI Web Add-on Development
 
 Official website: [https://nexusui.studio/](https://nexusui.studio/). Official source: [https://github.com/AIGODLIKE/NexusUIWeb](https://github.com/AIGODLIKE/NexusUIWeb). The complete Skill is in [`skill/nexus-ui-web`](https://github.com/AIGODLIKE/NexusUIWeb/tree/main/skill/nexus-ui-web); report framework issues through [GitHub Issues](https://github.com/AIGODLIKE/NexusUIWeb/issues). Follow reference 00 when obtaining framework sources; an existing add-on keeps its embedded copy unless an upgrade is authorized.
 
-Use Nexus UI Web to create or continue developing Blender add-ons with web interfaces, and integrate it into older add-ons only when the scope is narrow and clear. This entry point contains the boundaries shared by all tasks. Read only the relevant topic under `references/`; do not load every reference at once.
+Use Nexus UI Web to bring existing websites and web projects into Blender. Preserve the original page and what people can do with it. Also use it to design new interfaces or extend user add-ons. This entry point contains the boundaries shared by all tasks. Read only the relevant topic under `references/`; do not load every reference at once.
 
 ## Applicable Targets
 
 - Decide from the target the user requested, not from the current working directory. Use this Skill when creating or continuing a user add-on outside the framework repository, even when the session happens to be inside the framework repository; the user does not need to add that this is “a test as an add-on author.” “Make a demo” does not mean “add an official example.”
 - If the user asks to maintain the Nexus UI Web framework repository itself, its root extension, official examples, documentation, quality checks, build or release process, runtime component, or this Skill, exit this Skill and follow the target repository's rules. Synchronizing the Skill after a framework change is also framework maintenance. Do not continue reading topic references, run Skill scripts, apply templates, or launch Blender.
 - Every write produced by this Skill must stay outside the framework repository, including add-ons created to test the author workflow, temporary files, and diagnostics. A user add-on that embeds its own `nexus_web/` framework copy is not the framework repository. You may consult public framework interfaces and official examples read-only, but must not treat either as a write target or as the user add-on's entry point.
+
+## When the user brings a website or web project
+
+If the goal is to use the existing page in Blender, start with [web migration](references/14-web-migration.md). “Make a demo first” and a screenshot for comparison still refer to the original page. Inspect the source and name a workflow to preserve. When both delivery modes fit and the user has not chosen one, ask in their language: “Should Blender open the live site, or should the page files come with the add-on?” Follow a stated choice directly. For feasibility questions, explain what the source supports before creating anything.
+
+Use the target rules below to decide where to put the window. A request to design a new interface inspired by a site follows the design workflow.
 
 ## Core Model
 
@@ -36,7 +42,7 @@ Use Nexus UI Web to create or continue developing Blender add-ons with web inter
 
 - If the request continues work on an add-on already identified in this or an earlier turn, keep that target and modify only that project. For a project that already uses Nexus UI Web, read [32-continue-development.md](references/32-continue-development.md). For a project that does not, read [31-integrate-existing-addon.md](references/31-integrate-existing-addon.md) only when the requested integration is small and clearly bounded. Analyze and split a complex migration; do not implement it automatically.
 - If “my add-on,” “this add-on,” or “the current add-on” cannot be located, or multiple candidates exist, ask one consolidated question and do not create anything. If the current workspace contains exactly one clearly identifiable user Nexus add-on and the request plainly continues it, verify its identity and continue. The framework repository and official examples are never candidates.
-- Create a standalone add-on when the user explicitly asks to create one from scratch, or asks for a demo window—for example, “make a Blender demo window with this component library”—and the context does not point to an existing add-on or an official example. The user does not need to say “standalone add-on” or “test the Skill.” A style, library name, image, or “use your judgment” without any creation intent is not enough to create a new target.
+- A request to bring a website or web project into Blender implies a new standalone add-on when no existing target is indicated. The web project is the input. If the user wants to keep a previous edition and create another, choose a distinct add-on ID and directory. Also create a standalone add-on when the user explicitly asks to create one from scratch, or asks for a demo window—for example, “make a Blender demo window with this component library”—and the context does not point to an existing add-on or an official example. The user does not need to say “standalone add-on” or “test the Skill.” A style, library name, image, or “use your judgment” without any creation intent is not enough to create a new target.
 - If neither an existing target nor an intent to create one can be confirmed, ask only which add-on to modify or whether to create one. Do not write anywhere first.
 - A new add-on targets the highest launchable local Blender version meeting the current platform's minimum by default (macOS 5.0, Windows 5.0). Follow a supported version explicitly chosen by the user. Before writing, run `python3 <skill-directory>/scripts/check_target.py <absolute-new-add-on-path>` and proceed only when `ok=true`. Never overwrite an existing target through the new-add-on workflow.
 
@@ -55,7 +61,7 @@ For a static review, or when editing a specified add-on without previewing it ye
 ### 3. Narrow the Request
 
 - **Continue development:** Preserve the target project's structure, toolchain, identity, and framework version. Confirm only information that changes the feature result, entry point, or interaction flow. For a large new page, a feature spanning several workflows, or an information architecture redesign, first isolate one independently verifiable objective and ask the user to confirm it.
-- **Quick demo:** Enter this path after step 1 has established that the task creates a demo, quick preview, or interface experiment. Do not ask unrelated product questions. Default to the add-on's own Sidebar (N-panel) entry, a size driven by the content, plain HTML/JavaScript, and a local preview. Design the visual presentation together with a real Blender operation explicitly triggered by the user. Follow [11-quick-demo.md](references/11-quick-demo.md) for design, operation scope, the visual-only exception, and acceptance.
+- **Quick demo:** Enter this path after step 1 has established that the task creates a new interface demo, quick preview, or design experiment. Do not ask unrelated product questions. Default to the add-on's own Sidebar (N-panel) entry, a size driven by the content, plain HTML/JavaScript, and a local preview. Design the visual presentation together with a real Blender operation explicitly triggered by the user. Follow [11-quick-demo.md](references/11-quick-demo.md) for design, operation scope, the visual-only exception, and acceptance.
 - **Image recreation:** This is a visual mode layered onto an existing task, not a reason to create an add-on. First use step 1 to decide whether to continue the same add-on or create a standalone demo, then read [13-image-recreation.md](references/13-image-recreation.md). Receiving an image must not change the target project.
 - **Create a complete add-on from scratch:** Consolidate questions about the window entry point, purpose, size and visual style, Blender data exchange, and distribution only when the answers would materially change the result.
 - **Limited integration, troubleshooting, or packaging:** Ask only for information necessary to locate and complete the current task; do not apply the full product questionnaire.
@@ -76,6 +82,7 @@ When the user names a third-party library, that is authorization to obtain that 
 
 | Task | Read |
 |---|---|
+| Bring an existing website or web project into Blender | [14-web-migration.md](references/14-web-migration.md) |
 | Environment, framework source, runtime installation | [00-environment.md](references/00-environment.md) |
 | Frontend approach, third-party libraries, licensing | [05-frontend-options.md](references/05-frontend-options.md) |
 | Continue an existing Nexus add-on | [32-continue-development.md](references/32-continue-development.md) |
@@ -108,7 +115,7 @@ When the user names a third-party library, that is authorization to obtain that 
 
 ## Real Preview and Acceptance
 
-Run real previews only through this command:
+Use this command for a normal-user preview. Isolated installation and offline first-use acceptance are separate checks under references 40 and 14.
 
 ```bash
 python3 <skill-directory>/scripts/preview_blender.py start \
@@ -131,7 +138,7 @@ The script creates `diagnostics/` under `--workspace`, first persistently enable
 
 1. If the target Blender version is already running, stop. Do not run the command, start a second normal user instance, or treat the existing session as a substitute for the scripted preview. Ask the user to close the existing instance through Blender's interface before continuing, or leave the preview to the user.
 2. State that the add-on is persistently enabled in normal Blender and an open-window request succeeded only when the preview report has `verified=true` and `diag.json` simultaneously reports `ok=true`, `persistent_enabled=true`, and a successful operator result. If the GUI exits early, the operation times out, or diagnostics are incomplete, stop immediately and report according to reference 50. Do not substitute the launcher, manual enabling, or another window-opening route. Leave normal Blender and the window open after the preview. Only the user may close normal Blender through its interface.
-3. With reliable visual access, inspect the window directly. With reliable interaction capability, also exercise the close path, dropdowns, dialogs, overlays, and tooltips. For a toggle entry, follow reference 30 and use the same button to open, close, and open again; closing from the page does not substitute for the button's second click. At the first sign of click-through, coordinate offset, or an uncertain result, stop and hand acceptance to the user.
+3. With reliable visual access, inspect the window directly. With reliable interaction capability, also exercise the close path, dropdowns, dialogs, overlays, and tooltips. For a toggle entry, follow reference 30 and use the same button to open, close, and open again; closing from the page does not substitute for the button's second click. At the first sign of unexpected click-through, coordinate offset, or an uncertain result, stop and hand acceptance to the user.
 4. Without reliable visual or interaction capability, do not invent screenshot or click automation. Stop after persistent enablement and a successful open-window request, and explicitly leave visual and interaction acceptance to the user.
 
 Distinguish these five states precisely:
@@ -142,4 +149,4 @@ Distinguish these five states precisely:
 - Real interaction was verified, or explicitly remains for user acceptance.
 - The release package was built, validated, and installation-checked.
 
-For acceptance scope, a quick demo follows only reference 11, creation from scratch follows reference 10, continued development follows reference 32, limited integration follows reference 31, and formal delivery additionally follows reference 40. A local troubleshooting task verifies only the repaired path and its direct regression risk. Never claim the interface is complete without directly observing the window contents or receiving user confirmation. Never claim the add-on is usable or formally delivered before reaching the corresponding level.
+For a web migration, verify the original interactions under reference 14, including a migration delivered as a demo. For other tasks, a quick interface demo follows reference 11, creation from scratch follows reference 10, continued development follows reference 32, and limited integration follows reference 31. Formal delivery of any add-on also follows reference 40. A local troubleshooting task verifies only the repaired path and its direct regression risk. Never claim the interface is complete without directly observing the window contents or receiving user confirmation. Never claim the add-on is usable or formally delivered before reaching the corresponding level.

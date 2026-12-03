@@ -4,6 +4,8 @@
 
 Use this reference when the user asks you to create, recreate, or adjust a Blender add-on web interface from a reference image, screenshot, or design mockup. This is a visual mode layered onto a quick demo, a from-scratch add-on, or continued development; it is not a reason to create a new add-on. Determine the target project first according to `SKILL.md`.
 
+If the goal is to run the original website, use [14](14-web-migration.md). An attached screenshot can document the expected appearance. If it is the only source, ask for a URL or web project.
+
 ## 1. Choose a mode
 
 - **Reference design**: Borrow the style and structure, with adjustments allowed for the intended use.

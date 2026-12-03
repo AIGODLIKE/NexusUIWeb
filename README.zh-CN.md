@@ -106,7 +106,9 @@ Mac 当前采用用户手动放行方式，运行组件尚未经过 Apple 公证
 
 1. 使用支持 Skill 且能读写本地文件的 AI 工具，按该工具的方式安装**完整 Skill 目录**，保留其中的指南、脚本、模板和许可文件。
 2. 让 AI 确认已经识别此 Skill，并告诉它完整框架源码的位置。
-3. 描述你想制作的工具、界面和操作效果，让 AI 在独立的插件目录中完成开发，并在 Blender 中检查结果。
+3. 想把网站搬进 Blender，就把网址或网页工程交给 AI。可以直接打开原站，也可以把原网页装进插件。选一个常用操作在 Blender 里试；需要断网使用时，从第一次打开就断网验证。详见[网页移植指南](skill/nexus-ui-web/references/14-web-migration.md)。
+
+也可以描述新界面、提供设计参考图，或让 AI 继续修改已有插件。
 
 具体步骤见[AI 制作指南](https://nexusui.studio/articles/guide-ai-start.html?lang=zh#skill)。这条路线使用你自己的 AI 开发工具，不需要先启用 Blender 中的智能助手示例。
 

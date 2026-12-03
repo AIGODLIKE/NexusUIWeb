@@ -4,6 +4,8 @@
 
 Use this when an existing add-on has not yet integrated Nexus UI Web and the user wants to add a standalone web window or entry point, or migrate a small panel with one responsibility that can be accepted independently. For a project that already uses Nexus UI Web, go to 32. **Never copy the entire template directory over the user's files** — use the template here only as a reference and a source of parts.
 
+When the requested window hosts an existing web project, apply [14](14-web-migration.md) to that window within the integration scope below.
+
 ### Automatic integration boundary
 
 You can implement these directly: add a standalone web window or entry point, migrate a simple standalone panel, add a small amount of action/state/resource wiring to existing add-on functions, or fix a localized issue in a page, window, or communication path.
@@ -38,8 +40,8 @@ Check the user's project item by item and fill in only what is missing:
 | 3 | permissions declaration | Add `network`/`files` (needed for runtime component downloads and local installation packages) |
 | 4 | registration discipline | Add `register_provider()` as the first line of `register()`; add `unregister_provider()` after `dispose()` at the end of `unregister()` |
 | 5 | window entry point | Add a button in the user's existing panel/menu, or create an entry point, as described in 12 |
-| 6 | page directory | Build the page with the template's `web/` as a reference; list each production page file under the manifest's `[build] paths` |
-| 7 | declarations and wiring | Add the required `web.window` declaration and action/state wiring (20) |
+| 6 | page directory | For a bundled page, include its production files individually under `[build] paths`. A live-site window loads the URL directly |
+| 7 | declarations and wiring | Declare the chosen page with `web.window`. Add action/state wiring (20) only for requested Blender interactions from a trusted local page |
 
 ### 3. Legacy format: confirm migration first
 

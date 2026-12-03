@@ -57,7 +57,7 @@ const SITE_GUIDE_AI_START = {
           </li>
         </ul>
         <p>
-          第一次只做“我的场景”：一个按钮读取场景名称和物体数量。让 AI 核对
+          如果从零设计界面，可以先做“我的场景”：一个按钮读取场景名称和物体数量。让 AI 核对
           Python
           与配套材料；缺少运行组件时，通过${link(
             "runtime",
@@ -109,6 +109,13 @@ const SITE_GUIDE_AI_START = {
             >OpenAI 官方 Skill 说明</a
           >
         </p>
+      </section>
+      <section class="article-section">
+        <h2 id="migration">把已有网页搬进 Blender</h2>
+        <p>把网址或网页工程交给 AI。可以在 Blender 里直接打开原网站，也可以把原网页随插件安装。需要断网使用时，请指定一个断网也要完成的操作。</p>
+        ${code(SITE_I18N.text("直接打开原站"), SITE_I18N.text("说明"), SITE_AI_WORKFLOWS.liveSite)}
+        ${code(SITE_I18N.text("把原网页装进插件"), SITE_I18N.text("说明"), SITE_AI_WORKFLOWS.bundledSite)}
+        <p>在 Blender 窗口里完成一次原网页的操作，并核对结果。若制作本地版，还要确认哪些功能随包可用、哪些仍需要服务。下面的“我的场景”示例适合想从零设计界面的用户。</p>
       </section>
       <section class="article-section">
         <h2 id="request">复制第一个需求，做出可用的小窗口</h2>
@@ -253,7 +260,7 @@ const SITE_GUIDE_AI_START = {
       <section class="article-section">
         <h2 id="route">已有插件，按当前状态继续</h2>
         <ul class="check-list">
-          <li>从未制作插件：使用上面的第一个需求，建立独立项目。</li>
+          <li>从未制作插件：可以用已有网址或网页工程开始，也可以照“我的场景”示例做一个新窗口。</li>
           <li>
             已有插件，想加入网页：提供当前源码，说明要增加的一个窗口与必须保留的功能，参考${link(
               "integrate",
@@ -269,7 +276,7 @@ const SITE_GUIDE_AI_START = {
         <h2 id="review">检查结果，遇到问题从这里开始</h2>
         <p>
           请 Codex
-          说明实际检查了什么。第一次至少确认窗口能打开、按钮能读取真实场景、结果一致，以及关闭后能重新打开。只有截图或浏览器预览，不能证明
+          说明实际检查了什么。移植网页时，核对原网页的操作和结果。测试“我的场景”示例时，确认按钮能读取真实场景，窗口关闭后还能重开。只有截图或浏览器预览，不能证明
           Blender 联动成功。
         </p>
         <ul class="check-list">

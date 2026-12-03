@@ -1,7 +1,7 @@
 "use strict";
 
 const SITE_AI_WORKFLOWS = {
-  install: SITE_I18N.template`请帮我安装 Nexus UI Web Skill，我想用它制作漂亮的 Blender 插件界面。
+  install: SITE_I18N.template`请帮我安装 Nexus UI Web Skill，我想用它把网页搬进 Blender，也用它制作插件界面。
 请先确认你能操作本机文件并支持本地 Skill；如果不支持，请直接告诉我。
 正式源码：${SITE_PRODUCT.sourceUrl}；完整 Skill：${SITE_PRODUCT.skillUrl}。优先使用我提供的本地副本，否则从项目仓库取得完整 Skill。安装前确认目录中包含 SKILL.md、LICENSE、NOTICE.md、references、scripts、assets 和 agents 的完整内容。
 如果你是 Codex，安装到当前用户的 ~/.agents/skills/nexus-ui-web；其他工具请先核对自己的官方 Skill 安装位置。若已存在同名 Skill，请先比较并说明差异，不要直接覆盖或重复安装。
@@ -11,6 +11,8 @@ const SITE_AI_WORKFLOWS = {
 现在先检查制作环境，不要创建插件：需要 Blender ${SITE_PRODUCT.blenderMinimum} 起，支持 ${SITE_PRODUCT.platforms}。确认 Python、可用的 Nexus UI Web 配套框架和模板，以及运行组件状态。
 正式框架来源是 ${SITE_PRODUCT.sourceUrl} 中的 nexus_web/。优先检查现有副本；如缺少框架或模板，请从仓库的同一版本取得，并报告仍缺少的文件。
 请区分“文件已就绪”和“已经在 Blender 中运行成功”。`,
+  liveSite: SITE_I18N.text("把这个网址放进 Blender，点插件就打开原站。保留网页原来的样子和操作。网址：[填入网址]"),
+  bundledSite: SITE_I18N.text("把这个网页项目装进 Blender 插件，保留原来的界面和操作。我想断网也能用[填入操作]。如果这一步需要联网，先告诉我原因。项目：[填入位置或网址]"),
   first: SITE_I18N.template`请使用 Nexus UI Web Skill，帮我创建一个独立的 Blender 插件。
 先和我确认新插件保存的位置，不要改动框架或官方示例。
 界面：一个紧凑的深色窗口，中文标题“我的场景”，一个“读取场景”按钮，以及清楚的结果区域。

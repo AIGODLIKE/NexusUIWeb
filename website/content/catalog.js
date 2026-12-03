@@ -22,6 +22,7 @@ const SITE_CATALOG = {
       "skill/nexus-ui-web/assets/plugin-template/__init__.py"
     ],
     "ai": [
+      "skill/nexus-ui-web/references/14-web-migration.md",
       "skill/nexus-ui-web/references/00-environment.md",
       "skill/nexus-ui-web/references/11-quick-demo.md",
       "skill/nexus-ui-web/references/32-continue-development.md"
@@ -192,10 +193,11 @@ const SITE_CATALOG = {
       "section": "guide",
       "group": SITE_I18N.text("开始制作"),
       "title": SITE_I18N.text("让 AI 帮你制作插件"),
-      "summary": SITE_I18N.text("先确认配套材料与 AI 工具，再安装并识别 Skill；用一个小窗口完成打开、读取场景、关闭和重开。"),
+      "summary": SITE_I18N.text("安装 Skill 后，可以让 AI 把网站或网页项目搬进 Blender，也可以从一个读取场景的小窗口开始设计。"),
       "outline": [
         SITE_I18N.text("所需材料、电脑条件与 AI 工具"),
         SITE_I18N.text("Skill 的安装与识别"),
+        SITE_I18N.text("把已有网页搬进 Blender"),
         SITE_I18N.text("第一次制作的操作、完成判断与排障"),
         SITE_I18N.text("怎样描述想实现的效果"),
         SITE_I18N.text("新建与接入已有插件的不同路线"),

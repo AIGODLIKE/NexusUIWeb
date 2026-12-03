@@ -28,7 +28,7 @@
     <meta property="og:image" content="assets/share.jpg" />
     <title>Optional guide · Nexus UI Web</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <script src="locales/en.js?v=83ce6199fa0d0f51"></script>
+    <script src="locales/en.js?v=0bed4e40bd9d0bd2"></script>
     <script src="shared/i18n.js?v=f3e85c7641f3c0e3"></script>
     <script src="shared/theme.js?v=2a200db5ee334c32"></script>
     <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
@@ -42,9 +42,9 @@
       href="demos/blender/floating.css?v=215a65d338ae5591"
     />
     <script src="content/product.js?v=93beaa84370cc38c" defer></script>
-    <script src="content/ai-workflows.js?v=c41c4c7c643db6ce" defer></script>
-    <script src="pages/ai/ai.js?v=10fbc5052ee95248" defer></script>
-    <script src="content/catalog.js?v=ec7132e0b13164e4" defer></script>
+    <script src="content/ai-workflows.js?v=2ebf62f030280721" defer></script>
+    <script src="pages/ai/ai.js?v=bf569f3de8db75ad" defer></script>
+    <script src="content/catalog.js?v=cd8d6a79b82302e3" defer></script>
     <script
       src="content/generated/starter-sources.js?v=d1b2b3d679517379"
       defer
@@ -92,7 +92,7 @@
       src="content/guides/first-addon.js?v=89c934b7c6f703ab"
       defer
     ></script>
-    <script defer src="content/guides/ai-start.js?v=6f19564494a6af98"></script>
+    <script defer src="content/guides/ai-start.js?v=0e0cbee154271f23"></script>
     <script defer src="content/guides/integrate.js?v=802340cea79970df"></script>
     <script
       defer
@@ -345,18 +345,18 @@
         <div>
           <p class="eyebrow">NEXUS UI WEB · AI</p>
           <h1 id="ai-title">From your idea.<br /><em>To your own tool.</em></h1>
-          <p class="ai-lead">Build Blender add-on interfaces from ideas and reference images, one step at a time.</p>
-          <p class="ai-description">AI uses the companion Skill to write and revise code. You check the results in Blender. Start with a small window that opens, reads the scene, closes, and opens again.</p>
+          <p class="ai-lead">Run an existing web page in Blender, or design a new interface from an idea or reference image.</p>
+          <p class="ai-description">Give the AI a URL or web project to preserve the original page, then try one of your usual interactions in Blender.</p>
           <div class="buttons">
-            <a class="button primary" href="articles/guide-ai-start.html#request">Start your first add-on ↗</a>
+            <a class="button primary" href="articles/guide-ai-start.html#migration">Bring an existing web page into Blender</a>
             <a class="button" href="articles/guide-ai-start.html">Read the AI guide</a>
           </div>
           <p class="ai-subnote">An optional way to build · The same framework and public APIs</p>
         </div>
         <div class="ai-flow" aria-label="The workflow from a request to checking real results">
           <p class="ai-flow-label">IDEA → CODE → WORKING TOOL</p>
-          <div><span>01</span><h3>Describe your idea</h3><p>Describe the layout, reference images, and what each button should do.</p></div>
-          <div><span>02</span><h3>Build with AI assistance</h3><p>Use the Skill and template to write code and connect Blender functionality.</p></div>
+          <div><span>01</span><h3>Describe your idea</h3><p>Share the URL, web project or design reference and describe what you want to do.</p></div>
+          <div><span>02</span><h3>Build with AI assistance</h3><p>Bring the original page into the add-on or build the new interface you requested.</p></div>
           <div><span>03</span><h3>Check it in Blender</h3><p>Check the actual result, then give feedback to refine it.</p></div>
         </div>
       </section>
@@ -374,7 +374,7 @@
       <article class="ai-step">
         <span class="ai-number">01</span><h3>Install the complete Skill</h3><p>Give AI the installation instructions and your available materials to prepare the environment.</p>
         <button class="button" data-copy="ai-install">Copy instructions</button>
-        <details><summary>Read the full instructions</summary><pre id="ai-install">Please install the Nexus UI Web Skill for me. I want to use it to build attractive Blender add-on interfaces. First confirm that you can access local files and support local Skills. If not, tell me directly.
+        <details><summary>Read the full instructions</summary><pre id="ai-install">Please install the Nexus UI Web Skill for me. I want to use it to bring web pages into Blender and build add-on interfaces. First confirm that you can access local files and support local Skills. If not, tell me directly.
 
 Official source: https://github.com/AIGODLIKE/NexusUIWeb; complete Skill: https://github.com/AIGODLIKE/NexusUIWeb/tree/main/skill/nexus-ui-web. Use the local copy I provide, or get the complete Skill from the project repository. Before installing, check that the directory contains SKILL.md, LICENSE, NOTICE.md, and the complete references, scripts, assets, and agents directories.
 
@@ -393,16 +393,9 @@ The official framework comes from https://github.com/AIGODLIKE/NexusUIWeb under 
       </article>
 
       <article class="ai-step">
-        <span class="ai-number">03</span><h3>Build a small window</h3><p>Start with My Scene: a button that reads the scene name and object count.</p>
+        <span class="ai-number">03</span><h3>Open the live site</h3><p>Replace the URL placeholder with the site you want to use in Blender.</p>
         <button class="button" data-copy="ai-first">Copy instructions</button>
-        <details><summary>Read the full instructions</summary><pre id="ai-first">Use the Nexus UI Web Skill to create a standalone Blender add-on for me.
-Confirm where to save it first; do not modify the framework or official examples.
-Interface: a compact dark window titled My Scene, a Read Scene button, and a clear results area.
-Clicking the button should show the current Blender scene name and object count.
-For this first version, implement only opening the window, reading information, closing, and reopening it. Do not modify scene content.
-Check the environment and framework source, then build from the Skill template.
-
-Official source: https://github.com/AIGODLIKE/NexusUIWeb. Use the framework and template from the same source revision. If required files are missing, identify them and wait for them before building. If runtime components are missing, explain and ask me to confirm installation. Tell me where to open the add-on and which operations were actually checked. Do not automatically commit, push, or publish.</pre></details>
+        <details><summary>Read the full instructions</summary><pre id="ai-first">Open this site in Blender when I click the add-on. Keep its original appearance and interactions. URL: [insert URL]</pre></details>
       </article>
         </div>
         <p class="ai-subnote">Copying instructions only copies text. Your tool must perform installation and check the real result.</p>

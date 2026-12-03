@@ -3,7 +3,7 @@
 const SITE_AI_PAGE = {
   aiOnly: true,
   title: SITE_I18N.text("借助 AI，开始制作"),
-  summary: SITE_I18N.text("借助配套 Skill，从想法和参考图开始，逐步制作、检查和修改自己的 Blender 插件界面。"),
+  summary: SITE_I18N.text("用 Skill 把已有网页搬进 Blender，也可以按想法或参考图制作自己的插件界面。"),
   render({ escape, link }) {
     const prompt = (number, title, description, id, value) => SITE_I18N.template`
       <article class="ai-step">
@@ -16,18 +16,18 @@ const SITE_AI_PAGE = {
         <div>
           <p class="eyebrow">NEXUS UI WEB · AI</p>
           <h1 id="ai-title">从一个想法，<br /><em>到你的工具。</em></h1>
-          <p class="ai-lead">用想法和参考图，逐步制作 Blender 插件界面。</p>
-          <p class="ai-description">AI 按配套 Skill 编写和修改代码；你在 Blender 中检查实际效果。先从一个能打开、读取场景、关闭和重开的小窗口开始。</p>
+          <p class="ai-lead">让已有网页在 Blender 里运行，也可以从想法和参考图设计新界面。</p>
+          <p class="ai-description">提供网址或网页工程，让 AI 保留原页面，再到 Blender 里试一次你常用的操作。</p>
           <div class="buttons">
-            ${link("ai-start", SITE_I18N.text("开始第一个插件 ↗"), "request", "button primary")}
+            ${link("ai-start", SITE_I18N.text("把已有网页搬进 Blender"), "migration", "button primary")}
             ${link("ai-start", SITE_I18N.text("查看 AI 制作教程"), undefined, "button")}
           </div>
           <p class="ai-subnote">可选的开发方式 · 同一套框架与公开接口</p>
         </div>
         <div class="ai-flow" aria-label="从需求到实际检查的制作过程">
           <p class="ai-flow-label">想法 → 代码 → 实际工具</p>
-          <div><span>01</span><h3>你来描述</h3><p>说明布局、参考图和按钮的实际用途。</p></div>
-          <div><span>02</span><h3>AI 协助制作</h3><p>按 Skill 和模板编写代码，连接 Blender 功能。</p></div>
+          <div><span>01</span><h3>你来描述</h3><p>给出网址、网页工程或设计参考，说明你要完成的操作。</p></div>
+          <div><span>02</span><h3>AI 协助制作</h3><p>把原网页接入插件，或按你的要求制作新界面。</p></div>
           <div><span>03</span><h3>在 Blender 中确认</h3><p>检查真实效果，再通过反馈继续修改。</p></div>
         </div>
       </section>
@@ -43,7 +43,7 @@ const SITE_AI_PAGE = {
         <div class="ai-steps">
           ${prompt("01", SITE_I18N.text("安装完整 Skill"), SITE_I18N.text("将安装说明和已取得的材料交给 AI，先完成环境准备。"), "ai-install", SITE_AI_WORKFLOWS.install)}
           ${prompt("02", SITE_I18N.text("确认已经识别"), SITE_I18N.text("让 AI 确认能读取 Skill、框架与模板，再开始制作。"), "ai-recognize", SITE_AI_WORKFLOWS.recognize)}
-          ${prompt("03", SITE_I18N.text("做一个小窗口"), SITE_I18N.text("从“我的场景”开始，用一个按钮读取场景名称与物体数量。"), "ai-first", SITE_AI_WORKFLOWS.first)}
+          ${prompt("03", SITE_I18N.text("直接打开原站"), SITE_I18N.text("把示例中的网址换成你要在 Blender 里使用的网站。"), "ai-first", SITE_AI_WORKFLOWS.liveSite)}
         </div>
         <p class="ai-subnote">复制说明只会复制文字；安装与真实运行需要由你的工具执行和检查。</p>
       </section>
