@@ -1511,7 +1511,15 @@ const SITE_CATALOG = {
     {
       "id": "faq",
       "title": SITE_I18N.text("常见问题"),
-      "intro": SITE_I18N.text("按遇到的现象查找原因和解决步骤。")
+      "intro": SITE_I18N.text("按遇到的现象查找原因和解决步骤。"),
+      "openingQuestion": {
+        "id": "webview",
+        "title": SITE_I18N.text("Nexus UI Web 和直接在 Blender 里打开网页有什么区别？"),
+        "paragraphs": [
+          SITE_I18N.text("点网页链接，通常会打开系统浏览器；用 WebView，则可以留在 Blender 窗口里浏览和操作网页。"),
+          SITE_I18N.text("Nexus UI Web 还把网页显示、鼠标键盘操作，以及网页与 Blender 之间的通信都接好了。插件作者可以直接复用原来的网页，把精力放在工具本身。比如做一个材质库，只需告诉插件点击「应用」后该怎样给模型换材质，网页按钮怎么把这次点击传给 Blender，框架已经处理好了。")
+        ]
+      }
     }
   ]
 };

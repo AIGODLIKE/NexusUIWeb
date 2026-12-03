@@ -155,8 +155,11 @@ export function writeArticlePages(root, sourceShell, data, translate) {
   );
 
   const indexPage = {title: "Article index", summary: "Browse guides, API references, and troubleshooting by topic."};
+  const openingAnswer = ({ openingQuestion }) => openingQuestion
+    ? `<h3 id="${openingQuestion.id}">${escape(openingQuestion.title)}</h3>${openingQuestion.paragraphs.map((paragraph) => `<p>${escape(paragraph)}</p>`).join("")}`
+    : "";
   const directory = `<div class="wrap"><h1>${indexPage.title}</h1>${data.catalog.sections.map((section) =>
-    `<section id="${section.id}"><h2>${escape(section.title)}</h2><ul>${data.catalog.entries.filter((page) => page.section === section.id && !page.aiOnly).map((page) => `<li>${link(page.id)}</li>`).join("")}</ul></section>`
+    `<section id="${section.id}"><h2>${escape(section.title)}</h2>${openingAnswer(section)}<ul>${data.catalog.entries.filter((page) => page.section === section.id && !page.aiOnly).map((page) => `<li>${link(page.id)}</li>`).join("")}</ul></section>`
   ).join("")}</div>`;
   fs.writeFileSync(
     path.join(output, "index.html"),

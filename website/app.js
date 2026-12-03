@@ -130,8 +130,11 @@ document.documentElement.classList.add("site-interactive");
     if (section === "guide") {
       content += SITE_I18N.template`<section class="section">${sectionTitle(SITE_I18N.text("从你的 Web 界面开始"), SITE_I18N.template`Blender ${escape(SITE_PRODUCT.blenderMinimum)} 起 · ${escape(SITE_PRODUCT.platforms)}。复用已有页面，或从模板创建第一个窗口，再连接需要的 Blender 功能。`, "", "getting-started")}<div class="grid">${["frontend", "first-addon", "integrate"].map((id, i) => card(pages.get(id), [SITE_I18N.text("迁入现有 Web 界面"), SITE_I18N.text("从模板开始"), SITE_I18N.text("接入已有插件")][i])).join("")}</div><p class="note">开始前先${link("obtain", SITE_I18N.text("核对所需材料"))}。只使用别人做好的插件？查看${link("requirements", SITE_I18N.text("成品使用条件"), "author-tools")}。</p></section>`;
     }
-    if (section === "faq")
+    if (section === "faq") {
+      const { id, title, paragraphs } = definition.openingQuestion;
+      content += `<section class="section"><h2 id="${id}">${escape(title)}</h2>${paragraphs.map((paragraph) => `<p>${escape(paragraph)}</p>`).join("")}</section>`;
       content += SITE_I18N.template`<p class="note">如果需要报告问题，可以先${link("faq-open", SITE_I18N.text("整理排障信息"))}。</p>`;
+    }
     if (section === "api")
       content += SITE_I18N.template`<div class="grid">${["api-entry", "api-windows", "api-actions", "api-state", "api-events", "api-resources", "api-page-core", "api-page-transform"].map((id) => card(pages.get(id), SITE_I18N.text("接口参考"))).join("")}</div>`;
     for (const [groupIndex, group] of groupsFor(section).entries())
@@ -169,11 +172,16 @@ document.documentElement.classList.add("site-interactive");
     });
   }
 
+  function openingQuestionLink(section) {
+    const question = section.openingQuestion;
+    return question ? `<a href="#/${section.id}?at=${question.id}">${escape(question.title)}</a>` : "";
+  }
+
   function sitemap() {
     return SITE_I18N.template`<div class="wrap"><h1>手册目录</h1><p class="lead">按主题浏览使用指南、接口参考和常见问题。</p><div class="buttons"><a class="button" href="#/home">返回首页</a></div>${sections
       .map(
         (section) =>
-          `<section class="section">${sectionTitle(section.title, section.intro, SITE_I18N.template`<a href="#/${section.id}">进入栏目 →</a>`)}<div class="grid">${groupsFor(
+          `<section class="section">${sectionTitle(section.title, section.intro, SITE_I18N.template`<a href="#/${section.id}">进入栏目 →</a>`)}${openingQuestionLink(section)}<div class="grid">${groupsFor(
             section.id,
           )
             .map(
@@ -212,7 +220,7 @@ document.documentElement.classList.add("site-interactive");
         scrollState.set(treeSection, searchActive ? browseScroll : sidebarScroll.scrollTop);
       treeSection = nextSection;
       const definition = sections.find((item) => item.id === nextSection);
-      tree.innerHTML = `<div class="tree-label">${definition.title}</div>${groupsFor(
+      tree.innerHTML = `<div class="tree-label">${definition.title}</div>${openingQuestionLink(definition)}${groupsFor(
         nextSection,
       )
         .map((group, index) => {
