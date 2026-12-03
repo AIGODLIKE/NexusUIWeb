@@ -25,6 +25,7 @@ files = "Install the runtime and select a local runtime ZIP"
 [build]
 paths = [
   "__init__.py",
+  "_opening.py",
   "LICENSE",
   "NOTICE.md",
   "web/index.html",

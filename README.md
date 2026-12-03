@@ -106,7 +106,7 @@ The companion [Nexus UI Web Skill](skill/nexus-ui-web/) gives your AI tool an au
 
 1. Use an AI tool that supports Skills and can read and edit local files. Install the **complete Skill directory** using that tool's supported method, keeping its guides, scripts, templates and license files together.
 2. Ask the AI to confirm that it recognizes the Skill and give it the location of the complete framework source.
-3. To bring an existing site into Blender, give the AI its URL or web project. You can open the live site or bundle the original frontend. Name an interaction to try in Blender. For an offline version, check that interaction from the first launch without internet access. See the [web migration guide](skill/nexus-ui-web/references/14-web-migration.md).
+3. To bring an existing site into Blender, give the AI its URL or web project. Prefer the original frontend locally when a project is available. If you give a URL without choosing a mode, the AI should ask whether to keep the files locally or open the live site inside Blender. Name an interaction to try in Blender. For an offline version, check that interaction from the first launch without internet access. See the [web migration guide](skill/nexus-ui-web/references/14-web-migration.md).
 
 You can also describe a new interface, share a design reference, or ask the AI to extend an existing add-on.
 

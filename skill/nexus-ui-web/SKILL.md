@@ -1,6 +1,6 @@
 ---
 name: nexus-ui-web
-description: "Bring an existing website or web project into Blender as an add-on. Open the live site inside Blender or bundle its frontend locally while preserving its appearance and interactions. Also use for user add-on UI design, screenshot recreation, quick demos, continued development, scoped integration, troubleshooting, and packaging when Nexus UI Web is requested or no UI technology is specified. Choose by the requested target even inside the framework workspace. Excludes framework maintenance, traditional bpy-only UI, and tasks without a UI."
+description: "Bring an existing website or web project into Blender as an add-on. Preserve the original page. When a migration request supplies a URL without choosing a mode, ask local or live before planning. Prefer local when feasible. Also use for user add-on UI design, screenshot recreation, quick demos, continued development, scoped integration, troubleshooting, and packaging when Nexus UI Web is requested or no UI technology is specified. Choose by the requested target even inside the framework workspace. Excludes framework maintenance, traditional bpy-only UI, and tasks without a UI."
 ---
 
 # Nexus UI Web Add-on Development
@@ -17,7 +17,13 @@ Use Nexus UI Web to bring existing websites and web projects into Blender. Prese
 
 ## When the user brings a website or web project
 
-If the goal is to use the existing page in Blender, start with [web migration](references/14-web-migration.md). “Make a demo first” and a screenshot for comparison still refer to the original page. Inspect the source and name a workflow to preserve. When both delivery modes fit and the user has not chosen one, ask in their language: “Should Blender open the live site, or should the page files come with the add-on?” Follow a stated choice directly. For feasibility questions, explain what the source supports before creating anything.
+A migration keeps the **same** frontend in either mode. Online loads its URL. Local loads original page files on the user's machine and may still use online services. Rebuilding a similar game or interface is a separate design request.
+
+- **A URL with “move this website into Blender” or “tell me your plan first”:** The first decision belongs to the user. Ask one question and wait, for example: “我建议优先尝试把原网页文件装到本机。你想这样做，还是在 Blender 里直接打开原站？” That is the complete first step, including for a game or a demo. After the user chooses local, establish which original files they can supply or use and whether they intend to redistribute them. If material is missing, identify it before proposing a change of product.
+- **Recommendation:** Start with local files, including for a machine that has internet access. Recommend live by preference only with evidence that the actual page is lightweight and quick to become usable. If evidence is missing, leave local as the first choice. If an essential feature genuinely requires the live origin, explain the specific limitation and ask whether live is acceptable. Missing a published ZIP, convenience, and having internet access do not establish that limitation.
+- **Already chosen:** “Package this web project” selects local. Local describes where the frontend lives; add a disconnected-first-launch requirement only if requested. “Open the live site inside Blender” selects online. For a website entry added to an existing Nexus add-on, open the site in that add-on’s Blender window, preserving its existing entries. Open the system browser when the user requests an external link. Proceed with the selected route without asking again. For feasibility questions, explain what the source supports before creating anything.
+
+With the route known, use [web migration](references/14-web-migration.md). For a trusted local floating page, keep the starter's rounded **window** by default. Keep canvases, solid backgrounds and pointer input opaque and active **inside** it. A full-page painting surface is compatible with rounded outer corners. Preserve or adapt the outer shell when replacing the demo HTML. Keep sidebar opening feedback for local and live launches. The migration reference covers square-edge exceptions and the real click checks.
 
 Use the target rules below to decide where to put the window. A request to design a new interface inspired by a site follows the design workflow.
 

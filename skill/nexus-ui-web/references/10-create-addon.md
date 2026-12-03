@@ -50,6 +50,7 @@ The script copies only the official files allowed by the template manifest and v
 ```
 my_addon/
 ├── blender_manifest.toml
+├── _opening.py       ← sidebar startup feedback
 ├── __init__.py
 ├── LICENSE
 ├── NOTICE.md
@@ -107,7 +108,7 @@ Before delivery, check the add-on’s own manifest, identity, and entry registra
 
 ## Core integration snippet
 
-The template’s `__init__.py` is the minimal complete implementation (registration, panel, window opening, action, and teardown discipline); read it directly: `assets/plugin-template/__init__.py`. The core snippet is:
+The template’s `__init__.py` handles registration, the panel, the toggle and teardown. Its sibling `_opening.py` supplies native startup feedback and is included in the template manifest. Keep both files when adapting the starter. The excerpt below illustrates synchronous calls from scripts. When creating an add-on, adapt the template’s page declaration and keep its operator and panel together: only its sidebar button opts into deferred startup. The same button retries an unsuccessful opening.
 
 ```python
 from pathlib import Path

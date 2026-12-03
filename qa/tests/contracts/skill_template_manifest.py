@@ -24,6 +24,7 @@ TEMPLATE_MANIFEST = REPO_ROOT / "skill" / "nexus-ui-web" / "assets" / "plugin-te
 _FRAMEWORK_PATH_RE = re.compile(r'^\s*"(nexus_web/[^"]+)",?$')
 _FIXED_HEAD_ENTRIES = (
     '"__init__.py"',
+    '"_opening.py"',
     '"LICENSE"',
     '"NOTICE.md"',
     '"web/index.html"',
