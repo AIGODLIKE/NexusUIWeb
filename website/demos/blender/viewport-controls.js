@@ -44,6 +44,9 @@ const SITE_VIEWPORT_CONTROLS = {
       }),
     );
     let orbit = null;
+    function ownsPointer(event) {
+      return orbit && event.pointerId === orbit.pointerId;
+    }
     function endGesture(cancel = false) {
       if (!orbit) return;
       if (cancel) {
@@ -84,6 +87,7 @@ const SITE_VIEWPORT_CONTROLS = {
         action,
         button: e.button,
         pointerId: e.pointerId,
+        pointerType: e.pointerType,
         x: e.clientX,
         y: e.clientY,
         yaw: renderer.camera.yaw,
@@ -102,7 +106,7 @@ const SITE_VIEWPORT_CONTROLS = {
             : "grabbing";
     });
     on(canvas, "pointermove", (e) => {
-      if (!orbit) return;
+      if (!ownsPointer(e)) return;
       const dx = e.clientX - orbit.x,
         dy = e.clientY - orbit.y;
       if (Math.hypot(dx, dy) > 4) orbit.moved = true;
@@ -164,7 +168,7 @@ const SITE_VIEWPORT_CONTROLS = {
       draw();
     });
     on(canvas, "pointerup", (e) => {
-      if (!orbit || e.button !== orbit.button) return;
+      if (!ownsPointer(e) || e.button !== orbit.button) return;
       if (orbit.action === "select" && !orbit.moved && getMode() === "scene") {
         const r = canvas.getBoundingClientRect(),
           id = renderer.pick(
@@ -179,18 +183,22 @@ const SITE_VIEWPORT_CONTROLS = {
       }
       endGesture();
     });
-    on(canvas, "pointercancel", () => endGesture(true));
-    on(canvas, "lostpointercapture", () => endGesture());
+    on(canvas, "pointercancel", (e) => {
+      if (ownsPointer(e)) endGesture(true);
+    });
+    on(canvas, "lostpointercapture", (e) => {
+      if (ownsPointer(e)) endGesture();
+    });
     on(canvas, "contextmenu", (e) => {
       e.preventDefault();
-      endGesture(true);
+      if (ownsPointer(e) || (e.pointerId == null && orbit?.pointerType === "mouse")) endGesture(true);
     });
     on(canvas, "auxclick", (e) => {
       if (e.button === 1) e.preventDefault();
     });
     on(canvas, "mousedown", (e) => {
       if (e.button === 1) e.preventDefault();
-      if (e.button === 2) endGesture(true);
+      if (e.button === 2 && orbit?.pointerType === "mouse") endGesture(true);
     });
     on(window, "blur", () => endGesture(true));
     q(".lab-workspace").addEventListener(
