@@ -43,8 +43,8 @@
     let sourceRequest = null;
     let appliedSourceRefKey = '';
     let hdrRequest = null;
-    let lastLoadedMeshRefKey = '';
-    let lastLoadedMeshPromise = null;
+    let meshRevision = -1;
+    let meshRequest = null;
     let lastSourceGuard = null;
 
     function text(value, fallback) {
@@ -257,72 +257,68 @@
 
     function renderMesh(snapshot) {
         if (snapshot.error) {
-            console.warn('Texture Studio mesh state failed:', errorCode(snapshot.error));
+            if (meshRequest) meshRequest.supersede();
+            meshRequest = null;
+            resetMeshPreviewIfBlender();
             reportBridge(t('bridge.meshStateFailed', { code: errorCode(snapshot.error) }, `Mesh state read failed: ${errorCode(snapshot.error)}`), 'error');
-            lastLoadedMeshRefKey = '';
-            lastLoadedMeshPromise = null;
-            resetMeshPreviewIfBlender();
-            return;
+        } else if (!snapshot.loading && snapshot.item) {
+            loadMeshItem(snapshot.item).catch((error) => {
+                console.warn('Texture Studio mesh load failed:', errorCode(error));
+            });
         }
-        if (snapshot.loading || !snapshot.item) {
-            return;
-        }
-        const item = snapshot.item;
-        if (!canUseMesh(item)) {
-            lastLoadedMeshRefKey = '';
-            lastLoadedMeshPromise = null;
-            resetMeshPreviewIfBlender();
-            if (item && item.reason && item.status !== 'empty') {
-                reportBridge(t('bridge.meshUnavailable', { reason: item.reason }, `Mesh unavailable: ${item.reason}`), 'error');
-            }
-            return;
-        }
-        loadMeshItem(item).catch((error) => {
-            console.warn('Texture Studio mesh load failed:', errorCode(error));
-        });
+    }
+
+    function isCurrentMesh(item) {
+        return !!item && !!meshRequest && item.revision === meshRevision;
+    }
+
+    function meshFailure(error, isCurrent) {
+        const failure = new Error(error?.message || errorCode(error), { cause: error });
+        failure.code = error?.code;
+        failure.isCurrentMesh = isCurrent;
+        return failure;
     }
 
     function loadMeshItem(item) {
-        if (!canUseMesh(item)) {
-            const error = new Error(text(item && item.reason, t('bridge.meshFallback', {}, 'The active object cannot be used as a preview mesh.')));
-            error.code = text(item && item.status, 'mesh_unavailable');
-            return Promise.reject(error);
+        if (!item || !Number.isSafeInteger(item.revision) || item.revision < meshRevision) {
+            return Promise.resolve(null);
         }
-        if (!webuiRef || !webuiRef.resource || typeof webuiRef.resource.arrayBuffer !== 'function') {
-            return Promise.reject(bridgeUnavailableError());
-        }
-        const refKey = resourceKey(item.resourceRef);
-        if (!refKey) {
-            const error = new Error(t('bridge.meshRefInvalid', {}, 'The mesh resource reference is invalid.'));
-            error.code = 'mesh_ref_invalid';
-            return Promise.reject(error);
-        }
-        if (refKey === lastLoadedMeshRefKey) {
-            return lastLoadedMeshPromise || Promise.resolve(item);
-        }
-        lastLoadedMeshRefKey = refKey;
-        reportBridge(t('bridge.readingMesh', { name: text(item.objectName, item.id), bytes: text(item.byteLength, '?') }, `Reading mesh: ${text(item.objectName, item.id)}, ${text(item.byteLength, '?')} bytes`));
-        const meshLoadPromise = Promise.all([waitForApp(), webuiRef.resource.arrayBuffer(item.resourceRef)]).then(([app, buffer]) => {
-            if (typeof app.handleMeshBuffer !== 'function') {
-                throw new Error('Texture Studio mesh importer is not ready.');
-            }
-            return app.handleMeshBuffer(item.resourceRef, buffer, item);
-        }).then(() => {
-            reportBridge('');
-            return item;
-        }).catch((error) => {
-            if (lastLoadedMeshRefKey === refKey) {
-                lastLoadedMeshRefKey = '';
-            }
+        if (isCurrentMesh(item) && meshRequest.promise) return meshRequest.promise;
+        if (meshRequest) meshRequest.supersede();
+        meshRevision = item.revision;
+        const request = {};
+        const superseded = new Promise((resolve) => { request.supersede = () => resolve(null); });
+        meshRequest = request;
+        const isCurrent = () => meshRequest === request;
+        request.promise = Promise.race([superseded, applyMeshItem(item, isCurrent)]).catch((error) => {
+            if (!isCurrent()) return null;
+            request.promise = null;
+            resetMeshPreviewIfBlender();
             reportBridge(t('bridge.meshReadFailed', { code: errorCode(error) }, `Mesh read failed: ${errorCode(error)}`), 'error');
-            throw error;
-        }).finally(() => {
-            if (lastLoadedMeshPromise === meshLoadPromise) {
-                lastLoadedMeshPromise = null;
-            }
+            throw meshFailure(error, isCurrent);
         });
-        lastLoadedMeshPromise = meshLoadPromise;
-        return meshLoadPromise;
+        return request.promise;
+    }
+
+    async function applyMeshItem(item, isCurrent) {
+        if (!canUseMesh(item)) {
+            resetMeshPreviewIfBlender();
+            if (item.reason && item.status !== 'empty') {
+                reportBridge(t('bridge.meshUnavailable', { reason: item.reason }, `Mesh unavailable: ${item.reason}`), 'error');
+            }
+            return item;
+        }
+        if (!webuiRef || typeof webuiRef.resource?.arrayBuffer !== 'function') throw bridgeUnavailableError();
+        if (!resourceKey(item.resourceRef)) {
+            throw new Error(t('bridge.meshRefInvalid', {}, 'The mesh resource reference is invalid.'));
+        }
+        reportBridge(t('bridge.readingMesh', { name: text(item.objectName, item.id), bytes: text(item.byteLength, '?') }, `Reading mesh: ${text(item.objectName, item.id)}, ${text(item.byteLength, '?')} bytes`));
+        const [app, buffer] = await Promise.all([waitForApp(), webuiRef.resource.arrayBuffer(item.resourceRef)]);
+        if (!isCurrent()) return null;
+        await app.handleMeshBuffer(item.resourceRef, buffer, item, isCurrent);
+        if (!isCurrent()) return null;
+        reportBridge('');
+        return item;
     }
 
     function resetMeshPreviewIfBlender() {
@@ -425,9 +421,15 @@
             return Promise.reject(bridgeUnavailableError());
         }
         const payload = Number.isInteger(maxTriangles) && maxTriangles > 0 ? { maxTriangles } : {};
-        return webuiRef.action.call(PUBLISH_MESH_ACTION, payload)
-            .then(normalizeItem)
-            .then(loadMeshItem);
+        const previous = meshRequest;
+        return webuiRef.action.call(PUBLISH_MESH_ACTION, payload).then(
+            (result) => loadMeshItem(normalizeItem(result)),
+            (error) => {
+                const isCurrent = () => meshRequest === previous;
+                if (!isCurrent()) return null;
+                throw meshFailure(error, isCurrent);
+            }
+        );
     }
 
     function requestAnimationRedrawLease(lease) {
@@ -452,6 +454,7 @@
         requestClose,
         requestAnimationRedrawLease,
         publishMesh,
+        isCurrentMesh,
         saveMap
     });
 

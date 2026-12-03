@@ -313,12 +313,14 @@ class PBRGenApp {
         return renderer.loadHDRBuffer(buffer, label || 'Resource Bridge HDR', options);
     }
 
-    async handleMeshBuffer(resourceRef, buffer, item) {
+    async handleMeshBuffer(resourceRef, buffer, item, isCurrent) {
         const renderer = await this.waitForRenderer();
+        if (!isCurrent()) return;
         if (typeof renderer.loadMeshBuffer !== 'function') {
             throw new Error('Renderer mesh buffer loader is not ready.');
         }
-        return renderer.loadMeshBuffer(resourceRef, buffer, item);
+        renderer.loadMeshBuffer(resourceRef, buffer, item);
+        this.setMeshSelection('blender', { updateRenderer: false });
     }
 
     setupEventListeners() {
@@ -934,10 +936,12 @@ class PBRGenApp {
         Utils.showLoading(true, this.t('mesh_loading'));
         try {
             const item = await bridge.publishMesh();
-            const name = item && item.objectName ? `：${item.objectName}` : '';
-            this.setMeshSelection('blender', { updateRenderer: false });
+            if (!bridge.isCurrentMesh(item)) return;
+            if (item.status !== 'ready') throw new Error(item.reason || this.t('mesh_fail'));
+            const name = item.objectName ? `：${item.objectName}` : '';
             Utils.showToast(`${this.t('mesh_success')}${name}`, 'success');
         } catch (err) {
+            if (err?.isCurrentMesh && !err.isCurrentMesh()) return;
             console.error('Failed to load active Blender mesh:', err);
             Utils.showToast(`${this.t('mesh_fail')}：${this.rendererErrorMessage(err)}`, 'error');
         } finally {
