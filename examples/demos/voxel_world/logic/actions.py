@@ -20,7 +20,7 @@ _WORLD_KEY: Final = "nexus_web_generated_worlds"
 _REGISTRY_KEYS: Final = (_OBJECTS_KEY, _MESHES_KEY, _LIGHTS_KEY, _MATERIALS_KEY, _IMAGES_KEY, _WORLD_KEY)
 _COLLECTION_KEY: Final = "nexus_web_generated_collection"
 _TILE_EDGE: Final = 32
-_ROOT_SCALE: Final = 0.1
+BLOCK_SCALE: Final = 0.1
 _ROOT_NAME: Final = "Voxel World Root"
 _COLLECTION_NAME: Final = "Voxel World"
 
@@ -71,16 +71,23 @@ class PreviewSettings:
 scene_preview = PreviewSettings()
 
 
-def last_world() -> dict[str, object] | None:
-    """Return the world whose complete scene construction has finished."""
+def last_terrain() -> tuple[dict[str, object], object] | None:
+    """Return the finished world and its registered root in the current scene."""
 
     bpy = _blender.load_bpy_module()
     if _world is None or bpy is None:
         return None
     scene = bpy.context.scene
-    if _terrain_target(scene, _editable_collection(bpy, scene)) != _world_target:
+    collection = _editable_collection(bpy, scene)
+    if collection is None or _terrain_target(scene, collection) != _world_target:
         return None
-    return _world
+    root = collection.get(_OBJECTS_KEY, {}).get("root")
+    return None if root is None else (_world, root)
+
+
+def last_world() -> dict[str, object] | None:
+    terrain = last_terrain()
+    return terrain[0] if terrain is not None else None
 
 
 def excavated_cells() -> frozenset[tuple[int, int, int]]:
@@ -377,7 +384,7 @@ def _material_for_texture(bpy: object, collection: object, key: str, image: obje
 def _new_root(bpy: object, collection: object) -> object:
     root = bpy.data.objects.new(_ROOT_NAME, None)
     root.empty_display_type = "CUBE"
-    root.scale = (_ROOT_SCALE, _ROOT_SCALE, _ROOT_SCALE)
+    root.scale = (BLOCK_SCALE, BLOCK_SCALE, BLOCK_SCALE)
     _tag(root, "root")
     _register_object(collection, root, "root")
     return root

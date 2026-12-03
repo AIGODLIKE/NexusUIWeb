@@ -48,7 +48,6 @@ _WARP_ECHO_TOLERANCE = 1.5  # px around the warp target that count as echoes
 _VIEW_DISTANCE = 0.05
 _EXIT_VIEW_DISTANCE = 6.0  # comfortable orbit pivot restored on exit
 _CLIP_START = 0.01
-_ROOT_SCALE = 0.1
 _EXCAVATE_INTERVAL_SECONDS = 0.31
 _ROAM_EXPOSURE_OFFSET = -0.28
 
@@ -95,13 +94,14 @@ def schedule_enter() -> dict[str, object]:
             "phase": phase,
             "status": f"already_{phase}",
         }
-    source = _actions.last_world()
-    if source is None:
+    terrain = _actions.last_terrain()
+    if terrain is None:
         return {"phase": _PHASE_IDLE, "status": "no_world"}
     if _actions.build_in_progress():
         # Tiles only become individually rebuildable once the stream placed
         # them all; digging mid-growth would leave stale visuals behind.
         return {"phase": _PHASE_IDLE, "status": "building"}
+    source, root = terrain
     world = TerrainCollision.from_world(source)
     world.removed_cells.update(_actions.excavated_cells())
     player = RoverState(feet=physics.locate_spawn(world))
@@ -116,6 +116,7 @@ def schedule_enter() -> dict[str, object]:
     _session = {
         "world": world,
         "source": source,
+        "root": root,
         "player": player,
         "phase": _PHASE_ENTERING,
     }
@@ -558,7 +559,7 @@ def _restore_view(op: _WalkOperatorState, session: dict[str, object] | None) -> 
             # pivot forward so regular navigation feels normal afterwards.
             world = cast(TerrainCollision, session["world"])
             player = cast(RoverState, session["player"])
-            world_x, world_y, world_z = _eye_world(world, player)
+            world_x, world_y, world_z = _eye_world(world, player, session["root"])
             forward_x, forward_y, forward_z = _forward_vector(player.yaw, player.pitch)
             region_3d.view_location = (
                 world_x + forward_x * _EXIT_VIEW_DISTANCE,
@@ -697,7 +698,7 @@ def _apply_camera(op: _WalkOperatorState, session: dict[str, object]) -> None:
         return
     world = cast(TerrainCollision, session["world"])
     player = cast(RoverState, session["player"])
-    world_x, world_y, world_z = _eye_world(world, player)
+    world_x, world_y, world_z = _eye_world(world, player, session["root"])
     forward_x, forward_y, forward_z = _forward_vector(player.yaw, player.pitch)
     region_3d.view_rotation = _view_quaternion(player.yaw, player.pitch)
     region_3d.view_location = (
@@ -708,15 +709,16 @@ def _apply_camera(op: _WalkOperatorState, session: dict[str, object]) -> None:
     region_3d.view_distance = _VIEW_DISTANCE
 
 
-def _eye_world(world: TerrainCollision, player: RoverState) -> tuple[float, float, float]:
+def _eye_world(world: TerrainCollision, player: RoverState, root: object) -> tuple[float, float, float]:
     """Block-space eye position mapped into Blender world axes."""
 
     half = world.size / 2.0
     eye_x, eye_y, eye_z = physics.eye_point(player)
+    origin = root.matrix_world.translation
     return (
-        (eye_x - half) * _ROOT_SCALE,
-        (eye_z - half) * _ROOT_SCALE,
-        eye_y * _ROOT_SCALE,
+        origin.x + (eye_x - half) * _actions.BLOCK_SCALE,
+        origin.y + (eye_z - half) * _actions.BLOCK_SCALE,
+        origin.z + eye_y * _actions.BLOCK_SCALE,
     )
 
 
