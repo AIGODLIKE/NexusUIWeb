@@ -137,15 +137,18 @@ def _emit(result: _CliResult, *, json_mode: bool) -> int:
 
 
 def _confirm(args: argparse.Namespace, manifest_url: str | None) -> bool:
-    if args.online:
-        sys.stdout.write(
-            f"将下载并安装 Nexus UI Web 运行组件 / Download and install the Nexus UI Web runtime:\n  {manifest_url}\n"
-        )
-    else:
-        sys.stdout.write(f"将安装本地运行组件包 / Install the local runtime package:\n  {args.zip_path}\n")
+    stream = sys.stderr if args.json else sys.stdout
     try:
-        answer = input("继续？/ Continue? [y/N] ")
-    except EOFError:
+        if args.online:
+            stream.write(
+                f"将下载并安装 Nexus UI Web 运行组件 / Download and install the Nexus UI Web runtime:\n  {manifest_url}\n"
+            )
+        else:
+            stream.write(f"将安装本地运行组件包 / Install the local runtime package:\n  {args.zip_path}\n")
+        stream.write("继续？/ Continue? [y/N] ")
+        stream.flush()
+        answer = input()
+    except (EOFError, KeyboardInterrupt):
         return False
     return answer.strip().lower() in {"y", "yes"}
 
@@ -271,8 +274,8 @@ def _plan_install(args: argparse.Namespace) -> _InstallPlan | _CliResult:
         zip_path = Path(args.zip_path)
         if not zip_path.is_absolute():
             return _CliResult(False, "usage", EXIT_USAGE, "--zip 需要一个已存在 ZIP 文件的绝对路径。")
-    identity = current_compatibility_identity()
     try:
+        identity = current_compatibility_identity()
         layout = public_runtime_layout(identity.platform, identity.arch)
     except PublicRuntimeInstallError as exc:
         return _CliResult(

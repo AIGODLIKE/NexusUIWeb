@@ -13,7 +13,7 @@ import pytest
 from nexus_web.runtime.availability.package import public_runtime
 from nexus_web.runtime.availability.package.macos_identity import expected_macos_runtime_identity
 from nexus_web.runtime.availability.package.usage import acquire_runtime_package_usage
-from nexus_web.runtime_downloader import cli, worker
+from nexus_web.runtime_downloader import cli, platform_identity, worker
 from nexus_web.runtime_downloader.model import RuntimeCompatibilityIdentity
 from qa.tests.runtime._runtime_fixtures import (
     _isolated_public_runtime_layout,
@@ -79,13 +79,9 @@ def skip_codesign(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("nexus_web.runtime_downloader.install._published_package_hook", _skip_published_hook)
 
 
-def _decline(prompt: object) -> str:
-    return "n"
-
-
 def _run_json(capsys: pytest.CaptureFixture[str], argv: list[str]) -> tuple[int, dict[str, object]]:
     exit_code = cli.main(argv, launcher=_ThreadWorkerLauncher())
-    payload = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    payload = json.loads(capsys.readouterr().out)
     return exit_code, payload
 
 
@@ -98,7 +94,9 @@ def test_cli_rejects_invalid_usage() -> None:
     )
 
 
+@pytest.mark.parametrize("assume_yes", [False, True])
 def test_cli_local_zip_install_success(
+    assume_yes: bool,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -107,7 +105,11 @@ def test_cli_local_zip_install_success(
     layout = _isolated_public_runtime_layout(monkeypatch, tmp_path)
     zip_path = _macos_zip(tmp_path)
 
-    exit_code, payload = _run_json(capsys, ["install", "--zip", str(zip_path), "--json", "--yes"])
+    monkeypatch.setattr("builtins.input", lambda: "y")
+    argv = ["install", "--zip", str(zip_path), "--json"]
+    if assume_yes:
+        argv.append("--yes")
+    exit_code, payload = _run_json(capsys, argv)
 
     assert exit_code == cli.EXIT_OK
     assert payload["ok"] is True
@@ -183,20 +185,40 @@ def test_cli_network_failure_is_clean(
     assert not layout.current_pointer_path.is_file()
 
 
+@pytest.mark.parametrize("answer", ["n", EOFError, KeyboardInterrupt])
 def test_cli_declined_confirmation_installs_nothing(
+    answer: str | type[BaseException],
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     _isolated_public_runtime_layout(monkeypatch, tmp_path)
     zip_path = _macos_zip(tmp_path)
-    monkeypatch.setattr("builtins.input", _decline)
+
+    def respond() -> str:
+        if isinstance(answer, str):
+            return answer
+        raise answer
+
+    monkeypatch.setattr("builtins.input", respond)
 
     exit_code = cli.main(["install", "--zip", str(zip_path), "--json"], launcher=_ThreadWorkerLauncher())
-    payload = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    payload = json.loads(capsys.readouterr().out)
 
-    assert exit_code == 1
+    assert exit_code == cli.EXIT_CANCELLED
     assert payload["code"] == "cancelled"
+    assert not (tmp_path / "data").exists()
+
+
+def test_cli_unsupported_platform_has_structured_result(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _isolated_public_runtime_layout(monkeypatch, tmp_path)
+    monkeypatch.setattr(cli, "current_compatibility_identity", platform_identity.current_compatibility_identity)
+    monkeypatch.setattr(platform_identity, "current_native_bridge_platform", lambda: None)
+    exit_code, payload = _run_json(capsys, ["install", "--online", "--yes", "--json"])
+    assert (exit_code, payload["code"]) == (cli.EXIT_INSTALL_FAILED, "install_failed")
+    assert not (tmp_path / "data").exists()
 
 
 def _module_install(
@@ -255,8 +277,8 @@ def test_cli_module_storage_failure(tmp_path: Path, fault: str, missing_zip: boo
 @pytest.mark.parametrize("confirmed", [True, False], ids=["invalid_zip", "cancelled"])
 def test_cli_module_normal_storage_controls(tmp_path: Path, confirmed: bool) -> None:
     result = _module_install(tmp_path, confirmed=confirmed)
-    assert result.stderr == ""
-    payload = json.loads(result.stdout[result.stdout.index("{") :])
+    assert ("Continue?" in result.stderr) is (not confirmed)
+    payload = json.loads(result.stdout)
     assert result.returncode == (cli.EXIT_INVALID_PACKAGE if confirmed else cli.EXIT_CANCELLED)
     assert payload["code"] == ("invalid_package" if confirmed else "cancelled")
     if confirmed:

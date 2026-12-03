@@ -8,6 +8,7 @@ from ..cef.version_config import MACOS_CEF_PLATFORM_KEY, WINDOWS_CEF_PLATFORM_KE
 from ..contracts.availability import WebRuntimePackageInfo
 from ..native.platforms import current_native_bridge_platform
 from ..runtime.availability.checks.preflight import check_runtime_package_for_runtime
+from ..runtime.availability.package.install_model import PublicRuntimeInstallError
 from ..runtime.availability.package.metadata import CURRENT_WEB_PROTOCOL
 from .model import RuntimeCompatibilityIdentity
 
@@ -15,7 +16,7 @@ from .model import RuntimeCompatibilityIdentity
 def current_compatibility_identity() -> RuntimeCompatibilityIdentity:
     layout = current_native_bridge_platform()
     if layout is None:
-        raise RuntimeError("Nexus UI Web is not available on this platform.")
+        raise PublicRuntimeInstallError("Nexus UI Web is not available on this platform.")
     platform_key = MACOS_CEF_PLATFORM_KEY if layout.platform_name == "macos" else WINDOWS_CEF_PLATFORM_KEY
     cef_config = load_cef_build_config(platform_key)
     return RuntimeCompatibilityIdentity(
