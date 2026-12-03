@@ -22,7 +22,7 @@ from ..runtime.availability.package.public_runtime import read_current_pointer
 from .compatible_update import compatible_update_pending
 from .controller_contracts import RuntimeServiceGateway
 from .job_runtime import WorkerHandle, WorkerLauncher
-from .model import RuntimeArtifactTarget, RuntimeCompatibilityIdentity, generate_job_id
+from .model import ErrorCode, RuntimeArtifactTarget, RuntimeCompatibilityIdentity, generate_job_id
 from .transfer import source_key_for_manifest_url
 from .update_check import (
     UpdateCheckRequest,
@@ -61,6 +61,7 @@ class UpdateCoordinator:
         self._dismissed_keys: set[tuple[RuntimeCompatibilityIdentity, str]] = set()
         self._target: RuntimeArtifactTarget | None = None
         self._target_key: tuple[RuntimeCompatibilityIdentity, str] | None = None
+        self._show_start_error = False
         self.version_unknown = False
         self.current_version: str | None = None
 
@@ -75,9 +76,28 @@ class UpdateCoordinator:
     def target_matches_manifest(self, manifest_url: str) -> bool:
         return self._target_key == (self._identity, source_key_for_manifest_url(manifest_url))
 
+    def _start_blocker(self, manifest_url: str | None) -> tuple[ErrorCode | None, bool]:
+        online = self._services.online_state()
+        if not online.allowed:
+            return ErrorCode.OFFLINE, online.override_forced
+        if manifest_url is None or not self.target_matches_manifest(manifest_url):
+            return ErrorCode.NO_PACKAGE, False
+        return None, False
+
+    def check_start(self, manifest_url: str | None) -> ErrorCode | None:
+        error, _forced = self._start_blocker(manifest_url)
+        self._show_start_error = error is not None
+        return error
+
+    def offer_feedback(self) -> tuple[ErrorCode | None, bool]:
+        if self._show_start_error:
+            return self._start_blocker(self._services.manifest_url())
+        return None, False
+
     def clear_offer(self) -> None:
         self._target = None
         self._target_key = None
+        self._show_start_error = False
         self.version_unknown = False
 
     def dismiss(self) -> None:
@@ -97,9 +117,18 @@ class UpdateCoordinator:
             self._checked_keys.discard((identity, source_key_for_manifest_url(manifest_url)))
         self.start_if_ready(binding_observed=binding_observed, active_job_id=active_job_id)
 
+    def _retire_changed_offer(self) -> None:
+        if not self._show_start_error:
+            return
+        current_url = self._services.manifest_url()
+        if current_url and not self.target_matches_manifest(current_url) and self._services.online_state().allowed:
+            self.clear_offer()
+            self._checked_keys.discard((self._identity, source_key_for_manifest_url(current_url)))
+
     def pump(self, *, binding_observed: bool, active_job_id: str | None) -> bool:
         handle = self._check_handle
         if handle is None:
+            self._retire_changed_offer()
             return self.start_if_ready(binding_observed=binding_observed, active_job_id=active_job_id)
         if handle.poll() is None:
             return False
@@ -250,6 +279,7 @@ class UpdateCoordinator:
         key: tuple[RuntimeCompatibilityIdentity, str],
         version_unknown: bool,
     ) -> bool:
+        self.clear_offer()
         self._target = target
         self._target_key = key
         self.version_unknown = version_unknown

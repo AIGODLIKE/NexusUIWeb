@@ -225,6 +225,14 @@ def _status_copy(state: PanelState, *, chinese: bool) -> str:
 
 
 def _error_copy_key(state: PanelState) -> str | None:
+    if state.status is TaskStatus.UPDATE_AVAILABLE:
+        if state.error_code is ErrorCode.OFFLINE:
+            return "update_offline_forced" if state.offline_override else "offline"
+        return "update_source_unavailable" if state.error_code is ErrorCode.NO_PACKAGE else None
+    return _install_error_copy_key(state)
+
+
+def _install_error_copy_key(state: PanelState) -> str | None:
     if state.error_code is None or state.status not in (TaskStatus.ERROR, TaskStatus.PROMPT):
         return None
     if state.error_code is ErrorCode.OFFLINE and state.offline_override:
@@ -359,7 +367,7 @@ def _format_bytes(value: int) -> str:
 
 
 def _accent_color(state: PanelState) -> Color:
-    if state.error_code is not None and state.status in (TaskStatus.ERROR, TaskStatus.PROMPT):
+    if _error_copy_key(state) is not None:
         return COLOR_ERROR
     if state.status is TaskStatus.DONE:
         return COLOR_SUCCESS

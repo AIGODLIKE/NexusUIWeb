@@ -11,6 +11,14 @@ _COPY: Final = {
         "运行组件有新版本。",
         "A runtime update is available.",
     ),
+    "update_offline_forced": (
+        "Blender 启动时已强制离线。请以联网模式重启后再更新。",
+        "Blender was started offline. Restart with online access to update.",
+    ),
+    "update_source_unavailable": (
+        "此更新的下载来源已变更或不可用。",
+        "The download source for this update changed or is unavailable.",
+    ),
     "install_available": (
         "可安装下载服务提供的兼容组件。",
         "A compatible runtime is available.",

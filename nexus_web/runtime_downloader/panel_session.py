@@ -16,6 +16,7 @@ from .panel import PanelModel, PanelState, build_panel_model, panel_contains, pa
 
 if TYPE_CHECKING:
     from .controller import DownloaderController
+    from .model import RuntimeArtifactTarget
 
 
 class PanelSession:
@@ -34,6 +35,7 @@ class PanelSession:
         self._panel_area: tuple[int, int] | None = None
         self._visible = True
         self._pressed_button: str | None = None
+        self._pressed_update_target: RuntimeArtifactTarget | None = None
         self._hovered_button: str | None = None
         self._eta_samples: list[tuple[float, int]] = []
 
@@ -60,6 +62,7 @@ class PanelSession:
 
         self._panel_area = None
         self._pressed_button = None
+        self._pressed_update_target = None
         self._hovered_button = None
 
     def refresh_for_bindings(self) -> None:
@@ -179,17 +182,18 @@ class PanelSession:
 
     def _update_state(self, size_bytes: int) -> PanelState:
         assert self._panel_area is not None
+        error, forced_offline = self._host._updates.offer_feedback()
         return PanelState(
             status=TaskStatus.UPDATE_AVAILABLE,
             stage=WorkStage.NONE,
-            error_code=None,
+            error_code=error,
             error_message=None,
             source=None,
             downloaded_bytes=0,
             total_bytes=size_bytes,
             speed_bytes_per_second=0.0,
             eta_seconds=None,
-            offline_override=False,
+            offline_override=forced_offline,
             download_cache_present=False,
             visible=self._visible,
             window_pointer=self._panel_area[0],
@@ -272,13 +276,17 @@ class PanelSession:
             self._record_pointer_press(model, x=x, y=y, kind=kind)
             return PanelEventResult(consumed=True)
         if kind == "release":
-            button = panel_hit_button(model, x, y)
-            pressed = self._pressed_button
-            self._pressed_button = None
-            if pressed is not None and pressed == button and button is not None:
-                return self._release_action(button, view)
-            return PanelEventResult(consumed=True)
+            return self._release_pressed(panel_hit_button(model, x, y), view)
         return PanelEventResult(consumed=kind == "wheel")
+
+    def _release_pressed(self, button: str | None, view: PanelState) -> PanelEventResult:
+        pressed, self._pressed_button = self._pressed_button, None
+        target, self._pressed_update_target = self._pressed_update_target, None
+        if button is None or pressed != button:
+            return PanelEventResult(consumed=True)
+        if button == "update_action" and target is not self._host.update_target:
+            return PanelEventResult(consumed=True)
+        return self._release_action(button, view)
 
     def _release_action(self, button: str, view: PanelState) -> PanelEventResult:
         if button == "open_location_action":
@@ -293,6 +301,7 @@ class PanelSession:
 
     def _record_pointer_press(self, model: PanelModel, *, x: float, y: float, kind: str) -> None:
         self._pressed_button = panel_hit_button(model, x, y) if kind == "press" else None
+        self._pressed_update_target = self._host.update_target if self._pressed_button == "update_action" else None
 
     def _activate(self, key: str) -> bool:
         """Execute one confirmed button click and report whether to open the ZIP picker."""

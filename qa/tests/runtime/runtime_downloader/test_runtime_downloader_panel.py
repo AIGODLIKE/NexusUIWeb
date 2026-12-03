@@ -47,6 +47,8 @@ _COPY_KEYS = (
     "title",
     "prompt",
     "update_available",
+    "update_offline_forced",
+    "update_source_unavailable",
     "install_available",
     "current_version",
     "target_version",

@@ -32,7 +32,9 @@ from nexus_web.runtime_downloader.compatible_update import (
 )
 from nexus_web.runtime_downloader.install import InstallHooks, run_install_stage
 from nexus_web.runtime_downloader.package import PackageArtifactInput, prepare_runtime_package
+from nexus_web.runtime_downloader.panel import PanelModel, build_panel_model
 from nexus_web.runtime_downloader.prepared_package import PackageError, PackageHooks, PreparedRuntimePackage
+from nexus_web.runtime_downloader.transfer import runtime_artifact_target, source_key_for_manifest_url
 from nexus_web.runtime_downloader.update_check import (
     UpdateCheckResult,
     make_check_request,
@@ -319,6 +321,113 @@ def test_manifest_check_offers_locked_target_without_downloading(
     assert len(launcher.handles) == 1
     controller.dismiss_compatible_update()
     assert controller.update_target is None
+
+
+@pytest.mark.parametrize("forced", [False, True])
+def test_update_card_retries_the_displayed_target_after_offline_click(tmp_path: Path, forced: bool) -> None:
+    services = _FakeServices()
+    services.runtime_available = True
+    services.blocker_codes = ()
+    launcher = _FreshHandleLauncher()
+    controller = _controller(tmp_path, launcher, services, identity=_identity())
+    target = runtime_artifact_target(_artifact_for(_macos_zip(tmp_path)))
+    assert services.manifest is not None
+    key = (_identity(), source_key_for_manifest_url(services.manifest))
+    assert controller._updates.accept_target(target, key=key)
+    controller.notify_client_bound()
+
+    def card() -> PanelModel:
+        view = controller.panel_state()
+        assert view is not None
+        return build_panel_model(view, scale=1, chinese=False, measure=services.measure_panel_text)
+
+    def click_update() -> None:
+        button = next(item for item in card().buttons if item.key == "update_action")
+        x, y, width, height = button.rect
+        for kind in ("press", "release"):
+            result = controller.panel_event(
+                window_pointer=123, area_pointer=456, x=x + width / 2, y=y + height / 2, kind=kind
+            )
+            assert result.consumed
+
+    services.online_allowed = False
+    services.online_override = forced
+    click_update()
+    message = " ".join(card().status_lines)
+    assert ("started offline" if forced else "Blender is offline") in message
+    assert controller.update_target == target
+    controller.pump()
+    assert not launcher.handles and controller.active_job_id is None
+
+    original_source = services.manifest
+    services.online_allowed = True
+    services.online_override = False
+    services.manifest = "https://packages.test/changed.json"
+    click_update()
+    assert "source" in " ".join(card().status_lines)
+    assert not launcher.handles and controller.active_job_id is None
+    services.manifest = original_source
+    controller.pump()
+    assert not launcher.handles and controller.active_job_id is None
+    assert "offline" not in " ".join(card().status_lines)
+    click_update()
+    assert controller.active_job_id is not None and len(launcher.handles) == 1
+    request = model.read_job_request(model.job_paths_for(tmp_path / "jobs", controller.active_job_id).request_path)
+    assert request.target == target and request.manifest_url == original_source
+
+
+def test_update_card_forgets_feedback_and_press_when_offer_changes(tmp_path: Path) -> None:
+    services = _FakeServices()
+    services.runtime_available = True
+    services.blocker_codes = ()
+    launcher = _FreshHandleLauncher()
+    controller = _controller(tmp_path, launcher, services, identity=_identity())
+    first = runtime_artifact_target(_artifact_for(_macos_zip(tmp_path)))
+    second = replace(first, runtime_revision=first.runtime_revision + 1, sha256="e" * 64)
+    assert services.manifest is not None
+    key = (_identity(), source_key_for_manifest_url(services.manifest))
+    assert controller._updates.accept_target(first, key=key)
+    controller.notify_client_bound()
+
+    def pointer(key: str, kind: str) -> None:
+        view = controller.panel_state()
+        assert view is not None
+        card = build_panel_model(view, scale=1, chinese=False, measure=services.measure_panel_text)
+        rect = card.close_rect if key == "close" else next(button.rect for button in card.buttons if button.key == key)
+        x, y, width, height = rect
+        assert controller.panel_event(
+            window_pointer=123, area_pointer=456, x=x + width / 2, y=y + height / 2, kind=kind
+        ).consumed
+
+    services.online_allowed = False
+    pointer("update_action", "press")
+    pointer("update_action", "release")
+    pointer("update_action", "press")
+    assert controller._updates.accept_target(second, key=key)
+    services.online_allowed = True
+    pointer("update_action", "release")
+    assert not launcher.handles and controller.active_job_id is None
+    services.online_allowed = False
+    view = controller.panel_state()
+    assert view is not None and view.error_code is None
+    pointer("update_action", "press")
+    pointer("update_action", "release")
+    pointer("close", "press")
+    pointer("close", "release")
+    assert controller.update_target is None
+    assert controller._updates.accept_target(second, key=key)
+    controller.notify_client_bound()
+    view = controller.panel_state()
+    assert view is not None and view.error_code is None
+    services.manifest = "https://new.test/current.json"
+    services.online_allowed = True
+    pointer("update_action", "press")
+    pointer("update_action", "release")
+    controller.pump()
+    assert controller.active_job_id is None and controller.update_target is None
+    assert len(launcher.handles) == 1
+    check = read_check_request(launcher.job_dirs[0] / "request.json")
+    assert check.manifest_url == services.manifest
 
 
 def test_manifest_check_failure_stays_background_only(

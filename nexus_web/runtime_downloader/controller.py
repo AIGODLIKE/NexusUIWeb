@@ -230,12 +230,11 @@ class DownloaderController:
         target = self._updates.target
         if target is None:
             return ErrorCode.NO_PACKAGE
-        online = self._services.online_state()
         manifest_url = self._services.manifest_url()
-        if not online.allowed:
-            return ErrorCode.OFFLINE
-        if manifest_url is None or not self._updates.target_matches_manifest(manifest_url):
-            return ErrorCode.NO_PACKAGE
+        error = self._updates.check_start(manifest_url)
+        if error is not None:
+            return error
+        assert manifest_url is not None
         superseded_job_id = self._superseded_active_job_id()
         job_id = self._jobs.create(
             source=JobSource.ONLINE,
