@@ -5,7 +5,7 @@
 
 namespace nexus_web_helper {
 
-inline constexpr int kNexusWebUIBinaryProtocol = 35;
+inline constexpr int kNexusWebUIBinaryProtocol = 36;
 
 }  // namespace nexus_web_helper
 

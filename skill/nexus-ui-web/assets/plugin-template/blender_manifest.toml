@@ -471,6 +471,7 @@ paths = [
   "nexus_web/runtime/session/visible/coordinator.py",
   "nexus_web/runtime/session/visible/state.py",
   "nexus_web/runtime/session/visible/page_faults.py",
+  "nexus_web/runtime/session/webui/page_translation.py",
   "nexus_web/runtime/session/surface/frame_channel.py",
   "nexus_web/runtime/session/host_port.py",
   "nexus_web/runtime/session/surface/draw_monitor.py",

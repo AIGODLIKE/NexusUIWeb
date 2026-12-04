@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from ..contracts.browser import WebBrowserOperation
+from ..contracts.browser import WebBrowserOperation, WebBrowserOperationKind
 from ..contracts.errors import RECOVERABLE_EXCEPTIONS, WebSessionError, WebSessionErrorCode
 from ..contracts.provider import PROVIDER_ENDPOINT_ABI, PROVIDER_HAS_NATIVE_RESPONSIBILITIES_OPERATION
 from ..contracts.session import _INACTIVE_SESSION_STATUSES
@@ -316,6 +316,15 @@ def _dispatch_browser(payload: object) -> object:
         )
     from ..host.window.browser import dispatch_web_host_browser_operation
 
+    if "translation" in data:
+        from ..runtime.gateway.sessions import page_translation
+
+        if request.kind != WebBrowserOperationKind.STATE:
+            raise RuntimeError("Page translation requires a window state lookup.")
+        session = dispatch_web_host_browser_operation(request)
+        if session.client_key != client_key:
+            raise RuntimeError("Page translation requires the current window owner.")
+        return page_translation(session, _payload_dict(data["translation"]))
     return dispatch_web_host_browser_operation(request)
 
 

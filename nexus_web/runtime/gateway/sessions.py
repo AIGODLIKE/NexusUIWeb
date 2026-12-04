@@ -174,6 +174,10 @@ def request_ime_viewport_rect_probe(session_id: str) -> WebHelperProcessInfo:
     return runtime().request_ime_viewport_rect_probe(session_id)
 
 
+def page_translation(session: WebSessionInfo, command: dict[str, object]) -> dict[str, object]:
+    return runtime().page_translation(session, command)
+
+
 def browser_operation(operation: WebBrowserOperation) -> WebSessionInfo:
     """Apply one browser operation through the shared runtime."""
 

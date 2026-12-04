@@ -153,7 +153,7 @@ When a usable runtime is installed, an add-on is bound to the framework and Blen
 
 Local interfaces need no running development server. Online services used by a page still need a network connection. **The Blender bridge is available to trusted local pages; development-server and remote pages do not receive it.**
 
-The current version is **0.2.7**. During 0.x, only the latest formal release is maintained, with no compatibility guarantee between versions or from 0.x to 1.0. Read the [version and compatibility policy](docs/en/runtime.md#extension-registration) before upgrading.
+The current version is **0.2.8**. During 0.x, only the latest formal release is maintained, with no compatibility guarantee between versions or from 0.x to 1.0. Read the [version and compatibility policy](docs/en/runtime.md#extension-registration) before upgrading.
 
 ## Documentation
 

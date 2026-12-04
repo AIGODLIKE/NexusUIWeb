@@ -327,12 +327,11 @@ static int nexus_gl_load_functions(void) {
 }
 
 static int nexus_gl_cleanup_matches_current_context(void) {
-  HGLRC context;
-  if (!nexus_gl_current_identity(&context)) {
-    return 0;
-  }
-  (void)nexus_gl_load_functions();
-  return nexus_gl_identity_matches(context);
+  return g_gl_context && wglGetCurrentContext() == g_gl_context;
+}
+
+int nexus_bridge_gl_waits_for_owner(void) {
+  return g_gl_context && !nexus_gl_cleanup_matches_current_context();
 }
 
 static int nexus_gl_has_extension(const char* name) {
@@ -689,7 +688,7 @@ int nexus_bridge_gl_release_slot(NexusWindowsCefGpuSlot* slot) {
   return nexus_gl_resource_release_slot(&api, slot, have_context);
 }
 
-int nexus_bridge_gl_shutdown(void) {
+int nexus_bridge_gl_finish_shutdown(void) {
   NexusWindowsGlResourceApi api;
   int resources_complete;
   int global_names_owned = 1;

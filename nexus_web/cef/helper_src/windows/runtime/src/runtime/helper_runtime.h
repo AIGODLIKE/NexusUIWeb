@@ -52,7 +52,10 @@
 #include "win/scoped_resources.h"
 
 
+#include "common/surface/page_translation.h"
+
 struct SurfaceState {
+  nexus_web_helper::PageTranslation translation;
   std::string surface_id;
   std::string browser_state_key;
   std::string resource_root_path;

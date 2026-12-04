@@ -369,7 +369,11 @@ int nexus_bridge_apply_blender_symbol_config(
     return NEXUS_WEB_BRIDGE_STATUS_ERROR;
   }
   if (*state->backend_mode == NEXUS_WINDOWS_BACKEND_OPENGL) {
-    nexus_bridge_gl_shutdown();
+    if (nexus_bridge_gl_shutdown_pending()) {
+      nexus_bridge_copy_message(message, message_size, "windows GL viewport cleanup pending");
+      return NEXUS_WEB_BRIDGE_STATUS_ERROR;
+    }
+    (void)nexus_bridge_gl_finish_shutdown();
   }
   *state->symbols = symbols;
   *state->offsets = offsets;

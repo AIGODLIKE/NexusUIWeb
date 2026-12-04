@@ -58,6 +58,7 @@ class HelperControlCommandKind(StrEnum):
     BROWSER_FORWARD = "browser_forward"
     BROWSER_RELOAD = "browser_reload"
     BROWSER_RELOAD_IGNORE_CACHE = "browser_reload_ignore_cache"
+    PAGE_TRANSLATION = "page_translation"
     BROWSER_STOP = "browser_stop"
     JAVASCRIPT_BASE64 = "js64"
     PAGE_DATA = "page_data"
@@ -258,6 +259,17 @@ def format_browser_navigate_command(*, sequence: int, surface_id: str, url: str)
         target=_surface_token(surface_id),
         kind=HelperControlCommandKind.BROWSER_NAVIGATE,
         params=(_base64_text(url),),
+    )
+
+
+def format_page_translation_command(*, sequence: int, surface_id: str, payload: str) -> str:
+    if len(payload.encode("utf-8")) > 24 * 1024:
+        raise ValueError("Page translation batch is too large.")
+    return _command_line(
+        sequence=sequence,
+        target=_surface_token(surface_id),
+        kind=HelperControlCommandKind.PAGE_TRANSLATION,
+        params=(_base64_text(payload),),
     )
 
 

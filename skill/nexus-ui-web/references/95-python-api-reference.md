@@ -1,5 +1,5 @@
 # 95 API Quick Reference
-<!-- source-sha256: 0390191603d024b25a735b369f891d5d2fa30fb6eeb7ef485292cea97c720afe -->
+<!-- source-sha256: c0511333e6b897765f848c64a738693bcc8c2220699c32a48da6484c2d55a813 -->
 
 ## When to use
 
@@ -154,6 +154,7 @@ class WebBrowser (dataclass frozen slots):
   back(self) -> 'WebWindowState'
   forward(self) -> 'WebWindowState'
   navigate(self, url: 'str') -> 'WebWindowState'
+  page_translation(self, action: 'str', *, task: 'str' = '', rows: 'list[dict[str, object]] | None' = None) -> 'dict[str, object]'
   reload(self) -> 'WebWindowState'
   state(self) -> 'WebWindowState'
   stop(self) -> 'WebWindowState'

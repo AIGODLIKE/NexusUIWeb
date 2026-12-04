@@ -230,6 +230,13 @@ class VisibleSessionCoordinator:
 
         return self._input.request_ime_viewport_rect_probe(session_id)
 
+    def page_translation(self, session: WebSessionInfo, command: dict[str, object]) -> dict[str, object]:
+        helper = self._surface.helper_for_session(session.session_id)
+        identity = self.session_store.current_page_generation(session.session_id)
+        if identity is None:
+            return {"status": "unavailable"}
+        return self._webui_pump.translations.operate(session, identity[0], command, helper.translate_page)
+
     def browser_operation(self, operation: WebBrowserOperation) -> WebSessionInfo:
         """Apply one browser operation to a plugin-owned visible browser."""
 

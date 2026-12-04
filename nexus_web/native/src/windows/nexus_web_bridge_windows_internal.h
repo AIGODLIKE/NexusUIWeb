@@ -471,6 +471,9 @@ int nexus_bridge_gl_draw_slot(NexusWindowsCefGpuSlot* slot,
    capacity failure is terminal rather than an unbounded pending teardown. */
 int nexus_bridge_gl_release_slot(NexusWindowsCefGpuSlot* slot);
 int nexus_bridge_gl_shutdown(void);
+int nexus_bridge_gl_finish_shutdown(void);
+int nexus_bridge_gl_waits_for_owner(void);
+int nexus_bridge_gl_shutdown_pending(void);
 
 #ifdef __cplusplus
 }

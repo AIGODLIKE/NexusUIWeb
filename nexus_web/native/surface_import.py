@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import ctypes
+from collections.abc import Callable
 from pathlib import Path
 
+from ..contracts.errors import ignore_exception
 from ..contracts.native_surface import WebFrameChannelConfig, WebSlotStartResult
 from ..contracts.session import WebFrameDrawResult
 from .abi import (
@@ -31,6 +33,8 @@ class NativeSurfaceBridge:
     """Thin Python owner for Route A slot operations."""
 
     def __init__(self, library: NativeBridgeLibrary) -> None:
+        self.request_cleanup_draw: Callable[[Callable[[], None]], Callable[[], None]] | None = None
+        self._remove_cleanup_draw: Callable[[], None] | None = None
         self._library = library.library
         self.symbol_pdb_guid = library.symbol_pdb_guid
         self.symbol_pdb_age = library.symbol_pdb_age
@@ -147,8 +151,27 @@ class NativeSurfaceBridge:
     def shutdown(self) -> NativeTeardownStatus:
         """Release every native Route A endpoint owned by the bridge."""
 
-        raw_status = self._library.nexus_web_bridge_shutdown()
-        return NativeTeardownStatus(int(raw_status))
+        status = NativeTeardownStatus(int(self._library.nexus_web_bridge_shutdown()))
+        if status is NativeTeardownStatus.PENDING:
+            if self.request_cleanup_draw is not None and self._remove_cleanup_draw is None:
+                drain = getattr(self._library, "nexus_web_bridge_windows_gl_shutdown_draw", None)
+                if drain is not None:
+                    drain.argtypes = []
+                    drain.restype = None
+                    try:
+                        self._remove_cleanup_draw = self.request_cleanup_draw(drain)
+                    except (ReferenceError, RuntimeError, TypeError) as exc:
+                        self.request_cleanup_draw = None
+                        ignore_exception(
+                            "WebBridge",
+                            exc,
+                            "viewport unavailable during native teardown",
+                            throttle_key="WebBridge:shutdown_draw",
+                        )
+        elif self._remove_cleanup_draw is not None:
+            self._remove_cleanup_draw()
+            self._remove_cleanup_draw = None
+        return status
 
 
 __all__ = [

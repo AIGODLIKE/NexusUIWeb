@@ -17,10 +17,7 @@ from ...webui.event_dispatch import (
     framework_event_message_for_session,
 )
 from ...webui.helper_event import WebUIHelperEvent
-from ...webui.host_message import (
-    HostMessage,
-    encode_host_message,
-)
+from ...webui.host_message import HostMessage, encode_host_message
 from ...webui.protocol import (
     WebUIResponse,
     encode_response,
@@ -44,6 +41,7 @@ from ..state.store import WebSessionStore
 from . import interaction as _interaction
 from . import support as _support
 from .message import handle_webui_interaction_message
+from .page_translation import PageTranslations
 from .popup import handle_popup_rect_event
 from .request_dispatch import dispatch_webui_parsed_request
 from .text_focus import handle_text_focus_event
@@ -53,11 +51,6 @@ from .window import (
     PendingWindowClose,
     execute_close_current_window,
 )
-
-
-def _new_deferred_window_operations() -> list[PendingWindowClose]:
-    return []
-
 
 _SessionFailureHandler = Callable[[str, str], None]
 
@@ -83,7 +76,8 @@ class WebUIEventPump:
     interaction_transform: _interaction.WebUIInteractionTransformPump = field(
         default_factory=_interaction.WebUIInteractionTransformPump
     )
-    deferred_window_operations: list[PendingWindowClose] = field(default_factory=_new_deferred_window_operations)
+    translations: PageTranslations = field(default_factory=PageTranslations)
+    deferred_window_operations: list[PendingWindowClose] = field(default_factory=list[PendingWindowClose])
     session_failure_handler: _SessionFailureHandler | None = None
     before_page_events: Callable[[str], None] | None = None
 
@@ -187,6 +181,9 @@ class WebUIEventPump:
         session: WebSessionInfo,
         event: WebUIHelperEvent,
     ) -> tuple[int, int] | None:
+        if event.kind == "page_translation":
+            self.translations.receive(session, event)
+            return 1, 0
         if event.kind == "browser_state":
             return (1, 0) if self._handle_browser_state_event(session.session_id, event.payload) else (0, 0)
         if event.kind == "context_created":
@@ -238,6 +235,7 @@ class WebUIEventPump:
             queue_messages=helper_lifecycle is None,
             emit_lifecycle=emit_lifecycle,
         )
+        self.translations.discard(session.session_id)
         self._discard_deferred_window_operations(session.session_id)
         clear_session_events(session=session)
         discard_web_resources_for_session(session)

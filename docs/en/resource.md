@@ -210,3 +210,9 @@ During save planning, filename conflicts combine the window declaration with the
 The trusted page remains responsible for the second confirmation in `confirm` mode; the host neither opens another prompt nor verifies a click. After confirmation, pick a new destination ticket, upload the content again, and retry with `overwrite` or `rename`; window declarations of `error` or `rename` still apply as shown above.
 
 The current state of the standard `<input type="file">` / `<a download>` entries, the DOM zero-code attributes, and the adapter style are in `entry.md`; wire request / response shapes and the injection seam are in `protocol.md`.
+
+## In-page translation of remote pages
+
+An add-on can use `plugin.browser(key).page_translation(...)` on its own top-level HTTPS `remote_page`. The framework extracts readable HTML text, skipping forms, editable or hidden sections, code, child frames and text marked untranslatable. Links and elements stay in place. The add-on selects the translation service, names it before the user agrees to send text, respects Blender's online-access preference and offers cancellation and restoration.
+
+Start with `begin` and keep the returned task ID. Use `poll` to read progress. For a `batch`, return plain translations with their original IDs via `apply`. After `applied` or `more`, call `next`. Pass the original task ID to each of these follow-up calls. Stop on `complete`, `partial` or error. Discard late results after reload, navigation or closure. Use `cancel` to stop subsequent batches. Use `restore` and poll its new task ID for the number of restored nodes. Text changed by the page is skipped.

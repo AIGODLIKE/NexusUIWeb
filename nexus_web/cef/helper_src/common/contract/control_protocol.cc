@@ -39,6 +39,7 @@ constexpr ControlKindName kControlKindNames[] = {
     {"browser_forward", ControlKind::kBrowserForward},
     {"browser_reload", ControlKind::kBrowserReload},
     {"browser_reload_ignore_cache", ControlKind::kBrowserReloadIgnoreCache},
+    {"page_translation", ControlKind::kPageTranslation},
     {"browser_stop", ControlKind::kBrowserStop},
     {"js64", ControlKind::kJavaScriptBase64},
     {"page_data", ControlKind::kPageData},
@@ -293,6 +294,13 @@ bool ParsePointerCommand(std::istringstream& stream, ControlCommand* command) {
          HasValidPointerButtonState(*command);
 }
 
+bool ParseTranslationCommand(std::istringstream& stream, size_t line_size, ControlCommand* command) {
+  std::string extra;
+  command->surface_id = command->target;
+  return command->target != "-" && command->target.size() <= 64 && line_size <= 33 * 1024 &&
+      (stream >> command->payload) && !(stream >> extra);
+}
+
 }  // namespace
 
 ControlKind ParseControlKind(const std::string& kind) {
@@ -332,6 +340,8 @@ bool ParseControlCommandLine(const std::string& line, ControlCommand* command) {
     valid = parsed.target != "-" && parsed.target.size() <= 64 &&
         line.size() <= nexus_web_helper::kPageDataMaxCommandBytes &&
         nexus_web_helper::ParsePageData(stream, &parsed.page_data);
+  } else if (parsed.kind == ControlKind::kPageTranslation) {
+    valid = ParseTranslationCommand(stream, line.size(), &parsed);
   } else if (parsed.kind == ControlKind::kPreparePreload) {
     std::getline(stream, parsed.payload);
     valid = parsed.target == "-" && !parsed.payload.empty() && parsed.payload.size() <= 768 * 1024;

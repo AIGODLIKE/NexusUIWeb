@@ -218,6 +218,22 @@ def _add_bindable_handlers(
     return handlers
 
 
+def request_cleanup_draw(callback: Callable[[], None]) -> Callable[[], None]:
+    """Keep a teardown-only hook alive until the native reaper consumes its result."""
+    module = environment.require_bpy_module()
+    handles = _add_bindable_handlers(module, callback, (), region_type="WINDOW", draw_type="POST_PIXEL")
+
+    def remove() -> None:
+        _remove_bindable_handlers(module, handles, region_type="WINDOW")
+
+    try:
+        tag_bindable_redraw(force=True)
+    except (ReferenceError, RuntimeError, TypeError):
+        remove()
+        raise
+    return remove
+
+
 def add_bindable_draw_handlers(
     callback: Callable[..., object],
     args: Sequence[object] = (),

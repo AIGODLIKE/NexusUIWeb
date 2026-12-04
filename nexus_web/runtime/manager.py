@@ -31,6 +31,7 @@ from ..contracts.types import WebSurfaceScreenGeometry
 from ..identity.paths import WebDataScope, timing_log_path_for_scope
 from ..identity.resolution import shared_namespace
 from ..sharing import get_or_create_owned_state, get_owned_state
+from . import native_session
 from .availability.checks.full import probe_available_runtime, unsupported_platform_availability
 from .availability.checks.preflight import (
     check_native_bridge_for_runtime,
@@ -49,11 +50,6 @@ from .input.ime.commands import WebIMECommand, WebIMEViewportRect, WebIMEViewpor
 from .input.keyboard import WebKeyboardCommand
 from .input.protocol import WebPointerInputCommand
 from .manager_protocol import WebRuntimeLike
-from .native_session import (
-    load_native_session_bridge,
-    native_session_bridge_matches_symbols,
-    native_session_symbol_error,
-)
 from .native_teardown import schedule_native_teardown_reaper, with_native_teardown_message
 from .session.host_port import WebSessionHostPort, require_web_session_host_port
 from .session.refresh_budget import get_process_refresh_budget
@@ -118,8 +114,8 @@ class WebRuntime:
         session_store = WebSessionStore(refresh_budget=get_process_refresh_budget())
         surface_bridge = SurfaceBridgeCoordinator(
             runtime_id=runtime_id,
-            bridge_loader=load_native_session_bridge,
-            bridge_symbol_matcher=native_session_bridge_matches_symbols,
+            bridge_loader=native_session.load_native_session_bridge,
+            bridge_symbol_matcher=native_session.native_session_bridge_matches_symbols,
             process_token=helper_pool.process_token,
             teardown_scheduler=schedule_native_teardown_reaper,
         )
@@ -151,7 +147,7 @@ class WebRuntime:
             native_platform_resolver=current_platform,
             native_bridge_checker=check_native_bridge_for_runtime,
             runtime_package_resolver=check_runtime_package_for_runtime,
-            native_symbol_resolver=native_session_symbol_error,
+            native_symbol_resolver=native_session.native_session_symbol_error,
         )
         return cls(
             _runtime_id=runtime_id,
@@ -379,6 +375,10 @@ class WebRuntime:
 
         assert_main_thread("WebRuntime", "request_ime_viewport_rect_probe")
         return self._visible_sessions.request_ime_viewport_rect_probe(session_id)
+
+    def page_translation(self, session: WebSessionInfo, command: dict[str, object]) -> dict[str, object]:
+        assert_main_thread("WebRuntime", "page_translation")
+        return self._visible_sessions.page_translation(session, command)
 
     def browser_operation(self, operation: WebBrowserOperation) -> WebSessionInfo:
         """Apply one browser operation to a plugin-owned WebWindow."""

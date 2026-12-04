@@ -56,12 +56,7 @@ class HelperSurfaceController:
         self._preload = HelperPreloadPreparation(control)
         self._delivery = PageDataOutbox()
 
-    def add_surface(
-        self,
-        *,
-        surface: HelperSurfaceLaunch,
-        browser_state_key: str,
-    ) -> WebHelperProcessInfo:
+    def add_surface(self, *, surface: HelperSurfaceLaunch, browser_state_key: str) -> WebHelperProcessInfo:
         current = self._describe()
         if current.status != WebHelperStatus.RUNNING:
             return current
@@ -413,6 +408,13 @@ class HelperSurfaceController:
         self._state.message = message
         return self._state.info()
 
+    def translate_page(self, surface_id: str, payload: str) -> WebHelperProcessInfo:
+        return self._request_surface_control(
+            surface_id,
+            lambda config, target: self._control.translate_page(config=config, surface_id=target, payload=payload),
+            require_success=True,
+        )
+
     def navigate_browser(self, surface_id: str, url: str) -> WebHelperProcessInfo:
         return self._request_surface_control(
             surface_id,
@@ -435,11 +437,7 @@ class HelperSurfaceController:
         upstream_channel = self._state.upstream_channel
         if upstream_channel is None:
             return None
-        return self._readback.read_ime_viewport_rect(
-            upstream_channel,
-            surface_id,
-            source_preference=source_preference,
-        )
+        return self._readback.read_ime_viewport_rect(upstream_channel, surface_id, source_preference=source_preference)
 
     def read_cursor_intent(self, surface_id: str) -> WebCursorIntent | None:
         upstream_channel = self._state.upstream_channel

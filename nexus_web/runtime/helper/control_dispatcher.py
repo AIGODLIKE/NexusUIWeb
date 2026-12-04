@@ -437,6 +437,9 @@ class HelperControlDispatcher:
             deadline_ms=deadline_ms,
         )
 
+    def translate_page(self, *, config: HelperLaunchConfig, surface_id: str, payload: str) -> HelperControlResult:
+        return self._client.translate_page(config=config, surface_id=surface_id, payload=payload)
+
     def navigate_browser(
         self,
         *,

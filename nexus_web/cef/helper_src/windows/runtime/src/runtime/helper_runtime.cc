@@ -419,7 +419,7 @@ void HelperRuntime::HandleControlLine(const std::string& line) {
   }
   ControlCommand command;
   if (!ParseControlCommandLine(command_line, &command)) {
-    AppendLog("control: parse_failed " + command_line);
+    AppendLog("control: parse_failed");
     return;
   }
   // The host emits a single strictly increasing control sequence per helper.

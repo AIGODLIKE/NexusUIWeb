@@ -21,6 +21,7 @@ from .protocol import (
     format_ime_command,
     format_javascript_command,
     format_keyboard_command,
+    format_page_translation_command,
     format_pointer_command,
     format_quit_command,
     format_reset_surfaces_command,
@@ -293,6 +294,22 @@ def request_helper_browser_navigate(
         lambda: format_browser_navigate_command(sequence=sequence, surface_id=surface_id, url=url),
         success_message="Nexus UI Web helper browser_navigate requested.",
         failure_prefix="Nexus UI Web helper browser_navigate request failed",
+    )
+
+
+def request_helper_translation(
+    config: HelperLaunchConfig,
+    *,
+    sequence: int,
+    surface_id: str,
+    payload: str,
+) -> HelperCommandWriteResult:
+    return _write_helper_command(
+        config,
+        lambda: format_page_translation_command(sequence=sequence, surface_id=surface_id, payload=payload),
+        success_message="Page translation command sent.",
+        failure_prefix="Page translation send failed",
+        transient_backpressure=True,
     )
 
 

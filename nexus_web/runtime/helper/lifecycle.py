@@ -412,6 +412,9 @@ class HelperLifecycle:
         self._surfaces.mark_control_channel_failed(message)
         return self.stop()
 
+    def translate_page(self, surface_id: str, payload: str) -> WebHelperProcessInfo:
+        return self._surfaces.translate_page(surface_id, payload)
+
     def navigate_browser(self, surface_id: str, url: str) -> WebHelperProcessInfo:
         return self._surfaces.navigate_browser(surface_id, url)
 

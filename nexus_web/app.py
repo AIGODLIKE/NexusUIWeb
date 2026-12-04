@@ -91,6 +91,18 @@ class WebBrowser:
         """Stop the current Web window browser load."""
         return self._state_from(WebBrowserOperationKind.STOP)
 
+    def page_translation(
+        self,
+        action: str,
+        *,
+        task: str = "",
+        rows: list[dict[str, object]] | None = None,
+    ) -> dict[str, object]:
+        """Drive a user-requested translation on this window's active remote document."""
+        from ._browser_facade import page_translation
+
+        return page_translation(self._plugin, self._window_key, {"op": action, "task": task, "rows": rows})
+
     def _state_from(self, kind: WebBrowserOperationKind, *, url: str | None = None) -> WebWindowState:
         return _browser_state(self._plugin, self._window_key, kind, url)
 

@@ -123,6 +123,7 @@ void HelperRuntime::OnAfterCreatedForSurface(const std::string& surface_id,
 }
 
 void HelperRuntime::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
+  if (auto* surface = SurfaceForBrowser(browser)) surface->translation.Close();
   const bool removed = RemoveSurfaceForBrowser(browser, "browser_closed");
   if (!removed) {
     AppendLog("browser_closed_without_surface");
@@ -141,6 +142,10 @@ void HelperRuntime::OnLoadEnd(CefRefPtr<CefBrowser> browser,
   if (frame && frame->IsMain()) {
     SurfaceState* surface = SurfaceForBrowser(browser);
     if (surface != nullptr) {
+      surface->translation.Loaded(browser, surface->source_url,
+          [this, id = surface->surface_id](const std::string& payload) {
+            return AppendWebUIEvent(id, "page_translation", payload);
+          });
       surface->load_end_count += 1;
       surface->last_http_status = http_status_code;
     }

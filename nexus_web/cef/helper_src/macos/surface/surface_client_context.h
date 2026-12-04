@@ -15,6 +15,7 @@
 #include "include/cef_render_handler.h"
 #include "common/surface/browser_state_tracker.h"
 #include "common/surface/page_initialization.h"
+#include "common/surface/page_translation.h"
 #include "common/surface/webui_context.h"
 #include "common/runtime/low_latency_demands.h"
 #include "runtime/helper_runtime.h"
@@ -157,6 +158,7 @@ class SurfaceClientContext : public CefBaseRefCounted {
   void ClearContextIdentity();
 
   CefRefPtr<HelperRuntime> manager_;
+  nexus_web_helper::PageTranslation translation_;
   CefRefPtr<CefBrowser> browser_;
   const std::string surface_id_;
   const std::string source_url_;

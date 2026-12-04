@@ -303,6 +303,7 @@ class HelperEventReadback:
         if self._accept_cached_webui_event(sequence, surface_id, kind, payload, helper_epoch=helper_epoch):
             return
         if kind not in {
+            "page_translation",
             "browser_state",
             "context_created",
             "context_released",

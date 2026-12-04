@@ -375,6 +375,9 @@ void WebUIRendererContext::OnContextCreated(
   if (!browser || !frame || !frame->IsMain() || !context) {
     return;
   }
+  // Only the main world represents a document for WebUI lifecycle and bindings.
+  auto main_world = frame->GetV8Context();
+  if (!main_world || !main_world->IsSame(context)) return;
   const WebUIBrowserMetadata* metadata = BrowserMetadata(browser);
   if (!metadata) {
     return;

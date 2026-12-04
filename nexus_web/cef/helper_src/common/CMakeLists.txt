@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 ACGGIT
 # SPDX-License-Identifier: Apache-2.0
 
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS surface/page_translation.js)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/surface/page_translation.js" PAGE_TRANSLATION_SCRIPT)
+configure_file(surface/page_translation_script.h.in page_translation_script.h @ONLY)
+
 set(NEXUS_WEB_HELPER_COMMON_SOURCES
   contract/base64.cc
   contract/browser_state_key.cc
@@ -36,6 +40,7 @@ set(NEXUS_WEB_HELPER_COMMON_SOURCES
   surface/framework_local_url.cc
   surface/framework_permission_policy.cc
   surface/local_document_resource.cc
+  surface/page_translation.cc
   surface/page_initialization.cc
   surface/popup_browser.cc
   surface/webui_context.cc
@@ -54,6 +59,8 @@ SET_LIBRARY_TARGET_PROPERTIES(NexusWebHelperCommon)
 target_include_directories(NexusWebHelperCommon
   PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/.."
+  PRIVATE
+    "${CMAKE_CURRENT_BINARY_DIR}"
   SYSTEM PRIVATE
     "${CEF_ROOT}"
 )

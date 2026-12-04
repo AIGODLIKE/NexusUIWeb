@@ -83,7 +83,7 @@ _STRUCTURAL_REASONS: Final[dict[str, str]] = {
 _STRUCTURAL_BUDGET_SEEDS: Final[tuple[BudgetSeed, ...]] = (
     ("nexus_web/app.py", "_WebBridgeStateFacade.__call__", "parameter_count", 12, "public_facade"),
     ("nexus_web/native/src/macos/nexus_web_bridge_macos.mm", None, "file_lines", 1251, "platform_bridge"),
-    ("nexus_web/native/src/windows/nexus_web_bridge_windows_gl.c", None, "file_lines", 1679, "platform_bridge"),
+    ("nexus_web/native/src/windows/nexus_web_bridge_windows_gl.c", None, "file_lines", 1678, "platform_bridge"),
     ("nexus_web/public.py", "WebBridgeState.__call__", "parameter_count", 12, "public_facade"),
     (
         "nexus_web/runtime/input/ime/platform/windows/tsf_text_store_get_text.py",

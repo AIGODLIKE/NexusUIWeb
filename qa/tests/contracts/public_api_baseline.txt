@@ -54,6 +54,7 @@ class WebBrowser (dataclass frozen slots):
   back(self) -> 'WebWindowState'
   forward(self) -> 'WebWindowState'
   navigate(self, url: 'str') -> 'WebWindowState'
+  page_translation(self, action: 'str', *, task: 'str' = '', rows: 'list[dict[str, object]] | None' = None) -> 'dict[str, object]'
   reload(self) -> 'WebWindowState'
   state(self) -> 'WebWindowState'
   stop(self) -> 'WebWindowState'

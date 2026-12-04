@@ -35,6 +35,7 @@ enum class ControlKind {
   kBrowserReload,
   kBrowserReloadIgnoreCache,
   kBrowserStop,
+  kPageTranslation,
   kJavaScriptBase64,
   kPageData,
   kTextBase64,

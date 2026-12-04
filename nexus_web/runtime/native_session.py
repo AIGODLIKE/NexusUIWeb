@@ -22,7 +22,14 @@ def load_native_session_bridge(
 ) -> NativeSessionBridge:
     """Load the concrete bridge selected for one session platform."""
 
-    return NativeSurfaceBridge.load(bridge_bundle_root(web_root, layout))
+    bridge = NativeSurfaceBridge.load(bridge_bundle_root(web_root, layout))
+    if layout.platform_name == "windows":
+        from ..backend.environment import current_gpu_backend_type
+        from ..backend.viewport.draw import request_cleanup_draw
+
+        if current_gpu_backend_type() == "OPENGL":
+            bridge.request_cleanup_draw = request_cleanup_draw
+    return bridge
 
 
 def native_session_symbol_error(

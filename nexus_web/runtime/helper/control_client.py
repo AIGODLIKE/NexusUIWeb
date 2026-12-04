@@ -24,6 +24,7 @@ from ...cef.commands import (
     request_helper_resize,
     request_helper_status,
     request_helper_surface_frame_rate,
+    request_helper_translation,
 )
 from ...cef.page_data import PageDataMessage, PageDataTarget
 from ...cef.protocol import HelperControlAck, HelperControlCommandKind, HelperPointerCommand, global_target
@@ -353,6 +354,16 @@ class HelperControlClient:
                 sequence=sequence,
                 surface_id=surface_id,
                 script=script,
+            ),
+        )
+
+    def translate_page(self, *, config: HelperLaunchConfig, surface_id: str, payload: str) -> HelperControlResult:
+        return self.send_surface_command(
+            config=config,
+            surface_id=surface_id,
+            kind=HelperControlCommandKind.PAGE_TRANSLATION,
+            request=lambda item, sequence: request_helper_translation(
+                item, sequence=sequence, surface_id=surface_id, payload=payload
             ),
         )
 

@@ -207,6 +207,11 @@ bool HelperRuntime::HandleInputControlCommand(const ControlCommand& command) {
 }
 
 void HelperRuntime::HandleControlCommand(const ControlCommand& command) {
+  if (command.kind == ControlKind::kPageTranslation) {
+    auto* surface = SurfaceForId(command.target);
+    if (surface && !surface->close_requested) surface->translation.Submit(command.payload);
+    return;
+  }
   if (command.kind == ControlKind::kUpstreamConsumed) {
     if (command.fault_epoch == options_.upstream_epoch) {
       for (const auto& receipt : command.upstream_receipts) {

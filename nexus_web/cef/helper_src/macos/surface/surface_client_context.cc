@@ -98,6 +98,7 @@ void SurfaceClientContext::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   if (frame_transport_) {
     frame_transport_->Close();
   }
+  translation_.Close();
   ClearContextIdentity();
   browser_ = nullptr;
   if (manager_) {
@@ -114,6 +115,9 @@ void SurfaceClientContext::OnLoadEnd(CefRefPtr<CefBrowser> browser,
     return;
   }
 
+  translation_.Loaded(browser, source_url_, [this](const std::string& payload) {
+    return manager_ && !close_requested_ && manager_->AppendWebUIEvent(surface_id_, "page_translation", payload, "");
+  });
   const std::string url = frame->GetURL().ToString();
   if (manager_) {
     manager_->AppendTimingEvent(
@@ -517,8 +521,9 @@ void SurfaceClientContext::RequestClose(CefRefPtr<CefBrowser> browser,
 
 bool SurfaceClientContext::HandleControlCommand(
     const ControlCommand& command) {
-  if (command.kind == ControlKind::kPageData) return DeliverPageData(command);
   CEF_REQUIRE_UI_THREAD();
+  if (command.kind == ControlKind::kPageTranslation) return !close_requested_ && translation_.Submit(command.payload);
+  if (command.kind == ControlKind::kPageData) return DeliverPageData(command);
 
   CefRefPtr<CefBrowser> browser = browser_;
   if (!browser) {

@@ -33,7 +33,7 @@ bool ReliableWebUIEventKind(const std::string& kind) {
   return kind == "context_created" || kind == "context_released" ||
          kind == "ordered" || kind == "text_focus" ||
          kind == "popup_rect" ||
-         kind == "resource_reject";
+         kind == "resource_reject" || kind == "page_translation";
 }
 
 std::size_t PendingEventBytes(const std::string& surface_id,

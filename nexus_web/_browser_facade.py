@@ -13,6 +13,19 @@ if TYPE_CHECKING:
     from .app import WebPlugin
 
 
+def page_translation(plugin: WebPlugin, window_key: str, command: dict[str, object]) -> dict[str, object]:
+    provider = plugin._provider_for_operation(operation=f"translate Web window '{window_key}'")
+    value = provider.call(
+        "browser_client_operation",
+        {
+            "client_key": plugin.client_key,
+            "operation": WebBrowserOperation(plugin.plugin_id, window_key, WebBrowserOperationKind.STATE),
+            "translation": command,
+        },
+    )
+    return cast(dict[str, object], value)
+
+
 def browser_state(plugin: WebPlugin, window_key: str, kind: WebBrowserOperationKind, url: str | None) -> WebWindowState:
     try:
         provider = plugin._provider_for_operation(operation=f"control Web window '{window_key}'")

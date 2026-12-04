@@ -438,6 +438,10 @@ NEXUS_WEB_BRIDGE_API int nexus_web_bridge_slot_start(uint32_t slot_index,
                                                      char* message,
                                                      uint32_t message_size) {
 #if defined(_WIN32)
+  if (nexus_bridge_gl_shutdown_pending()) {
+    nexus_bridge_copy_message(message, message_size, "windows GL viewport cleanup pending");
+    return NEXUS_WEB_BRIDGE_STATUS_ERROR;
+  }
   if (!nexus_bridge_backend_ready()) {
     nexus_bridge_copy_message(message, message_size, "windows GPU backend not configured");
     return NEXUS_WEB_BRIDGE_STATUS_UNSUPPORTED;
