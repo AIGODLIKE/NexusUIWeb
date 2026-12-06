@@ -1515,3 +1515,22 @@ html[lang="zh-CN"] .hero-copy h1 em { font-size: clamp(40px, 4.7vw, 70px); }
   .hero-how li { flex-wrap: wrap; }
   .hero-how li:not(:last-child)::after { display: none; }
 }
+
+/* The GitHub link stays visible; the search shortcut yields first when the header runs out of room. */
+.home-header .home-github { white-space: nowrap; }
+@media (max-width: 1360px) {
+  .home-header .home-search { display: none; }
+}
+@media (max-width: 1480px) {
+  html[lang="en"] .home-header .home-search { display: none; }
+}
+@media (max-width: 1250px) {
+  .home-header { flex-wrap: wrap; }
+  .home-header .home-controls, .home-header .support-trigger { order: 1; }
+  .home-header nav { order: 2; width: 100%; flex-wrap: wrap; }
+}
+@media (max-width: 1380px) {
+  html[lang="en"] .home-header { flex-wrap: wrap; }
+  html[lang="en"] .home-header :is(.home-controls, .support-trigger) { order: 1; }
+  html[lang="en"] .home-header nav { order: 2; width: 100%; flex-wrap: wrap; }
+}

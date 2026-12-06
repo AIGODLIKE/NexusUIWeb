@@ -610,5 +610,22 @@ document.documentElement.classList.add("site-interactive");
       render();
     }
   });
+  // The exported shell carries no external links, so the header's repository
+  // entry is added here; it is the same address the home page download uses.
+  (() => {
+    const nav = document.querySelector("#home-header nav");
+    if (!nav || nav.querySelector(".home-github")) return;
+    const link = document.createElement("a");
+    link.className = "home-github";
+    link.href = SITE_PRODUCT.sourceUrl;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.append("GitHub ");
+    const mark = document.createElement("span");
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = "↗";
+    link.append(mark);
+    nav.append(link);
+  })();
   render();
 })();
