@@ -13,7 +13,7 @@ from nexus_web.build_scripts.macos import runtime_transaction as macos_transacti
 from nexus_web.build_scripts.windows import package_runtime
 from nexus_web.build_scripts.windows import runtime_transaction as windows_transaction
 from nexus_web.build_scripts.windows.build_identity import WindowsSourceIdentity
-from nexus_web.identity.runtime import WEB_VERSION, WEB_VERSION_TEXT
+from nexus_web.identity.runtime import HOME_ENV_NAME, WEB_VERSION, WEB_VERSION_TEXT
 from nexus_web.native.platforms import NativeBridgePlatform
 from nexus_web.provider import registry as provider_registry
 from nexus_web.runtime.availability.package.install_model import PublicRuntimeInstallError
@@ -131,6 +131,7 @@ def test_macos_build_and_publish_entries_check_projection_before_output(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
+    monkeypatch.setenv(HOME_ENV_NAME, str(tmp_path / "home"))
     monkeypatch.setattr(build_helper, "assert_release_version_current", _raise_stale)
     app = tmp_path / "runtime.app"
     with pytest.raises(ReleaseVersionError, match="stale"):
@@ -195,11 +196,13 @@ def test_windows_publish_validation_and_local_installer_check_stale_projection_f
 
 
 def test_macos_publish_rejects_missing_original_build_proof_before_active_output(
+    monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     from nexus_web.runtime.availability.package.macos_build_proof import proof_path
     from qa.tests.runtime._runtime_fixtures import _write_macos_app
 
+    monkeypatch.setenv(HOME_ENV_NAME, str(tmp_path / "home"))
     built_app = tmp_path / "built" / "NexusWebUIRuntime.app"
     _write_macos_app(built_app)
     proof_path(built_app).unlink()

@@ -420,8 +420,11 @@ class DownloaderController:
         """Discard a stale target and check the current manifest again."""
 
         request = self._jobs.read_request(job_id)
-        self._install_orchestrator.abandon_job(job_id)
-        self._jobs.discard(job_id)
+        try:
+            self._install_orchestrator.abandon_job(job_id)
+            self._jobs.discard(job_id)
+        except JobBusyError:
+            return
         if self._active_job_id == job_id:
             self._active_job_id = None
         if request.purpose is JobPurpose.REPAIR:
@@ -489,18 +492,20 @@ class DownloaderController:
         return True
 
     def _repair_source_changed(self, snapshot: JobSnapshot) -> bool:
-        if (
-            snapshot.worker_alive
-            or snapshot.commit_started
-            or snapshot.error_code not in (ErrorCode.OFFLINE, ErrorCode.NO_PACKAGE)
-        ):
+        if snapshot.worker_alive or snapshot.commit_started:
             return False
         request = self._jobs.read_request(snapshot.job_id)
-        return (
-            request.purpose is JobPurpose.REPAIR
-            and request.source is JobSource.ONLINE
-            and self._services.online_state().allowed
-            and self._services.manifest_url() != request.manifest_url
+        if (
+            request.purpose is not JobPurpose.REPAIR
+            or request.source is not JobSource.ONLINE
+            or not self._services.online_state().allowed
+            or self._services.manifest_url() == request.manifest_url
+        ):
+            return False
+        if snapshot.error_code is ErrorCode.INCOMPATIBLE:
+            return True  # The original input was rejected, including during install or handoff.
+        return snapshot.stage not in (WorkStage.INSTALL, WorkStage.START) and not local_recovery_material(
+            request, self._jobs._paths(snapshot.job_id)
         )
 
     def _runtime_package_repair_required(self) -> bool:

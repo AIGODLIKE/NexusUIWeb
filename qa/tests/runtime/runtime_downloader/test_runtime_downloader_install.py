@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -152,6 +153,128 @@ def _single_version_id(layout: public_runtime.PublicRuntimePackageLayout) -> str
     entries = [path.name for path in layout.versions_dir.iterdir()]
     assert len(entries) == 1
     return entries[0]
+
+
+def _repair_archive(parent: Path, layout: public_runtime.PublicRuntimePackageLayout, version: str | None) -> Path:
+    from nexus_web.runtime.availability.package import macos, windows
+    from nexus_web.runtime.availability.package.file_operations import sha256_file
+    from nexus_web.runtime.availability.package.metadata import runtime_release_relative_path
+    from qa.tests.runtime._runtime_fixtures import _write_macos_app, _write_windows_runtime, _zip_tree
+
+    root = parent / layout.package_leaf_name
+    if layout.platform_name == "macos":
+        _write_macos_app(root, protocol=_identity().web_protocol)
+        card = macos.macos_runtime_identity_path(root)
+    else:
+        _write_windows_runtime(root)
+        card = windows.runtime_identity_path(root)
+    if version is not None:
+        relative = runtime_release_relative_path(layout.platform_name)
+        (root / relative).write_text(json.dumps({"schema_version": 1, "version": version}), encoding="utf-8")
+        payload = json.loads(card.read_bytes())
+        payload["file_sha256"][relative.as_posix()] = sha256_file(root / relative)
+        card.write_text(json.dumps(payload), encoding="utf-8")
+    archive = parent / "runtime.zip"
+    _zip_tree(root, root.name, archive)
+    return archive
+
+
+def _install_repair_archive(layout: public_runtime.PublicRuntimePackageLayout, archive: Path, job_id: str) -> str:
+    from nexus_web.runtime_downloader.update_model import runtime_requirement
+
+    identity = _identity() if layout.platform_name == "macos" else _windows_identity()
+    requirement = runtime_requirement(identity)
+    prepared = prepare_runtime_package(
+        zip_path=archive,
+        source=JobSource.LOCAL,
+        layout=layout,
+        job_id=job_id,
+        identity=requirement,
+        artifact=PackageArtifactInput(),
+        hooks=PackageHooks(check_control=lambda _: None, report_stage=lambda _: None),
+    )
+    run_install_stage(
+        layout=layout, prepared=prepared, transaction_id=job_id, requirement=requirement, hooks=_HooksRecorder().hooks()
+    )
+    return prepared.package_id
+
+
+@pytest.mark.parametrize("platform", ["macos", "windows"])
+@pytest.mark.parametrize("candidate_version", ["0.2.20", None, "0.2.21"])
+def test_repair_keeps_shared_release_across_interface_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, skip_codesign: None, platform: str, candidate_version: str | None
+) -> None:
+    from nexus_web.runtime.availability.package import macos, macos_identity, windows
+    from nexus_web.runtime_downloader.update_model import runtime_requirement
+
+    _layout(monkeypatch, tmp_path)
+    identity = _identity if platform == "macos" else _windows_identity
+    layout = public_install.public_runtime_layout(platform, identity().arch)
+    native = public_install.native_layout_for_public_runtime(platform, layout.arch)
+    with monkeypatch.context() as newer_host:
+        for module in (macos, macos_identity) if platform == "macos" else (windows,):
+            newer_host.setattr(module, "CURRENT_WEB_PROTOCOL", module.CURRENT_WEB_PROTOCOL + 1)
+        archive = _repair_archive(tmp_path / "new", layout, "0.2.21")
+        installed = _install_repair_archive(layout, archive, "0123456789abcdef")
+        assert public_install.current_package_deep_usable(layout=layout, native_layout=native) == installed
+    assert public_install.current_package_deep_usable(layout=layout, native_layout=native) is None
+    local = _repair_archive(tmp_path / "older", layout, candidate_version)
+    ctl = _controller(tmp_path, _RecordingLauncher(), identity=runtime_requirement(identity()))
+    job = ctl._jobs.create(source=JobSource.LOCAL, local_zip_path=local)
+    paths = model.job_paths_for(tmp_path / "jobs", job)
+    model.write_job_control(paths.control_path, model.JobControl(model.ControlCommand.INSTALL_ALLOWED))
+    worker.run_worker(paths.job_dir, os.getpid(), allow_network=False)
+    snapshot = ctl._job_snapshot(job)
+    assert public_runtime.read_current_pointer(layout).package_id == installed
+    assert _single_version_id(layout) == installed
+    assert snapshot.error_code is model.ErrorCode.INCOMPATIBLE and not snapshot.commit_started
+    assert snapshot.failure_reason == "shared_release_protected"
+
+
+@pytest.mark.parametrize(
+    "candidate_version,has_origin,allowed",
+    [("0.2.20", False, False), ("0.2.21", False, False), ("0.2.21", True, True), ("0.2.22", False, True)],
+)
+@pytest.mark.parametrize("damage", ["missing_ready", "missing_pointer", "invalid_pointer"])
+def test_repair_of_damaged_install_uses_the_recorded_release(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    skip_codesign: None,
+    candidate_version: str,
+    has_origin: bool,
+    allowed: bool,
+    damage: str,
+) -> None:
+    from nexus_web.runtime.availability.package.origin import origin_path
+
+    layout = _layout(monkeypatch, tmp_path)
+    original = _repair_archive(tmp_path / "original", layout, "0.2.21")
+    installed = _install_repair_archive(layout, original, "0123456789abcdef")
+    if damage == "missing_ready":
+        layout.ready_path(installed).unlink()
+    elif damage == "missing_pointer":
+        layout.current_pointer_path.unlink()
+    else:
+        layout.current_pointer_path.write_text("invalid")
+    pointer = layout.current_pointer_path
+    original_pointer = pointer.read_bytes() if pointer.exists() else None
+    if not has_origin:
+        origin_path(layout, installed).unlink()
+    candidate = (
+        original
+        if candidate_version == "0.2.21"
+        else _repair_archive(tmp_path / "candidate", layout, candidate_version)
+    )
+    if allowed:
+        replacement = _install_repair_archive(layout, candidate, "ffeeddccbbaa9988")
+        assert replacement != installed and _single_version_id(layout) == replacement
+        native = public_install.native_layout_for_public_runtime(layout.platform_name, layout.arch)
+        assert public_install.current_package_deep_usable(layout=layout, native_layout=native) == replacement
+    else:
+        with pytest.raises(PackageError, match="Keeping shared runtime"):
+            _install_repair_archive(layout, candidate, "ffeeddccbbaa9988")
+        assert _single_version_id(layout) == installed
+        assert (pointer.read_bytes() if pointer.exists() else None) == original_pointer
 
 
 @pytest.mark.parametrize(("handoff", "committed"), [(False, False), (True, False), (True, True)])
@@ -925,8 +1048,22 @@ def test_superseding_precommit_job_restores_broker_and_clears_install_state(tmp_
     assert old_job_id not in controller._install_orchestrator._broker_stop_ledger
 
 
-@pytest.mark.parametrize("error", [model.ErrorCode.OFFLINE, model.ErrorCode.NO_PACKAGE])
-def test_repair_retry_keeps_the_original_job_and_selection(tmp_path: Path, error: model.ErrorCode) -> None:
+@pytest.mark.parametrize("changed", [False, True])
+@pytest.mark.parametrize(
+    "stage,error",
+    [
+        (model.WorkStage.FETCH, model.ErrorCode.OFFLINE),
+        (model.WorkStage.FETCH, model.ErrorCode.NO_PACKAGE),
+        (model.WorkStage.DOWNLOAD, model.ErrorCode.NETWORK),
+        (model.WorkStage.FETCH, model.ErrorCode.INVALID_MANIFEST),
+        (model.WorkStage.FETCH, model.ErrorCode.INCOMPATIBLE),
+        (model.WorkStage.INSTALL, model.ErrorCode.INCOMPATIBLE),
+        (model.WorkStage.START, model.ErrorCode.INCOMPATIBLE),
+    ],
+)
+def test_repair_retry_requires_reselection_only_when_source_changes(
+    tmp_path: Path, stage: model.WorkStage, error: model.ErrorCode, changed: bool
+) -> None:
     from nexus_web.runtime_downloader.selection import remember_selection
     from nexus_web.runtime_downloader.transfer import runtime_artifact_target
     from qa.tests.runtime.runtime_downloader._transfer_fixtures import _artifact
@@ -939,7 +1076,17 @@ def test_repair_retry_keeps_the_original_job_and_selection(tmp_path: Path, error
     paths = model.job_paths_for(tmp_path / "jobs", job)
     remember_selection(controller._jobs.read_request(job), paths, runtime_artifact_target(_artifact()))
     selected = (paths.job_dir / "selection.json").read_bytes()
-    _snapshot_state(tmp_path, job, status=model.TaskStatus.ERROR, stage=model.WorkStage.FETCH, error_code=error)
+    _snapshot_state(tmp_path, job, status=model.TaskStatus.ERROR, stage=stage, error_code=error)
+    if changed:
+        services.manifest = "https://replacement.test/manifest.json"
+        controller._panel_session._activate("retry_action")
+        assert controller.active_job_id is None and not launcher.launches
+        assert controller.prompt_error and controller.prompt_error[0] is model.ErrorCode.TARGET_CHANGED
+        controller._panel_session._activate("retry_action")
+        new_job = controller.active_job_id
+        assert new_job is not None and new_job != job
+        assert controller._jobs.read_request(new_job).manifest_url == services.manifest
+        return
     assert controller._retry_active_job()
     assert controller.active_job_id == job and len(launcher.launches) == 1
     assert (paths.job_dir / "selection.json").read_bytes() == selected

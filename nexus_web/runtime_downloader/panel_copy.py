@@ -55,6 +55,10 @@ _COPY: Final = {
         "旧插件需要另一版本的组件。请更新插件，现有组件已保留。",
         "The original plug-in needs a different runtime. Update the plug-in. The installed runtime was kept.",
     ),
+    "shared_release_protected": (
+        "已保留共享组件。请更新插件，或选择原安装包或更高版本的兼容包。",
+        "Shared runtime kept. Update the plug-in or choose the original ZIP or a newer compatible release.",
+    ),
     "space": ("磁盘空间不足，请清理空间后重试。", "Not enough disk space. Free space and retry."),
     "invalid_package": (
         "安装包无效，请重新下载或选择其他安装包。",

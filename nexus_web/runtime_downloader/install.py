@@ -144,7 +144,8 @@ def _run_locked_install(
 ) -> Literal["retry", "satisfied", "committed"]:
     layout = context.layout
     try:
-        inspect_runtime_versions(layout).require_clear()
+        inventory = inspect_runtime_versions(layout)
+        inventory.require_clear()
     except (OSError, ValueError, PublicRuntimeInstallError) as exc:
         raise PackageError(ErrorCode.INSTALL, str(exc)) from exc
     if compatible_update_pending(layout):
@@ -159,6 +160,10 @@ def _run_locked_install(
     ):
         remove_runtime_staging_path(layout, context.prepared.staging_path)
         return "satisfied"
+    if context.purpose is JobPurpose.REPAIR:
+        # The transaction retires every managed version, even with an unreadable current pointer.
+        for version_dir in inventory.managed:
+            _require_safe_repair_release(layout, version_dir.name, context.prepared)
     _validate_install_candidate(
         layout=layout,
         prepared=context.prepared,
@@ -208,6 +213,39 @@ def _validate_install_candidate(
             ErrorCode.IN_USE,
             "the runtime package is in use by Web windows or another Blender instance",
         )
+
+
+def _require_safe_repair_release(
+    layout: PublicRuntimePackageLayout, current_package_id: str, prepared: PreparedRuntimePackage
+) -> None:
+    """Protect the shared release even when this host cannot start it."""
+    try:
+        current = read_runtime_release(layout.package_root(current_package_id), layout.platform_name)
+    except ValueError:
+        current = None  # A damaged release record cannot establish a version floor.
+    except OSError as exc:
+        raise filesystem_package_error(exc, operation="read the installed runtime release") from exc
+    if current is None:
+        return
+    try:
+        candidate = read_runtime_release(prepared.staging_path / layout.package_leaf_name, layout.platform_name)
+    except (OSError, ValueError) as exc:
+        raise PackageError(ErrorCode.INVALID_PACKAGE, "Cannot verify the selected runtime release") from exc
+    if candidate is not None and release_version_key(candidate) > release_version_key(current):
+        return
+    if candidate == current:
+        try:
+            origin = read_runtime_origin(layout, current_package_id)
+        except (OSError, ValueError):
+            origin = None
+        if origin is not None and origin.zip_sha256 == prepared.zip_sha256:
+            return
+    raise PackageError(
+        ErrorCode.INCOMPATIBLE,
+        f"Keeping shared runtime {current}; repair requires its original ZIP or a newer release "
+        f"(selected: {candidate or 'unknown'}).",
+        reason="shared_release_protected",
+    )
 
 
 def _prepared_matches_target(prepared: PreparedRuntimePackage, target: RuntimeArtifactTarget) -> bool:
