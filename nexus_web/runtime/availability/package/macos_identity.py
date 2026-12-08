@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from json import JSONDecodeError
-from pathlib import Path, PurePosixPath
-from typing import Final, cast
+from pathlib import Path
+from typing import Final, Literal, cast
 
 from ....contracts.json import JSONValue, expect_int, expect_str, is_object_mapping
 from ....identity.runtime import (
@@ -33,7 +31,7 @@ from .macos_build_proof import (
     MacOSBuildProofError,
     validate_macos_build_proofs,
 )
-from .metadata import CURRENT_WEB_PROTOCOL, validate_runtime_release
+from .metadata import CURRENT_WEB_PROTOCOL, normalized_package_member, parse_package_metadata, validate_runtime_release
 
 # INTENTIONAL_PLATFORM_BOUNDARY: Keep identity parsing beside each platform's
 # fields and error type so macOS and Windows package contracts can evolve independently.
@@ -259,10 +257,10 @@ def _expect_identity_int(payload: Mapping[str, object], key: str) -> int:
 
 
 def _normalize_identity_relative_path(raw_path: str, key: str) -> str:
-    path = PurePosixPath(raw_path.replace("\\", "/"))
-    if not path.parts or path.is_absolute() or ".." in path.parts or any(":" in part for part in path.parts):
+    normalized = normalized_package_member(raw_path)
+    if normalized is None:
         raise MacOSRuntimeIdentityError("invalid", f"macOS runtime identity field {key!r} contains an invalid path")
-    return path.as_posix()
+    return normalized
 
 
 def _expect_string_list(payload: Mapping[str, object], key: str) -> tuple[str, ...]:
@@ -356,7 +354,7 @@ def _validate_identity_semantics(
 
 def parse_macos_runtime_identity_payload(
     payload: Mapping[str, object],
-    expectation: MacOSRuntimeIdentityExpectation | None = None,
+    expectation: MacOSRuntimeIdentityExpectation | Literal["installed"] | None = None,
 ) -> MacOSRuntimeIdentity:
     """Parse and validate a macOS runtime identity-card mapping."""
 
@@ -382,43 +380,35 @@ def parse_macos_runtime_identity_payload(
         built_from_commit=_expect_identity_str(payload, "built_from_commit"),
         built_at_utc=_expect_identity_str(payload, "built_at_utc"),
     )
-    if expectation is None:
-        # The sealed card and build proof attest to the SDK. The consumer owns protocol and ABI.
+    if expectation is None or expectation == "installed":
+        # Repair can inspect another host's installation without authorizing it to run.
         _, separator, chromium = identity.cef_version.rpartition("+chromium-")
         if separator and chromium != identity.chromium_version:
             raise MacOSRuntimeIdentityError("invalid", "CEF and Chromium facts disagree in the identity card.")
         expectation = MacOSRuntimeIdentityExpectation(
-            identity.cef_version, identity.chromium_version, CURRENT_WEB_PROTOCOL, current_macos_bridge_abi()
+            identity.cef_version,
+            identity.chromium_version,
+            identity.web_protocol if expectation == "installed" else CURRENT_WEB_PROTOCOL,
+            identity.bridge_abi if expectation == "installed" else current_macos_bridge_abi(),
         )
     _validate_identity_semantics(identity, expectation)
     return identity
 
 
-def _identity_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    payload: dict[str, object] = {}
-    for key, value in pairs:
-        if key in payload:
-            raise MacOSRuntimeIdentityError("invalid", f"macOS runtime identity contains duplicate field: {key!r}")
-        payload[key] = value
-    return payload
-
-
 def load_macos_runtime_identity(
-    path: Path, *, expectation: MacOSRuntimeIdentityExpectation | None = None
+    path: Path, *, expectation: MacOSRuntimeIdentityExpectation | Literal["installed"] | None = None
 ) -> MacOSRuntimeIdentity:
     """Load and validate the macOS Nexus UI Web runtime identity card."""
 
     if not path.is_file():
         raise MacOSRuntimeIdentityError("missing", f"macOS runtime identity card is missing: {path}")
     try:
-        raw: object = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_identity_object_pairs)
-    except MacOSRuntimeIdentityError:
-        raise
-    except (OSError, JSONDecodeError) as exc:
-        raise MacOSRuntimeIdentityError("invalid", f"macOS runtime identity card cannot be read: {path}") from exc
-    if not is_object_mapping(raw):
-        raise MacOSRuntimeIdentityError("invalid", "macOS runtime identity root must be an object")
-    return parse_macos_runtime_identity_payload(cast(Mapping[str, object], raw), expectation)
+        payload = parse_package_metadata(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise MacOSRuntimeIdentityError(
+            "invalid", f"macOS runtime identity card cannot be read: {path}: {exc}"
+        ) from exc
+    return parse_macos_runtime_identity_payload(payload, expectation)
 
 
 def validate_macos_runtime_package(

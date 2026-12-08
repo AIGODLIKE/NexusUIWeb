@@ -72,6 +72,7 @@ _COPY_KEYS = (
     "target_changed",
     "legacy_runtime_mismatch",
     "shared_release_protected",
+    "shared_release_unverified",
     "space",
     "invalid_package",
     "in_use",

@@ -14,7 +14,13 @@ from .cleanup_snapshot import member_kind, read_cleanup_snapshot
 from .file_operations import walk_package_tree
 from .install_model import PublicRuntimeInstallError, read_install_pending_marker
 from .macos import MACOS_RUNTIME_ICON_RELATIVE_PATH
-from .macos_identity import MACOS_RUNTIME_IDENTITY_RELATIVE_PATH, MACOS_RUNTIME_REQUIRED_ENTRIES
+from .macos_identity import (
+    MACOS_RUNTIME_IDENTITY_RELATIVE_PATH,
+    MACOS_RUNTIME_REQUIRED_ENTRIES,
+    load_macos_runtime_identity,
+    macos_runtime_identity_path,
+)
+from .metadata import normalized_package_member, parse_package_metadata, validate_runtime_release
 from .public_runtime import (
     IGNORABLE_VERSION_METADATA_FILES,
     PublicRuntimePackageLayout,
@@ -22,7 +28,11 @@ from .public_runtime import (
     validate_runtime_install_tree_path,
     validate_runtime_package_id,
 )
-from .windows import WINDOWS_RUNTIME_IDENTITY_FILENAME
+from .windows import (
+    WINDOWS_RUNTIME_IDENTITY_FILENAME,
+    load_windows_runtime_identity,
+    runtime_identity_path,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +50,16 @@ class RuntimeInventory:
                 path=self.unknown[0],
                 remaining=len(self.unknown),
             )
+
+
+def verified_installed_release(layout: PublicRuntimePackageLayout, package_id: str) -> str | None:
+    """Read this installation's release even when its interface belongs to another host."""
+    root = layout.package_root(package_id)
+    if layout.platform_name == "macos":
+        hashes = load_macos_runtime_identity(macos_runtime_identity_path(root), expectation="installed").file_sha256
+    else:
+        hashes = load_windows_runtime_identity(runtime_identity_path(root), expectation="installed").file_sha256
+    return validate_runtime_release(root, layout.platform_name, dict(hashes), deep=True)
 
 
 def inspect_runtime_versions(layout: PublicRuntimePackageLayout) -> RuntimeInventory:
@@ -213,11 +233,14 @@ def _package_members(root: Path, platform: str) -> set[str]:
         expected.update(_sealed_macos_members(root))
     if card.is_file() and not card.is_symlink():
         try:
-            value: object = json.loads(card.read_text(encoding="utf-8"))
+            card_data = parse_package_metadata(card.read_text(encoding="utf-8-sig"))
         except ValueError:
             return expected
-        if is_object_mapping(value) and is_object_mapping(hashes := value.get("file_sha256")):
-            expected.update(name for name in hashes if isinstance(name, str))
+        # Ownership uses declared names even if a damaged digest prevents validating the release.
+        if is_object_mapping(hashes := card_data.get("file_sha256")):
+            expected.update(
+                member for name in hashes if isinstance(name, str) and (member := normalized_package_member(name))
+            )
     return expected
 
 

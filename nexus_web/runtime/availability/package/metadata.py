@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final, cast
-
-from .file_operations import sha256_file
 
 # protocol version negotiated between the Python host and the helper process;
 # must match the value embedded in the runtime identity card and the helper binary.
@@ -29,11 +28,28 @@ def release_version_key(value: str) -> tuple[int, int, int]:
     return int(match[1]), int(match[2]), int(match[3])
 
 
-def parse_runtime_release(text: str) -> str:
-    raw: object = json.loads(text)
+def _unique_metadata_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields: dict[str, object] = {}
+    for name, value in pairs:
+        if name in fields:
+            raise ValueError(f"duplicate field in package metadata: {name!r}")
+        fields[name] = value
+    return fields
+
+
+def parse_package_metadata(text: str) -> dict[str, object]:
+    """Read one unambiguous JSON object from a runtime identity card or release record."""
+    try:
+        raw: object = json.loads(text, object_pairs_hook=_unique_metadata_fields)
+    except RecursionError as exc:
+        raise ValueError("invalid package metadata") from exc
     if not isinstance(raw, dict):
-        raise ValueError("invalid runtime release metadata")
-    payload = cast(dict[str, object], raw)
+        raise ValueError("package metadata must be a JSON object")
+    return cast(dict[str, object], raw)
+
+
+def parse_runtime_release(text: str) -> str:
+    payload = parse_package_metadata(text)
     if set(payload) != {"schema_version", "version"}:
         raise ValueError("invalid runtime release metadata")
     if type(payload["schema_version"]) is not int or payload["schema_version"] != 1:
@@ -45,20 +61,33 @@ def parse_runtime_release(text: str) -> str:
     return version
 
 
+def normalized_package_member(name: str) -> str | None:
+    """Return a store-relative identity-card path in the package's canonical spelling."""
+    path = PurePosixPath(name.replace("\\", "/"))
+    if not path.parts or path.is_absolute() or ".." in path.parts or any(":" in part for part in path.parts):
+        return None
+    return path.as_posix()
+
+
 def runtime_release_relative_path(platform: str) -> Path:
     if platform == "macos":
         return Path("Contents", "Resources", RUNTIME_RELEASE_FILENAME)
     return Path(RUNTIME_RELEASE_FILENAME)
 
 
-def read_runtime_release(package_root: Path, platform: str) -> str | None:
-    """Read installed metadata without hashing native payloads on the hot path."""
-    path = package_root / runtime_release_relative_path(platform)
+def _release_bytes(path: Path) -> bytes | None:
     try:
-        text = path.read_text(encoding="utf-8")
+        return path.read_bytes()
     except FileNotFoundError:
+        if path.is_symlink():
+            raise ValueError("runtime release metadata link is broken") from None
         return None
-    return parse_runtime_release(text)
+
+
+def read_runtime_release(package_root: Path, platform: str) -> str | None:
+    """Read the release number from package contents."""
+    data = _release_bytes(package_root / runtime_release_relative_path(platform))
+    return None if data is None else parse_runtime_release(data.decode("utf-8"))
 
 
 def write_runtime_release(package_root: Path, platform: str) -> Path:
@@ -70,16 +99,17 @@ def write_runtime_release(package_root: Path, platform: str) -> Path:
     return path
 
 
-def validate_runtime_release(package_root: Path, platform: str, hashes: Mapping[str, str], *, deep: bool) -> None:
+def validate_runtime_release(package_root: Path, platform: str, hashes: Mapping[str, str], *, deep: bool) -> str | None:
     relative = runtime_release_relative_path(platform)
-    version = read_runtime_release(package_root, platform)
     expected = hashes.get(relative.as_posix())
-    if version is None and expected is None:
-        return
-    if version is None or expected is None:
+    data = _release_bytes(package_root / relative)
+    if data is None and expected is None:
+        return None
+    if data is None or expected is None:
         raise ValueError("runtime release metadata is missing or not covered by package integrity")
-    if deep and sha256_file(package_root / relative) != expected:
+    if deep and hashlib.sha256(data).hexdigest() != expected:
         raise ValueError("runtime release metadata hash mismatch")
+    return parse_runtime_release(data.decode("utf-8"))
 
 
 __all__ = [

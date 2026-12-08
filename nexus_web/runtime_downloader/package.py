@@ -9,18 +9,17 @@ opened once in read-only mode and never modified.
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import shutil
 import stat
 import unicodedata
 import zipfile
 import zlib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
-from typing import BinaryIO, Final, cast
+from typing import BinaryIO, Final
 
 from ..runtime.availability.package.file_operations import filesystem_path, nearest_existing_parent
 from ..runtime.availability.package.macos import preserve_macos_download_marker
@@ -29,7 +28,11 @@ from ..runtime.availability.package.macos_identity import (
     MacOSRuntimeIdentityError,
     parse_macos_runtime_identity_payload,
 )
-from ..runtime.availability.package.metadata import parse_runtime_release, runtime_release_relative_path
+from ..runtime.availability.package.metadata import (
+    parse_package_metadata,
+    parse_runtime_release,
+    runtime_release_relative_path,
+)
 from ..runtime.availability.package.public_runtime import (
     PublicRuntimePackageLayout,
     validate_runtime_install_tree_path,
@@ -53,7 +56,7 @@ from .prepared_package import (
     validate_prepared_runtime_package,
     write_prepared_package,
 )
-from .transfer import RemoteArtifact, TransferError, strict_pairs
+from .transfer import RemoteArtifact
 from .update_model import HostRequirement, accepts_artifact, compatibility_identity
 
 _FREE_SPACE_MARGIN_BYTES: Final = 256 * 1024 * 1024
@@ -477,18 +480,13 @@ def _read_identity_card(
     if card.file_size > _IDENTITY_CARD_MAX_BYTES:
         raise PackageError(ErrorCode.INVALID_PACKAGE, "runtime identity card is too large")
     try:
-        text = archive.read(card).decode("utf-8")
+        text = archive.read(card).decode("utf-8-sig")
     except (OSError, RuntimeError, UnicodeDecodeError, zipfile.BadZipFile, zlib.error) as exc:
         raise PackageError(ErrorCode.INVALID_PACKAGE, f"runtime identity card cannot be read: {exc}") from exc
     try:
-        payload: object = json.loads(text, object_pairs_hook=strict_pairs)
-    except json.JSONDecodeError as exc:
-        raise PackageError(ErrorCode.INVALID_PACKAGE, f"runtime identity card is not valid JSON: {exc}") from exc
-    except TransferError as exc:
-        raise PackageError(ErrorCode.INVALID_PACKAGE, f"runtime identity card has duplicate keys: {exc}") from exc
-    if not isinstance(payload, dict):
-        raise PackageError(ErrorCode.INVALID_PACKAGE, "runtime identity card must be an object")
-    mapping: Mapping[str, object] = cast("dict[str, object]", payload)
+        mapping = parse_package_metadata(text)
+    except ValueError as exc:
+        raise PackageError(ErrorCode.INVALID_PACKAGE, f"invalid runtime identity card: {exc}") from exc
     try:
         if platform_name == "macos":
             identity = parse_macos_runtime_identity_payload(mapping)

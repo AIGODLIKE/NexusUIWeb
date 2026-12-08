@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from ..contracts.json import JSONScalar, is_object_mapping
+from ..runtime.availability.package.inventory import verified_installed_release
 from ..runtime.availability.package.metadata import read_runtime_release
 from ..runtime.availability.package.origin import RuntimeOriginSource, RuntimePackageOrigin
 from ..runtime.availability.package.public_runtime import PublicRuntimePackageLayout
@@ -142,15 +143,11 @@ def installed_runtime_matches_target(
 ) -> bool:
     if not runtime_origin_matches_target(origin, target):
         return False
-    if target.runtime_release_version is None:
-        return True
     try:
-        return (
-            read_runtime_release(layout.package_root(origin.package_id), layout.platform_name)
-            == target.runtime_release_version
-        )
+        release = verified_installed_release(layout, origin.package_id)
     except (OSError, ValueError):
         return False
+    return target.runtime_release_version is None or release == target.runtime_release_version
 
 
 def runtime_origin_matches_target(origin: RuntimePackageOrigin, target: RuntimeArtifactTarget) -> bool:

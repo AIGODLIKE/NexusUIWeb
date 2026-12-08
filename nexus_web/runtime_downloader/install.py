@@ -26,7 +26,7 @@ from ..runtime.availability.package.install import (
     validate_staged_public_runtime_package,
 )
 from ..runtime.availability.package.install_model import PublicRuntimeInstallError, read_install_pending_marker
-from ..runtime.availability.package.inventory import inspect_runtime_versions
+from ..runtime.availability.package.inventory import inspect_runtime_versions, verified_installed_release
 from ..runtime.availability.package.metadata import read_runtime_release, release_version_key
 from ..runtime.availability.package.origin import (
     RuntimeOriginArtifact,
@@ -220,9 +220,20 @@ def _require_safe_repair_release(
 ) -> None:
     """Protect the shared release even when this host cannot start it."""
     try:
-        current = read_runtime_release(layout.package_root(current_package_id), layout.platform_name)
-    except ValueError:
-        current = None  # A damaged release record cannot establish a version floor.
+        origin = read_runtime_origin(layout, current_package_id)
+    except (OSError, ValueError):
+        origin = None
+    if origin is not None and origin.zip_sha256 == prepared.zip_sha256:
+        return
+    try:
+        current = verified_installed_release(layout, current_package_id)
+    except (ValueError, RecursionError) as exc:
+        raise PackageError(
+            ErrorCode.INCOMPATIBLE,
+            "Keeping shared runtime: its installed release cannot be verified. Choose the original ZIP "
+            "or contact the maintainer.",
+            reason="shared_release_unverified",
+        ) from exc
     except OSError as exc:
         raise filesystem_package_error(exc, operation="read the installed runtime release") from exc
     if current is None:
@@ -233,13 +244,6 @@ def _require_safe_repair_release(
         raise PackageError(ErrorCode.INVALID_PACKAGE, "Cannot verify the selected runtime release") from exc
     if candidate is not None and release_version_key(candidate) > release_version_key(current):
         return
-    if candidate == current:
-        try:
-            origin = read_runtime_origin(layout, current_package_id)
-        except (OSError, ValueError):
-            origin = None
-        if origin is not None and origin.zip_sha256 == prepared.zip_sha256:
-            return
     raise PackageError(
         ErrorCode.INCOMPATIBLE,
         f"Keeping shared runtime {current}; repair requires its original ZIP or a newer release "
@@ -323,7 +327,7 @@ def _current_accepts_compatible_update(
     target: RuntimeArtifactTarget,
 ) -> bool:
     try:
-        current_version = read_runtime_release(layout.package_root(package_id), layout.platform_name)
+        current_version = verified_installed_release(layout, package_id)
     except (OSError, ValueError):
         return False
     if current_version is not None and (

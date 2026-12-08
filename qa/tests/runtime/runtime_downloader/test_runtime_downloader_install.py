@@ -43,6 +43,7 @@ from qa.tests.runtime._runtime_fixtures import (
     _FakeServices,
     _macos_zip,
     _RecordingLauncher,
+    _repair_archive,
     _windows_zip,
     _write_job,
 )
@@ -155,30 +156,6 @@ def _single_version_id(layout: public_runtime.PublicRuntimePackageLayout) -> str
     return entries[0]
 
 
-def _repair_archive(parent: Path, layout: public_runtime.PublicRuntimePackageLayout, version: str | None) -> Path:
-    from nexus_web.runtime.availability.package import macos, windows
-    from nexus_web.runtime.availability.package.file_operations import sha256_file
-    from nexus_web.runtime.availability.package.metadata import runtime_release_relative_path
-    from qa.tests.runtime._runtime_fixtures import _write_macos_app, _write_windows_runtime, _zip_tree
-
-    root = parent / layout.package_leaf_name
-    if layout.platform_name == "macos":
-        _write_macos_app(root, protocol=_identity().web_protocol)
-        card = macos.macos_runtime_identity_path(root)
-    else:
-        _write_windows_runtime(root)
-        card = windows.runtime_identity_path(root)
-    if version is not None:
-        relative = runtime_release_relative_path(layout.platform_name)
-        (root / relative).write_text(json.dumps({"schema_version": 1, "version": version}), encoding="utf-8")
-        payload = json.loads(card.read_bytes())
-        payload["file_sha256"][relative.as_posix()] = sha256_file(root / relative)
-        card.write_text(json.dumps(payload), encoding="utf-8")
-    archive = parent / "runtime.zip"
-    _zip_tree(root, root.name, archive)
-    return archive
-
-
 def _install_repair_archive(layout: public_runtime.PublicRuntimePackageLayout, archive: Path, job_id: str) -> str:
     from nexus_web.runtime_downloader.update_model import runtime_requirement
 
@@ -275,6 +252,70 @@ def test_repair_of_damaged_install_uses_the_recorded_release(
             _install_repair_archive(layout, candidate, "ffeeddccbbaa9988")
         assert _single_version_id(layout) == installed
         assert (pointer.read_bytes() if pointer.exists() else None) == original_pointer
+
+
+@pytest.mark.parametrize("platform", ["macos", "windows"])
+@pytest.mark.parametrize("damaged_version", [None, "invalid", "0.2.1", "0.2.93", "bad_checksum"])
+def test_damaged_release_record_requires_original_zip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, skip_codesign: None, platform: str, damaged_version: str | None
+) -> None:
+    from nexus_web.runtime.availability.package.metadata import runtime_release_relative_path
+    from nexus_web.runtime.availability.package.origin import origin_path
+
+    _layout(monkeypatch, tmp_path)
+    identity = _identity() if platform == "macos" else _windows_identity()
+    layout = public_install.public_runtime_layout(platform, identity.arch)
+    original = _repair_archive(tmp_path / "original", layout, "0.2.23", card_encoding="utf-8-sig")
+    installed = _install_repair_archive(layout, original, "0123456789abcdef")
+    release = layout.package_root(installed) / runtime_release_relative_path(platform)
+    if damaged_version is None:
+        release.unlink()
+    elif damaged_version == "bad_checksum":
+        card = release.with_name("nexus_web_ui_runtime.json")
+        payload = json.loads(card.read_text(encoding="utf-8-sig"))
+        key = runtime_release_relative_path(platform).as_posix()
+        payload["file_sha256"][key] = "damaged"
+        card.write_text(json.dumps(payload), encoding="utf-8-sig")
+    else:
+        release.write_text(json.dumps({"schema_version": 1, "version": damaged_version}), encoding="utf-8")
+
+    pointer = layout.current_pointer_path.read_bytes()
+    older = _repair_archive(tmp_path / "older", layout, "0.2.22")
+    newer = _repair_archive(tmp_path / "newer", layout, "0.2.94")
+    origin = origin_path(layout, installed)
+    receipt = origin.read_bytes()
+    for archive in (older, newer, original):
+        if archive == original:
+            origin.unlink()
+        with pytest.raises(PackageError) as error:
+            _install_repair_archive(layout, archive, "ffeeddccbbaa9988")
+        assert error.value.code is model.ErrorCode.INCOMPATIBLE
+        assert error.value.reason == "shared_release_unverified"
+        assert read_install_pending_marker(layout) is None
+        assert _single_version_id(layout) == installed
+        assert layout.current_pointer_path.read_bytes() == pointer
+
+    origin.write_bytes(receipt)
+    restored = _install_repair_archive(layout, original, "ffeeddccbbaa9988")
+    native = public_install.native_layout_for_public_runtime(platform, layout.arch)
+    assert restored != installed and _single_version_id(layout) == restored
+    assert public_install.current_package_deep_usable(layout=layout, native_layout=native) == restored
+
+
+@pytest.mark.parametrize("platform", ["macos", "windows"])
+def test_repair_upgrades_genuinely_unnumbered_runtime(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, skip_codesign: None, platform: str
+) -> None:
+    _layout(monkeypatch, tmp_path)
+    identity = _identity() if platform == "macos" else _windows_identity()
+    layout = public_install.public_runtime_layout(platform, identity.arch)
+    legacy = _install_repair_archive(layout, _repair_archive(tmp_path / "legacy", layout, None), "0123456789abcdef")
+    layout.ready_path(legacy).unlink()
+    replacement = _repair_archive(tmp_path / "new", layout, "0.2.23")
+    installed = _install_repair_archive(layout, replacement, "ffeeddccbbaa9988")
+    native = public_install.native_layout_for_public_runtime(platform, layout.arch)
+    assert installed != legacy and _single_version_id(layout) == installed
+    assert public_install.current_package_deep_usable(layout=layout, native_layout=native) == installed
 
 
 @pytest.mark.parametrize(("handoff", "committed"), [(False, False), (True, False), (True, True)])

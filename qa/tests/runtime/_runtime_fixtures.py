@@ -37,6 +37,7 @@ __all__ = [
     "_record_pipe_writes",
     "_RecordedLaunch",
     "_RecordingLauncher",
+    "_repair_archive",
     "_windows_zip",
     "_write_macos_app",
     "_write_job",
@@ -358,6 +359,37 @@ def _write_windows_runtime(root: Path, *, nexus_web_ui_version: str = "0.1.0") -
     )
 
 
+def _repair_archive(
+    parent: Path,
+    layout: public_runtime.PublicRuntimePackageLayout,
+    version: str | None,
+    *,
+    card_encoding: str = "utf-8",
+) -> Path:
+    from nexus_web.runtime.availability.package.metadata import runtime_release_relative_path
+
+    root = parent / layout.package_leaf_name
+    if layout.platform_name == "macos":
+        _write_macos_app(root, protocol=macos_package.CURRENT_WEB_PROTOCOL)
+        card = macos_package.macos_runtime_identity_path(root)
+    else:
+        _write_windows_runtime(root)
+        card = windows_package.runtime_identity_path(root)
+    if version is not None:
+        relative = runtime_release_relative_path(layout.platform_name)
+        (root / relative).write_text(json.dumps({"schema_version": 1, "version": version}), encoding="utf-8")
+        payload = json.loads(card.read_bytes())
+        payload["file_sha256"][relative.as_posix()] = sha256_file(root / relative)
+        if layout.platform_name == "windows":
+            payload["file_sha256"] = {
+                name.replace("/", "\\"): digest for name, digest in payload["file_sha256"].items()
+            }
+        card.write_text(json.dumps(payload), encoding=card_encoding)
+    archive = parent / "runtime.zip"
+    _zip_tree(root, root.name, archive)
+    return archive
+
+
 def _zip_tree(source: Path, top_root: str, zip_path: Path, *, stored_member: str | None = None) -> None:
     with zipfile.ZipFile(zip_path, "w") as archive:
         for path in sorted(source.rglob("*")):
@@ -396,15 +428,20 @@ def _windows_zip(tmp_path: Path, *, nexus_web_ui_version: str = "0.1.0") -> Path
     return zip_path
 
 
-def _artifact_for(zip_path: Path, *, nexus_web_ui_version: str = "0.1.0") -> RemoteArtifact:
+def _artifact_for(zip_path: Path, *, nexus_web_ui_version: str = "0.1.0", platform: str = "macos") -> RemoteArtifact:
     body = zip_path.read_bytes()
     with zipfile.ZipFile(zip_path) as archive:
         declared = sum(info.file_size for info in archive.infolist())
-    expected = macos_package.expected_macos_runtime_identity()
+    arch = "arm64" if platform == "macos" else "x64"
+    expected = (
+        macos_package.expected_macos_runtime_identity()
+        if platform == "macos"
+        else windows_package.expected_windows_runtime_identity()
+    )
     return RemoteArtifact(
-        artifact_id="nexus-runtime-macos-arm64-0.1.0",
-        platform="macos",
-        arch="arm64",
+        artifact_id=f"nexus-runtime-{platform}-{arch}-0.1.0",
+        platform=platform,
+        arch=arch,
         cef_version=expected.cef_version,
         chromium_version=expected.chromium_version,
         web_protocol=expected.web_protocol,

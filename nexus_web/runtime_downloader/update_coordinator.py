@@ -11,7 +11,8 @@ from pathlib import Path
 from ..runtime.availability.package.file_lock import SystemFileLock
 from ..runtime.availability.package.install import public_runtime_layout
 from ..runtime.availability.package.install_model import read_install_pending_marker
-from ..runtime.availability.package.metadata import read_runtime_release, release_version_key
+from ..runtime.availability.package.inventory import verified_installed_release
+from ..runtime.availability.package.metadata import release_version_key
 from ..runtime.availability.package.origin import (
     RuntimeOriginError,
     RuntimeOriginSource,
@@ -218,8 +219,15 @@ class UpdateCoordinator:
     ) -> bool:
         if not accepts_artifact(self._identity, compatibility_identity(target)):
             return False
-        self.current_version = self._current_release_version()
-        origin = self._current_origin()
+        try:
+            self.current_version, origin = self._current_installation()
+        except (OSError, ValueError) as exc:
+            self.clear_offer()
+            self.current_version = None
+            self._services.report_error(
+                f"runtime compatible update skipped: cannot verify the installed release: {exc}"
+            )
+            return False
         if self._known_or_conflicting(origin, target, key[1]) or not self._release_can_advance(origin, target):
             return False
         if (
@@ -399,22 +407,15 @@ class UpdateCoordinator:
             and current_generation == (request.owner_id, request.service_epoch)
         )
 
-    def _current_origin(self) -> RuntimePackageOrigin | None:
+    def _current_installation(self) -> tuple[str | None, RuntimePackageOrigin | None]:
         layout = public_runtime_layout(self._identity.platform, self._identity.arch)
+        package_id = read_current_pointer(layout).package_id
+        version = verified_installed_release(layout, package_id)
         try:
-            package_id = read_current_pointer(layout).package_id
             origin = read_runtime_origin(layout, package_id)
-        except (OSError, ValueError, RuntimeOriginError):
-            return None
-        return origin if self._origin_matches_identity(origin) else None
-
-    def _current_release_version(self) -> str | None:
-        layout = public_runtime_layout(self._identity.platform, self._identity.arch)
-        try:
-            package_id = read_current_pointer(layout).package_id
-            return read_runtime_release(layout.package_root(package_id), self._identity.platform)
         except (OSError, ValueError):
-            return None
+            return version, None
+        return version, origin if self._origin_matches_identity(origin) else None
 
     def _origin_matches_identity(self, origin: RuntimePackageOrigin) -> bool:
         return accepts_artifact(self._identity, compatibility_identity(origin))

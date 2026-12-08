@@ -49,6 +49,7 @@ from qa.tests.runtime._runtime_fixtures import (
     _FakeHandle,
     _FakeServices,
     _macos_zip,
+    _repair_archive,
 )
 from qa.tests.runtime._runtime_fixtures import (
     _isolated_public_runtime_layout as _layout,
@@ -145,19 +146,21 @@ def _online_origin(*, runtime_revision: int = 0) -> RuntimePackageOrigin:
     )
 
 
-def _fixed_online_origin(
+def _fixed_online_installation(
     *, runtime_revision: int = 0
-) -> Callable[[update_coordinator_module.UpdateCoordinator], RuntimePackageOrigin | None]:
-    return _fixed_origin(_online_origin(runtime_revision=runtime_revision))
+) -> Callable[[update_coordinator_module.UpdateCoordinator], tuple[None, RuntimePackageOrigin | None]]:
+    return _fixed_installation(_online_origin(runtime_revision=runtime_revision))
 
 
-def _fixed_origin(
+def _fixed_installation(
     origin: RuntimePackageOrigin | None,
-) -> Callable[[update_coordinator_module.UpdateCoordinator], RuntimePackageOrigin | None]:
-    def read_origin(_coordinator: update_coordinator_module.UpdateCoordinator) -> RuntimePackageOrigin | None:
-        return origin
+) -> Callable[[update_coordinator_module.UpdateCoordinator], tuple[None, RuntimePackageOrigin | None]]:
+    def installed(
+        _coordinator: update_coordinator_module.UpdateCoordinator,
+    ) -> tuple[None, RuntimePackageOrigin | None]:
+        return None, origin
 
-    return read_origin
+    return installed
 
 
 def _unversioned_origin(source: RuntimeOriginSource) -> RuntimePackageOrigin:
@@ -271,7 +274,9 @@ def test_manifest_check_offers_locked_target_without_downloading(
         "missing": None,
     }
     monkeypatch.setattr(
-        update_coordinator_module.UpdateCoordinator, "_current_origin", _fixed_origin(origins[origin_source])
+        update_coordinator_module.UpdateCoordinator,
+        "_current_installation",
+        _fixed_installation(origins[origin_source]),
     )
     services = _FakeServices()
     services.runtime_available = True
@@ -324,7 +329,10 @@ def test_manifest_check_offers_locked_target_without_downloading(
 
 
 @pytest.mark.parametrize("forced", [False, True])
-def test_update_card_retries_the_displayed_target_after_offline_click(tmp_path: Path, forced: bool) -> None:
+def test_update_card_retries_the_displayed_target_after_offline_click(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, forced: bool
+) -> None:
+    monkeypatch.setattr(update_coordinator_module.UpdateCoordinator, "_current_installation", _fixed_installation(None))
     services = _FakeServices()
     services.runtime_available = True
     services.blocker_codes = ()
@@ -376,7 +384,10 @@ def test_update_card_retries_the_displayed_target_after_offline_click(tmp_path: 
     assert request.target == target and request.manifest_url == original_source
 
 
-def test_update_card_forgets_feedback_and_press_when_offer_changes(tmp_path: Path) -> None:
+def test_update_card_forgets_feedback_and_press_when_offer_changes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(update_coordinator_module.UpdateCoordinator, "_current_installation", _fixed_installation(None))
     services = _FakeServices()
     services.runtime_available = True
     services.blocker_codes = ()
@@ -434,7 +445,9 @@ def test_manifest_check_failure_stays_background_only(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(update_coordinator_module.UpdateCoordinator, "_current_origin", _fixed_online_origin())
+    monkeypatch.setattr(
+        update_coordinator_module.UpdateCoordinator, "_current_installation", _fixed_online_installation()
+    )
     services = _FakeServices()
     services.runtime_available = True
     services.blocker_codes = ()
@@ -470,7 +483,9 @@ def test_manifest_check_launch_failure_does_not_break_client_binding(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(update_coordinator_module.UpdateCoordinator, "_current_origin", _fixed_online_origin())
+    monkeypatch.setattr(
+        update_coordinator_module.UpdateCoordinator, "_current_installation", _fixed_online_installation()
+    )
     services = _FakeServices()
     services.runtime_available = True
     services.blocker_codes = ()
@@ -493,8 +508,8 @@ def test_local_and_development_origins_check_updates_when_online(
 ) -> None:
     monkeypatch.setattr(
         update_coordinator_module.UpdateCoordinator,
-        "_current_origin",
-        _fixed_origin(_unversioned_origin(source)),
+        "_current_installation",
+        _fixed_installation(_unversioned_origin(source)),
     )
     services = _FakeServices()
     services.runtime_available = True
@@ -545,7 +560,9 @@ def test_changed_accepted_target_is_rechecked_instead_of_downloaded(
     tmp_path: Path,
     retry_error: model.ErrorCode | None,
 ) -> None:
-    monkeypatch.setattr(update_coordinator_module.UpdateCoordinator, "_current_origin", _fixed_online_origin())
+    monkeypatch.setattr(
+        update_coordinator_module.UpdateCoordinator, "_current_installation", _fixed_online_installation()
+    )
     services = _FakeServices()
     services.runtime_available = True
     services.blocker_codes = ()
@@ -1250,8 +1267,8 @@ def test_same_artifact_cannot_advance_an_established_revision(
 ) -> None:
     monkeypatch.setattr(
         update_coordinator_module.UpdateCoordinator,
-        "_current_origin",
-        _fixed_online_origin(runtime_revision=1),
+        "_current_installation",
+        _fixed_online_installation(runtime_revision=1),
     )
     services = _FakeServices()
     controller = _controller(tmp_path, _FreshHandleLauncher(), services, identity=_identity())
@@ -1363,8 +1380,8 @@ def test_online_origin_only_offers_strictly_higher_runtime_revision(
 ) -> None:
     monkeypatch.setattr(
         update_coordinator_module.UpdateCoordinator,
-        "_current_origin",
-        _fixed_online_origin(runtime_revision=4),
+        "_current_installation",
+        _fixed_online_installation(runtime_revision=4),
     )
     services = _FakeServices()
     controller = _controller(tmp_path, _FreshHandleLauncher(), services, identity=_identity())
@@ -1506,27 +1523,17 @@ def test_every_compatible_update_file_crash_point_restores_old_runtime(
 def test_component_release_prevents_downgrade_for_every_source(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, source: RuntimeOriginSource, available: str | None, offered: bool
 ) -> None:
-    from nexus_web.runtime.availability.package.metadata import runtime_release_relative_path
-    from nexus_web.runtime_downloader.transfer import runtime_artifact_target
-
     layout = _layout(monkeypatch, tmp_path)
-    origin = (
-        _online_origin(runtime_revision=2) if source is RuntimeOriginSource.ONLINE_ZIP else _unversioned_origin(source)
-    )
-    release = layout.package_root(origin.package_id) / runtime_release_relative_path("macos")
-    release.parent.mkdir(parents=True, exist_ok=True)
-    release.write_text('{"schema_version": 1, "version": "0.2.1"}')
-    monkeypatch.setattr(update_coordinator_module.UpdateCoordinator, "_current_origin", _fixed_origin(origin))
-
-    def installed_release(_coordinator: update_coordinator_module.UpdateCoordinator) -> str:
-        return "0.2.1"
-
-    monkeypatch.setattr(update_coordinator_module.UpdateCoordinator, "_current_release_version", installed_release)
-
-    def installed_origin(_layout: public_runtime.PublicRuntimePackageLayout, _package_id: str) -> RuntimePackageOrigin:
-        return origin
-
-    monkeypatch.setattr(downloader_install_module, "read_runtime_origin", installed_origin)
+    monkeypatch.setattr(downloader_install_module, "_verify_macos_codesign", _accept_codesign)
+    original = _repair_archive(tmp_path / "original", layout, "0.2.1")
+    prepared = _prepare_local(layout, original, job_id="0123456789abcdef")
+    run_install_stage(layout=layout, prepared=prepared, transaction_id="0123456789abcdef", hooks=_install_hooks())
+    origin = read_runtime_origin(layout, prepared.package_id)
+    if source is RuntimeOriginSource.ONLINE_ZIP:
+        origin = replace(
+            _online_origin(runtime_revision=2), package_id=prepared.package_id, zip_sha256=origin.zip_sha256
+        )
+        write_runtime_origin(layout, origin)
     target = runtime_artifact_target(_artifact_for(_macos_zip(tmp_path / "target")))
     target = replace(target, runtime_revision=3, runtime_release_version=available)
     controller = _controller(tmp_path, _FreshHandleLauncher(), _FakeServices(), identity=_identity())
@@ -1534,6 +1541,47 @@ def test_component_release_prevents_downgrade_for_every_source(
     assert downloader_install_module._current_accepts_compatible_update(layout, origin.package_id, target) is offered
     if offered:
         assert controller._updates.version_unknown is False
+
+
+@pytest.mark.parametrize("platform", ("macos", "windows"))
+def test_unverified_release_cannot_offer_accept_or_confirm_an_update(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, platform: str
+) -> None:
+    from nexus_web.runtime.availability.package.metadata import runtime_release_relative_path
+    from nexus_web.runtime_downloader.selection import installed_runtime_matches_target
+    from nexus_web.runtime_downloader.update_model import compatibility_identity
+    from qa.tests.runtime._runtime_fixtures import _windows_zip
+
+    _layout(monkeypatch, tmp_path)
+    archive = _macos_zip(tmp_path / "target") if platform == "macos" else _windows_zip(tmp_path / "target")
+    target = runtime_artifact_target(_artifact_for(archive, platform=platform))
+    identity = compatibility_identity(target)
+    store = update_coordinator_module.public_runtime_layout(platform, identity.arch)
+    monkeypatch.setattr(downloader_install_module, "_verify_macos_codesign", _accept_codesign)
+    prepared = prepare_runtime_package(
+        zip_path=_repair_archive(tmp_path / "original", store, "0.2.23"),
+        source=model.JobSource.LOCAL,
+        layout=store,
+        job_id="0123456789abcdef",
+        identity=identity,
+        artifact=PackageArtifactInput(),
+        hooks=_hooks(),
+    )
+    run_install_stage(layout=store, prepared=prepared, transaction_id="0123456789abcdef", hooks=_install_hooks())
+    origin = read_runtime_origin(store, prepared.package_id)
+    controller = _controller(tmp_path, _FreshHandleLauncher(), _FakeServices(), identity=identity)
+    key = (identity, "b" * 64)
+    assert controller._updates.accept_target(replace(target, runtime_release_version="0.2.24"), key=key)
+    release = store.package_root(prepared.package_id) / runtime_release_relative_path(platform)
+    release.write_text('{"schema_version": 1, "version": "0.2.1"}', encoding="utf-8")
+    older = replace(target, runtime_release_version="0.2.22")
+    assert not controller._updates.accept_target(older, key=key)
+    assert controller.update_target is None
+    assert not downloader_install_module._current_accepts_compatible_update(store, prepared.package_id, older)
+    assert origin.zip_sha256 is not None
+    for number in ("0.2.1", None):
+        same_zip = replace(target, sha256=origin.zip_sha256, runtime_release_version=number)
+        assert not installed_runtime_matches_target(store, origin, same_zip)
 
 
 @pytest.mark.parametrize("platform", ("macos", "windows"))

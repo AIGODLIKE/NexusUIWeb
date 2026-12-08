@@ -59,6 +59,10 @@ _COPY: Final = {
         "已保留共享组件。请更新插件，或选择原安装包或更高版本的兼容包。",
         "Shared runtime kept. Update the plug-in or choose the original ZIP or a newer compatible release.",
     ),
+    "shared_release_unverified": (
+        "无法核实已装共享组件的版本，已保留现有安装。请选择原安装包或联系维护者。",
+        "The installed shared runtime version could not be verified. It was kept. Choose the original ZIP or contact the maintainer.",
+    ),
     "space": ("磁盘空间不足，请清理空间后重试。", "Not enough disk space. Free space and retry."),
     "invalid_package": (
         "安装包无效，请重新下载或选择其他安装包。",

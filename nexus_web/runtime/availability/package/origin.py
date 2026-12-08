@@ -142,7 +142,9 @@ def read_runtime_origin(layout: PublicRuntimePackageLayout, package_id: str) -> 
     path = origin_path(layout, package_id)
     try:
         raw: object = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_strict_pairs)
-    except (OSError, json.JSONDecodeError) as exc:
+    except RuntimeOriginError:
+        raise
+    except (OSError, ValueError, RecursionError) as exc:
         raise RuntimeOriginError(f"origin.json cannot be read: {exc}") from exc
     if not isinstance(raw, dict):
         raise RuntimeOriginError("origin.json must be an object")
