@@ -395,6 +395,7 @@ def _run_pipeline(
         prepared=prepared,
         transaction_id=request.job_id,
         purpose=request.purpose,
+        requirement=request.identity,
         target=request.target,
         confirm_start=request.confirm_start,
         hooks=_install_hooks(paths, reporter, parent_pid),

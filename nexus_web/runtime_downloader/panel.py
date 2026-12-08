@@ -463,6 +463,8 @@ def _error_buttons(
         return _action_spec(key, chinese=chinese, primary=primary)
 
     code = state.error_code
+    if code is ErrorCode.TARGET_CHANGED and state.source is JobSource.LOCAL:
+        return (action("reselect_action", True),)
     if code in (
         ErrorCode.OFFLINE,
         ErrorCode.NETWORK,

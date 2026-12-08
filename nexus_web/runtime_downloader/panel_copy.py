@@ -51,6 +51,10 @@ _COPY: Final = {
     "invalid_manifest": ("组件清单无效，请联系维护者。", "The component manifest is invalid. Contact the maintainer."),
     "no_package": ("没有可用于此电脑的运行组件。", "No compatible runtime is available."),
     "target_changed": ("原先选择的组件已变化，请重新选择。", "The selected component changed. Choose a package again."),
+    "legacy_runtime_mismatch": (
+        "旧插件需要另一版本的组件。请更新插件，现有组件已保留。",
+        "The original plug-in needs a different runtime. Update the plug-in. The installed runtime was kept.",
+    ),
     "space": ("磁盘空间不足，请清理空间后重试。", "Not enough disk space. Free space and retry."),
     "invalid_package": (
         "安装包无效，请重新下载或选择其他安装包。",

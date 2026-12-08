@@ -27,7 +27,7 @@ from .compatible_update import (
 from .controller_contracts import DownloaderError, InstallGate, JobBusyError, JobNotFoundError, RuntimeServiceGateway
 from .job_manager import DownloaderJobManager
 from .model import ErrorCode, HostRequirement, JobPurpose, JobRequest, JobSource, TaskStatus, WorkStage
-from .prepared_package import PackageError
+from .prepared_package import PackageError, require_original_repair_identity
 from .update_model import RuntimeCompatibilityIdentity, accepts_artifact, compatibility_identity
 
 
@@ -251,6 +251,17 @@ class InstallOrchestrator:
             self._record_start_failure(job_id, request)
             return False
         self._macos_confirmation_jobs.pop(job_id, None)
+        if request.purpose is JobPurpose.REPAIR and request.identity != self._identity:
+            layout = public_runtime_layout(request.identity.platform, request.identity.arch)
+            try:
+                require_original_repair_identity(layout, read_current_pointer(layout).package_id, request.identity)
+            except (PackageError, OSError, ValueError) as exc:
+                self._service_failures[job_id] = str(exc)
+                self._service_reasons[job_id] = (
+                    exc.reason if isinstance(exc, PackageError) and exc.reason else "invalid_package"
+                )
+                self.release_transaction()
+                return False
         if request.purpose is JobPurpose.COMPATIBLE_UPDATE:
             self._frame_job = job_id
             pid, _ = process

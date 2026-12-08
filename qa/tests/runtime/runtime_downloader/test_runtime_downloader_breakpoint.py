@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -64,6 +65,74 @@ def test_download_resumes_from_valid_breakpoint(http_server: _ScriptedHTTPServer
     assert ranged, "expected a Range request"
     assert ranged[0]["Range"] == f"bytes={half}-"
     assert ranged[0]["If-Range"] == '"strong-etag"'
+
+
+def test_changed_date_restarts_selected_download_once(http_server: _ScriptedHTTPServer, tmp_path: Path) -> None:
+    script = _script(http_server)
+    script.body = b"complete runtime" * 50
+    script.etag = None
+    script.last_modified = "Thu, 22 Oct 2015 07:28:00 GMT"
+    artifact = _artifact(
+        url=_server_url(http_server, "/runtime.zip"),
+        size=len(script.body),
+        sha256=hashlib.sha256(script.body).hexdigest(),
+    )
+    key = source_key_for_manifest_url(_server_url(http_server, "/manifest.json"))
+    cache = tmp_path / "downloads" / key
+    cache.mkdir(parents=True)
+    prefix = f"artifact-{artifact.artifact_id}"
+    (cache / f"{prefix}.zip.part").write_bytes(script.body[:12])
+    _write_breakpoint_metadata(
+        cache / f"{prefix}.part.json",
+        artifact=artifact,
+        source_key=key,
+        downloaded_bytes=12,
+        last_modified="Wed, 21 Oct 2015 07:28:00 GMT",
+    )
+    result = download_artifact(
+        artifact=artifact, identity=_identity(), cache_root=tmp_path, source_key=key, hooks=_hooks()
+    )
+    assert [r.get("Range") for r in script.requests] == ["bytes=12-", None]
+    assert result.zip_path.read_bytes() == script.body
+
+
+def test_second_rejected_breakpoint_is_removed_before_manual_retry(
+    http_server: _ScriptedHTTPServer, tmp_path: Path
+) -> None:
+    script = _script(http_server)
+    script.body = b"x" * 8192
+    script.statuses = [416]
+    script.close_after = 3000
+    script.etag = '"first"'
+    artifact = _artifact(url=_server_url(http_server, "/runtime.zip"), size=len(script.body))
+    key = "src"
+    root = tmp_path / "downloads" / key
+    root.mkdir(parents=True)
+    prefix = f"artifact-{artifact.artifact_id}"
+    part = root / f"{prefix}.zip.part"
+    metadata = root / f"{prefix}.part.json"
+    part.write_bytes(b"x" * 12)
+    _write_breakpoint_metadata(metadata, artifact=artifact, source_key=key, downloaded_bytes=12, etag='"old"')
+
+    def change_validator(_seconds: float) -> None:
+        script.etag = '"second"'
+        script.close_after = None
+
+    with pytest.raises(TransferError, match="ETag"):
+        download_artifact(
+            artifact=artifact,
+            identity=_identity(),
+            cache_root=tmp_path,
+            source_key=key,
+            hooks=replace(_hooks(), sleep=change_validator),
+        )
+    assert [r.get("Range") for r in script.requests] == ["bytes=12-", None, "bytes=3000-"]
+    assert not part.exists() and not metadata.exists()
+    result = download_artifact(
+        artifact=artifact, identity=_identity(), cache_root=tmp_path, source_key=key, hooks=_hooks()
+    )
+    assert "Range" not in script.requests[-1]
+    assert result.zip_path.read_bytes() == script.body
 
 
 def test_download_restarts_when_breakpoint_metadata_has_no_part(

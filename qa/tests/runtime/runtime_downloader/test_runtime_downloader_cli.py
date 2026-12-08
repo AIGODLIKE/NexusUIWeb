@@ -143,6 +143,48 @@ def test_cli_invalid_zip_rejected(
     assert not layout.current_pointer_path.is_file()
 
 
+@pytest.mark.parametrize("same_name", [True, False])
+def test_cli_new_confirmation_can_replace_rejected_zip(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    skip_codesign: None,
+    same_name: bool,
+) -> None:
+    _isolated_public_runtime_layout(monkeypatch, tmp_path)
+    chosen = tmp_path / "selected.zip"
+    chosen.write_bytes(b"damaged")
+    command = ["install", "--yes", "--json", "--zip"]
+    assert _run_json(capsys, [*command, str(chosen)])[0] == cli.EXIT_INVALID_PACKAGE
+    valid = _macos_zip(tmp_path)
+    if same_name:
+        chosen.write_bytes(valid.read_bytes())
+        valid = chosen
+    assert _run_json(capsys, [*command, str(valid)])[0] == cli.EXIT_OK
+
+
+def test_cli_changed_target_requires_another_explicit_install(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], skip_codesign: None
+) -> None:
+    from nexus_web.runtime_downloader.model import JobSource, job_paths_for
+    from nexus_web.runtime_downloader.selection import remember_selection
+
+    layout = _isolated_public_runtime_layout(monkeypatch, tmp_path)
+    manager = cli.DownloaderJobManager(
+        jobs_root=cli.default_jobs_root(),
+        identity=cli.current_compatibility_identity(),
+        python_launch=(sys.executable,),
+        launcher=_ThreadWorkerLauncher(),
+    )
+    valid = _macos_zip(tmp_path)
+    job = manager.create(source=JobSource.LOCAL, local_zip_path=valid)
+    remember_selection(manager.read_request(job), job_paths_for(cli.default_jobs_root(), job), "a" * 64)
+    command = ["install", "--zip", str(valid), "--yes", "--json"]
+    assert _run_json(capsys, command)[1]["code"] == "target_changed"
+    assert not layout.current_pointer_path.exists()
+    assert _run_json(capsys, command)[0] == cli.EXIT_OK
+
+
 def test_cli_in_use_rejected_after_successful_install(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -171,7 +213,7 @@ def test_cli_in_use_rejected_after_successful_install(
     assert payload["code"] == "in_use"
 
 
-def test_cli_network_failure_is_clean(
+def test_cli_network_failure_allows_confirmed_offline_install(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -187,6 +229,8 @@ def test_cli_network_failure_is_clean(
     assert exit_code == cli.EXIT_NETWORK
     assert payload["code"] == "network"
     assert not layout.current_pointer_path.is_file()
+    valid = _macos_zip(tmp_path)
+    assert _run_json(capsys, ["install", "--zip", str(valid), "--yes", "--json"])[0] == cli.EXIT_OK
 
 
 @pytest.mark.parametrize("answer", ["n", EOFError, KeyboardInterrupt])

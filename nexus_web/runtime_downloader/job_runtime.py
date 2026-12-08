@@ -133,6 +133,20 @@ class RecoveredJob:
     request: JobRequest
     last_state: JobState | None
 
+    @property
+    def failed_before_commit(self) -> bool:
+        state = self.last_state
+        return state is not None and state.status is TaskStatus.ERROR and not state.commit_started
+
+    @property
+    def selection_rejected(self) -> bool:
+        state = self.last_state
+        if state is None or not self.failed_before_commit:
+            return False
+        return state.error_code in (ErrorCode.TARGET_CHANGED, ErrorCode.INCOMPATIBLE) or (
+            self.request.source is JobSource.LOCAL and state.error_code is ErrorCode.INVALID_PACKAGE
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class JobRecoveryScan:

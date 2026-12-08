@@ -70,6 +70,7 @@ _COPY_KEYS = (
     "invalid_manifest",
     "no_package",
     "target_changed",
+    "legacy_runtime_mismatch",
     "space",
     "invalid_package",
     "in_use",
@@ -247,6 +248,9 @@ def _button_keys(model: PanelModel) -> tuple[str, ...]:
 def test_button_mapping_per_state() -> None:
     keys = _button_keys
     assert keys(_model(_state(TaskStatus.PROMPT))) == ("local_action", "download_action")
+    assert keys(_model(_state(TaskStatus.ERROR, error_code=ErrorCode.TARGET_CHANGED, source=JobSource.LOCAL))) == (
+        "reselect_action",
+    )
     assert keys(_model(_state(TaskStatus.PROMPT, error_code=ErrorCode.OFFLINE))) == ("local_action", "retry_action")
     assert keys(_model(_state(TaskStatus.PROMPT, error_code=ErrorCode.OFFLINE, offline_override=True))) == (
         "local_action",

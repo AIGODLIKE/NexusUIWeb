@@ -324,6 +324,19 @@ def _assert_prepared_tree_valid(
         raise PackageError(ErrorCode.INVALID_PACKAGE, "prepared runtime tree failed platform validation")
 
 
+def require_original_repair_identity(
+    layout: PublicRuntimePackageLayout, package_id: str, requirement: HostRequirement | None
+) -> None:
+    if isinstance(requirement, RuntimeCompatibilityIdentity):
+        installed, _, _ = _load_tree_identity(layout.package_root(package_id), layout.platform_name)
+        if installed != requirement:
+            raise PackageError(
+                ErrorCode.INCOMPATIBLE,
+                "The installed shared runtime does not match the exact build required by the original plug-in.",
+                reason="legacy_runtime_mismatch",
+            )
+
+
 def _load_tree_identity(
     package_root: Path,
     platform_name: str,

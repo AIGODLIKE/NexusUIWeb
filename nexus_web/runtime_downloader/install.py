@@ -43,8 +43,13 @@ from ..runtime.availability.package.public_runtime import (
 )
 from ..runtime.availability.package.usage import legacy_helper_state_in_use, runtime_package_in_use
 from .compatible_update import commit_compatible_update, compatible_update_pending, installed_runtime_matches_target
-from .model import ErrorCode, JobPurpose, JobSource, RuntimeArtifactTarget, WorkStage
-from .prepared_package import PackageError, PreparedRuntimePackage, filesystem_package_error
+from .model import ErrorCode, HostRequirement, JobPurpose, JobSource, RuntimeArtifactTarget, WorkStage
+from .prepared_package import (
+    PackageError,
+    PreparedRuntimePackage,
+    filesystem_package_error,
+    require_original_repair_identity,
+)
 from .update_model import compatibility_identity, identity_payload
 
 _INSTALL_LOCK_WAIT_INTERVAL_SECONDS: Final = 0.5
@@ -73,6 +78,7 @@ class _InstallContext:
     target: RuntimeArtifactTarget | None
     confirm_start: bool
     hooks: InstallHooks
+    requirement: HostRequirement | None
 
 
 def run_install_stage(
@@ -83,12 +89,13 @@ def run_install_stage(
     purpose: JobPurpose = JobPurpose.REPAIR,
     target: RuntimeArtifactTarget | None = None,
     confirm_start: bool = False,
+    requirement: HostRequirement | None = None,
     hooks: InstallHooks,
 ) -> None:
     """Run the install transaction or skip it when current already became usable."""
 
     hooks.report_stage(WorkStage.INSTALL)
-    context = _InstallContext(layout, prepared, transaction_id, purpose, target, confirm_start, hooks)
+    context = _InstallContext(layout, prepared, transaction_id, purpose, target, confirm_start, hooks, requirement)
     pending = read_install_pending_marker(layout)
     if pending is not None:
         if pending.transaction_id != transaction_id or pending.new_package_id != prepared.package_id:
@@ -145,12 +152,10 @@ def _run_locked_install(
     current_package_id = _available_package_id(layout)
     if current_package_id != observed_package_id:
         return "retry"
-    if _current_satisfies_request(
-        layout=layout,
-        current_package_id=current_package_id,
-        reusable_package_id=reusable_package_id,
-        purpose=context.purpose,
-        target=context.target,
+    if (
+        reusable_package_id == current_package_id
+        and reusable_package_id is not None
+        and _current_satisfies_request(context, reusable_package_id)
     ):
         remove_runtime_staging_path(layout, context.prepared.staging_path)
         return "satisfied"
@@ -173,19 +178,11 @@ def _run_locked_install(
     return "committed"
 
 
-def _current_satisfies_request(
-    *,
-    layout: PublicRuntimePackageLayout,
-    current_package_id: str | None,
-    reusable_package_id: str | None,
-    purpose: JobPurpose,
-    target: RuntimeArtifactTarget | None,
-) -> bool:
-    return (
-        reusable_package_id is not None
-        and current_package_id == reusable_package_id
-        and (purpose is JobPurpose.REPAIR or _target_already_installed(layout, reusable_package_id, target))
-    )
+def _current_satisfies_request(context: _InstallContext, package_id: str) -> bool:
+    if context.purpose is not JobPurpose.REPAIR:
+        return _target_already_installed(context.layout, package_id, context.target)
+    require_original_repair_identity(context.layout, package_id, context.requirement)
+    return True
 
 
 def _validate_install_candidate(

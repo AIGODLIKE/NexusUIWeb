@@ -599,7 +599,7 @@ def _controller(
     launcher: downloader_controller.WorkerLauncher,
     services: _FakeServices | None = None,
     *,
-    identity: model.RuntimeCompatibilityIdentity | None = None,
+    identity: model.HostRequirement | None = None,
     clock: Callable[[], float] = time.time,
     monotonic: Callable[[], float] = time.monotonic,
 ) -> DownloaderController:

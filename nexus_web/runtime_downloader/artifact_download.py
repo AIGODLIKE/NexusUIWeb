@@ -52,7 +52,7 @@ _CONTENT_RANGE_RE: Final = re.compile(r"bytes (\d+)-(\d+)/(\d+)")
 _CONTENT_RANGE_TOTAL_RE: Final = re.compile(r"bytes \*/(\d+)")
 
 
-class _RestartFromZero(RuntimeError):
+class _RestartFromZero(TransferError):
     """The server cannot honor the resume breakpoint; restart the download."""
 
 
@@ -159,12 +159,10 @@ def _download_with_artifact_lock(context: _DownloadContext, *, hooks: TransferHo
             run_with_retries(_attempt, hooks=hooks, stage=WorkStage.DOWNLOAD)
             break
         except _RestartFromZero:
-            if restarted or _breakpoint_request(context).offset == 0:
-                raise TransferError(
-                    ErrorCode.NETWORK, "server rejected the full download range (HTTP 416)", http_status=416
-                ) from None
-            restarted = True
             _discard_breakpoint(paths)
+            if restarted:
+                raise
+            restarted = True
             _check_download_space(context.check_space, artifact.size_bytes)
     hooks.report_stage(WorkStage.VERIFY)
     if not _hash_matches(paths.part_path, artifact.sha256, hooks):
@@ -359,7 +357,8 @@ def _handle_range_unsatisfiable(response: object, *, artifact: RemoteArtifact, o
                 total = None
     if total == artifact.size_bytes and offset == artifact.size_bytes:
         return
-    raise _RestartFromZero
+    error = _RestartFromZero if offset else TransferError
+    raise error(ErrorCode.NETWORK, "server rejected the download range (HTTP 416)", http_status=416)
 
 
 def _require_fresh_content_length(response: object, artifact: RemoteArtifact) -> None:
@@ -421,9 +420,9 @@ def _require_response_validators(response: object, *, etag: str | None, last_mod
     response_etag, _ = normalize_response_validator(raw_etag, None)
     _, response_last_modified = normalize_response_validator(None, raw_last_modified)
     if etag is not None and response_etag is not None and response_etag != etag:
-        raise TransferError(ErrorCode.NETWORK, "206 ETag contradicts the breakpoint metadata")
+        raise _RestartFromZero(ErrorCode.NETWORK, "206 ETag contradicts the breakpoint metadata")
     if last_modified is not None and response_last_modified is not None and response_last_modified != last_modified:
-        raise TransferError(ErrorCode.NETWORK, "206 Last-Modified contradicts the breakpoint metadata")
+        raise _RestartFromZero(ErrorCode.NETWORK, "206 Last-Modified contradicts the breakpoint metadata")
 
 
 def _reusable_zip(zip_path: Path, artifact: RemoteArtifact, hooks: TransferHooks) -> bool:

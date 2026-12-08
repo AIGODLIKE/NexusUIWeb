@@ -98,23 +98,67 @@ class DownloaderJobManager:
                 recovery = self._scan_locked()
                 if recovery.resume_candidate is not None:
                     raise JobBusyError(f"unfinished downloader job exists: {recovery.resume_candidate.job_id}")
-            job_id = generate_job_id()
-            request = JobRequest(
-                job_id=job_id,
-                created_at_unix_ms=int(self._clock() * 1000),
+            return self._write_new_job(
                 source=source,
-                identity=self._identity,
                 manifest_url=manifest_url,
-                local_zip_path=str(local_zip_path) if local_zip_path is not None else None,
+                local_zip_path=local_zip_path,
                 supersedes_job_id=supersedes_job_id,
                 purpose=purpose,
                 target=target,
                 confirm_start=confirm_start,
             )
-            paths = self._paths(job_id)
-            write_job_request(paths.request_path, request)
-            write_job_control(paths.control_path, JobControl(ControlCommand.NONE))
-            return job_id
+
+    def confirm_repair(self, *, source: JobSource, manifest_url: str | None, local_zip_path: Path | None) -> str:
+        """Resume the original CLI repair or persist the explicitly confirmed replacement."""
+        with job_storage_lock(self._jobs_root):
+            scan = self._scan_locked()
+            if scan.locked_job_ids:
+                raise JobBusyError("Another installer is still running")
+            job = scan.resume_candidate
+            if job is not None:
+                original = job.request
+                if original.confirm_start or original.purpose is not JobPurpose.REPAIR:
+                    raise JobBusyError("An unfinished request must be recovered through its original entry")
+                same_input = (
+                    original.source is source
+                    and original.manifest_url == manifest_url
+                    and original.local_zip_path == (str(local_zip_path) if local_zip_path is not None else None)
+                )
+                if same_input and not job.selection_rejected:
+                    return job.job_id
+                if not job.failed_before_commit:
+                    raise JobBusyError("An unfinished request must be recovered through its original entry")
+                self._discard_locked(job.job_id)
+            return self._write_new_job(source=source, manifest_url=manifest_url, local_zip_path=local_zip_path)
+
+    def _write_new_job(
+        self,
+        *,
+        source: JobSource,
+        manifest_url: str | None,
+        local_zip_path: Path | None,
+        supersedes_job_id: str | None = None,
+        purpose: JobPurpose = JobPurpose.REPAIR,
+        target: RuntimeArtifactTarget | None = None,
+        confirm_start: bool = False,
+    ) -> str:
+        job_id = generate_job_id()
+        request = JobRequest(
+            job_id=job_id,
+            created_at_unix_ms=int(self._clock() * 1000),
+            source=source,
+            identity=self._identity,
+            manifest_url=manifest_url,
+            local_zip_path=str(local_zip_path) if local_zip_path is not None else None,
+            supersedes_job_id=supersedes_job_id,
+            purpose=purpose,
+            target=target,
+            confirm_start=confirm_start,
+        )
+        paths = self._paths(job_id)
+        write_job_request(paths.request_path, request)
+        write_job_control(paths.control_path, JobControl(ControlCommand.NONE))
+        return job_id
 
     def start(self, job_id: str, *, offline_recovery: bool = False) -> None:
         """Reset worker-facing state and launch a fresh worker for one job."""

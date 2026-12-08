@@ -196,11 +196,19 @@ class DownloaderController:
         """Create the local job and start the worker after a ZIP was chosen."""
 
         candidate = self._jobs.scan().resume_candidate
-        if candidate is not None and candidate.request.local_zip_path == str(zip_path):
-            self._adopt_job(candidate.job_id)
-            self._start_worker(candidate.job_id, offline_recovery=True)
-            self._prompt_error = None
-            return None
+        if candidate is not None:
+            handoff_rejected = (
+                self._install_orchestrator.service_failure_reason(candidate.job_id) == "legacy_runtime_mismatch"
+            )
+            if candidate.request.local_zip_path == str(zip_path) and not (
+                candidate.selection_rejected or handoff_rejected
+            ):
+                self._adopt_job(candidate.job_id)
+                self._start_worker(candidate.job_id, offline_recovery=True)
+                self._prompt_error = None
+                return None
+            if self.active_job_id is None and candidate.failed_before_commit:
+                self._adopt_job(candidate.job_id)
         return self._begin_request(JobSource.LOCAL, zip_path=zip_path)
 
     def request_compatible_update(self) -> ErrorCode | None:
@@ -316,7 +324,7 @@ class DownloaderController:
             self.finalize_service_start(job_id)
             return
         self.reconcile_worker_exit(job_id)
-        if snapshot.status is TaskStatus.ERROR and snapshot.error_code is ErrorCode.TARGET_CHANGED:
+        if snapshot.error_code is ErrorCode.TARGET_CHANGED and snapshot.source is JobSource.ONLINE:
             self._restart_changed_update_job(job_id)
             return
         if snapshot.status is TaskStatus.WAITING and snapshot.stage is WorkStage.START:
@@ -441,12 +449,16 @@ class DownloaderController:
         service_failure = self._install_orchestrator.service_failure(job_id)
         if service_failure is None:
             return snapshot
+        reason = self._install_orchestrator.service_failure_reason(job_id)
+        code = ErrorCode.INSTALL if snapshot.error_code is ErrorCode.INSTALL else ErrorCode.START
+        if reason == "legacy_runtime_mismatch" and not snapshot.commit_started:
+            code = ErrorCode.INCOMPATIBLE
         return replace(
             snapshot,
             status=TaskStatus.ERROR,
-            error_code=ErrorCode.INSTALL if snapshot.error_code is ErrorCode.INSTALL else ErrorCode.START,
+            error_code=code,
             error_message=service_failure,
-            failure_reason=self._install_orchestrator.service_failure_reason(job_id),
+            failure_reason=reason,
         )
 
     def _start_worker(self, job_id: str, *, offline_recovery: bool = False) -> None:

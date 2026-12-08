@@ -33,7 +33,7 @@ from ..runtime.availability.package.public_runtime import (
     resolve_current_runtime_package,
 )
 from .compatible_update import compatible_update_pending
-from .controller_contracts import JobBusyError
+from .controller_contracts import DownloaderError, JobBusyError
 from .diagnostics import failure_facts, read_failure, redact_detail
 from .job_manager import DownloaderJobManager
 from .job_runtime import JobSnapshot, SubprocessWorkerLauncher, WorkerLauncher
@@ -41,7 +41,6 @@ from .model import (
     ErrorCode,
     HostRequirement,
     JobFileError,
-    JobPurpose,
     JobSource,
     JobState,
     TaskStatus,
@@ -52,6 +51,7 @@ from .model import (
 )
 from .panel_copy import _COPY
 from .platform_identity import current_compatibility_identity
+from .prepared_package import PackageError, require_original_repair_identity
 from .transfer import DEFAULT_MANIFEST_URL
 
 EXIT_OK = 0
@@ -153,32 +153,6 @@ def _confirm(args: argparse.Namespace, manifest_url: str | None) -> bool:
     except (EOFError, KeyboardInterrupt):
         return False
     return answer.strip().lower() in {"y", "yes"}
-
-
-def _create_job(
-    manager: DownloaderJobManager,
-    *,
-    online: bool,
-    manifest_url: str | None,
-    zip_path: Path | None,
-) -> str:
-    source = JobSource.ONLINE if online else JobSource.LOCAL
-    recovery = manager.scan()
-    candidate = recovery.resume_candidate
-    if recovery.locked_job_ids:
-        raise JobBusyError("Another installer is still running")
-    if candidate is not None:
-        original = candidate.request
-        if (
-            original.source is source
-            and original.manifest_url == manifest_url
-            and original.local_zip_path == (str(zip_path) if zip_path is not None else None)
-            and original.purpose is JobPurpose.REPAIR
-            and not original.confirm_start
-        ):
-            return original.job_id
-        raise JobBusyError("An unfinished request must be recovered through its original entry")
-    return manager.create(source=source, manifest_url=manifest_url, local_zip_path=zip_path)
 
 
 def _progress_text(snapshot: JobSnapshot) -> str:
@@ -299,36 +273,40 @@ def _finish_install(
         jobs_root=default_jobs_root(),
         exit_code=snapshot.last_worker_exit_code,
     )
-    package_id = None
-    if failure is None:
-        try:
-            package_id = _verify_committed(layout)
-        except RuntimePackagePointerError as exc:
-            failure = _CliResult(
-                False, "start_failed", EXIT_VERIFY_FAILED, "安装完成但复核未通过，请重试。", detail=str(exc)
-            )
-    if failure is None:
-        # complete() removes the job while keeping a virtual done snapshot;
-        # a satisfied no-op still counts as success: the pointer already names
-        # a usable package.
-        try:
-            manager.complete(job_id)
-        except (OSError, RuntimeError) as exc:
-            return _CliResult(
-                False,
-                "install_failed",
-                EXIT_INSTALL_FAILED,
-                "组件文件已就位，但安装清理尚未完成。",
-                detail=redact_detail(str(exc)),
-            )
+    if failure is not None:
+        return failure
+    try:
+        package_id = _verify_committed(layout)
+        require_original_repair_identity(layout, package_id, manager.read_request(job_id).identity)
+    except PackageError as exc:
+        message = _COPY.get(exc.reason or exc.code.value, _COPY["invalid_package"])[0]
+        return _CliResult(False, exc.code.value, EXIT_VERIFY_FAILED, message, detail=redact_detail(str(exc)))
+    except RuntimePackagePointerError as exc:
+        return _CliResult(False, "start_failed", EXIT_VERIFY_FAILED, "安装完成但复核未通过，请重试。", detail=str(exc))
+    try:
+        manager.complete(job_id)
+    except (OSError, RuntimeError) as exc:
         return _CliResult(
-            True,
-            "ok",
-            EXIT_OK,
-            "已安装所选运行组件。" if snapshot.commit_started else "现有运行组件已可用。",
-            package_id=package_id,
+            False,
+            "install_failed",
+            EXIT_INSTALL_FAILED,
+            "组件文件已就位，但安装清理尚未完成。",
+            detail=redact_detail(str(exc)),
         )
-    return failure
+    return _CliResult(
+        True,
+        "ok",
+        EXIT_OK,
+        "已安装所选运行组件。" if snapshot.commit_started else "现有运行组件已可用。",
+        package_id=package_id,
+    )
+
+
+def _can_use_local_path(manager: DownloaderJobManager, path: Path) -> bool:
+    if filesystem_path(path).is_file():
+        return True
+    candidate = manager.scan().resume_candidate
+    return candidate is not None and candidate.request.local_zip_path == str(path) and not candidate.selection_rejected
 
 
 def _run_install(args: argparse.Namespace, *, launcher: WorkerLauncher | None) -> int:
@@ -342,23 +320,32 @@ def _run_install(args: argparse.Namespace, *, launcher: WorkerLauncher | None) -
         python_launch=(sys.executable,),
         launcher=SubprocessWorkerLauncher() if launcher is None else launcher,
     )
-    if plan.zip_path is not None and not filesystem_path(plan.zip_path).is_file():
-        candidate = manager.scan().resume_candidate
-        if candidate is None or candidate.request.local_zip_path != str(plan.zip_path):
-            return _emit(
-                _CliResult(False, "usage", EXIT_USAGE, "--zip 需要一个已存在 ZIP 文件的绝对路径。"), json_mode=json_mode
-            )
+    if plan.zip_path is not None and not _can_use_local_path(manager, plan.zip_path):
+        return _emit(
+            _CliResult(False, "usage", EXIT_USAGE, "--zip 需要一个已存在 ZIP 文件的绝对路径。"), json_mode=json_mode
+        )
     if not args.yes and not _confirm(args, plan.manifest_url):
         return _emit(_CliResult(False, "cancelled", EXIT_CANCELLED, "已取消。"), json_mode=json_mode)
     owner = runtime_transaction_lock(plan.layout)
     try:
-        job_id = _create_job(manager, online=bool(args.online), manifest_url=plan.manifest_url, zip_path=plan.zip_path)
+        job_id = manager.confirm_repair(
+            source=JobSource.ONLINE if args.online else JobSource.LOCAL,
+            manifest_url=plan.manifest_url,
+            local_zip_path=plan.zip_path,
+        )
         manager.start(job_id)
         snapshot = _watch(manager, job_id, json_mode=json_mode, owner=owner)
         return _emit(_finish_install(manager, job_id, snapshot, layout=plan.layout), json_mode=json_mode)
     except JobBusyError as exc:
         return _emit(
             _CliResult(False, "busy", EXIT_INSTALL_FAILED, "另一个安装任务尚未完成，请从原入口继续。", detail=str(exc)),
+            json_mode=json_mode,
+        )
+    except DownloaderError as exc:
+        return _emit(
+            _CliResult(
+                False, "install_failed", EXIT_INSTALL_FAILED, "无法安全继续安装。", detail=redact_detail(str(exc))
+            ),
             json_mode=json_mode,
         )
     except KeyboardInterrupt:

@@ -154,6 +154,87 @@ def _single_version_id(layout: public_runtime.PublicRuntimePackageLayout) -> str
     return entries[0]
 
 
+@pytest.mark.parametrize("handoff", [False, True])
+def test_resumed_exact_repair_keeps_other_usable_build(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    skip_codesign: None,
+    handoff: bool,
+) -> None:
+    from dataclasses import replace
+
+    from nexus_web.runtime.availability.package import macos
+    from nexus_web.runtime_downloader.update_model import runtime_requirement
+
+    layout = _layout(monkeypatch, tmp_path)
+    legacy = _identity()
+    original = _macos_zip(tmp_path / "original")
+    old = _controller(tmp_path, _RecordingLauncher(), identity=legacy)
+    job = old._jobs.create(source=JobSource.LOCAL, local_zip_path=original)
+    other = replace(
+        macos.expected_macos_runtime_identity(),
+        cef_version="150.0.99+gfixture+chromium-150.0.9999.1",
+        chromium_version="150.0.9999.1",
+    )
+    with monkeypatch.context() as setup:
+        setup.setattr(macos, "expected_macos_runtime_identity", lambda: other)
+        active = _prepared(layout, tmp_path, job_id="0123456789abcdef")
+    run_install_stage(layout=layout, prepared=active, transaction_id="0123456789abcdef", hooks=_HooksRecorder().hooks())
+    services = _FakeServices()
+    current = _controller(tmp_path, _RecordingLauncher(), services, identity=runtime_requirement(legacy))
+    candidate = current._jobs.scan().resume_candidate
+    assert candidate is not None and candidate.job_id == job
+    paths = model.job_paths_for(tmp_path / "jobs", job)
+    current._adopt_job(job)
+    if handoff:
+        # A previous worker already left an otherwise usable runtime waiting for startup.
+        _snapshot_state(tmp_path, job, status=model.TaskStatus.WAITING, stage=model.WorkStage.START)
+        executable = str(layout.package_root(active.package_id) / "Contents/MacOS/NexusWebUIRuntime")
+        services.helper_executable = executable
+
+        def process_executable(_pid: int) -> str:
+            return executable
+
+        monkeypatch.setattr("nexus_web.cef.process_control.macos_process_executable", process_executable)
+        assert not current.finalize_service_start(job)
+    else:
+        model.write_job_control(paths.control_path, model.JobControl(model.ControlCommand.INSTALL_ALLOWED))
+        worker.run_worker(paths.job_dir, os.getpid(), allow_network=False)
+    snapshot = current._job_snapshot(job)
+    assert snapshot.error_code is model.ErrorCode.INCOMPATIBLE and not snapshot.commit_started
+    assert snapshot.failure_reason == "legacy_runtime_mismatch"
+    assert current.request_local_install(original) is None
+    replacement = current.active_job_id
+    assert replacement is not None and replacement != job
+    assert current._jobs.read_request(replacement).identity == runtime_requirement(legacy)
+    assert public_runtime.read_current_pointer(layout).package_id == active.package_id
+
+
+def test_changed_local_file_picker_starts_a_new_offline_selection(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _layout(monkeypatch, tmp_path)
+    ctl = _controller(tmp_path, _RecordingLauncher(), identity=_identity())
+    local = tmp_path / "selected.zip"
+    local.write_bytes(b"invalid")
+    job = ctl._jobs.create(source=JobSource.LOCAL, local_zip_path=local)
+    ctl._adopt_job(job)
+    paths = model.job_paths_for(tmp_path / "jobs", job)
+    worker.run_worker(paths.job_dir, os.getpid(), allow_network=False)
+    local.write_bytes(_macos_zip(tmp_path / "valid").read_bytes())
+    worker.run_worker(paths.job_dir, os.getpid(), allow_network=False)
+    snapshot = ctl._job_snapshot(job)
+    assert snapshot.error_code is model.ErrorCode.TARGET_CHANGED
+    ctl._pump_active_job(job, snapshot)
+    assert ctl.active_job_id == job
+    assert ctl._panel_session._activate("reselect_action")
+    assert ctl.request_local_install(local) is None
+    assert ctl.active_job_id is not None and ctl.active_job_id != job
+    new = ctl._jobs.read_request(ctl.active_job_id)
+    assert new.source is JobSource.LOCAL and new.manifest_url is None and new.local_zip_path == str(local)
+
+
 def test_install_stage_commits_single_version_with_ordered_commit_started(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -834,6 +915,32 @@ def test_repair_retry_keeps_the_original_job_and_selection(tmp_path: Path, error
     assert controller._retry_active_job()
     assert controller.active_job_id == job and len(launcher.launches) == 1
     assert (paths.job_dir / "selection.json").read_bytes() == selected
+
+
+@pytest.mark.parametrize("commit_started,confirm_start", [(False, False), (True, False), (False, True)])
+def test_cli_confirmation_preserves_original_repair_ownership(
+    tmp_path: Path, commit_started: bool, confirm_start: bool
+) -> None:
+    jobs = _controller(tmp_path, _RecordingLauncher())._jobs
+    source = "https://example.test/manifest.json"
+    job = jobs.create(source=JobSource.ONLINE, manifest_url=source, confirm_start=confirm_start)
+    _snapshot_state(
+        tmp_path,
+        job,
+        status=model.TaskStatus.ERROR,
+        stage=model.WorkStage.INSTALL,
+        error_code=model.ErrorCode.INSTALL,
+        commit_started=commit_started,
+    )
+    if confirm_start:
+        with pytest.raises(JobBusyError):
+            jobs.confirm_repair(source=JobSource.ONLINE, manifest_url=source, local_zip_path=None)
+    else:
+        assert jobs.confirm_repair(source=JobSource.ONLINE, manifest_url=source, local_zip_path=None) == job
+    if confirm_start or commit_started:
+        with pytest.raises(JobBusyError):
+            jobs.confirm_repair(source=JobSource.LOCAL, manifest_url=None, local_zip_path=tmp_path / "new.zip")
+    assert jobs.read_request(job).manifest_url == source
 
 
 def test_retry_does_not_abandon_worker_that_has_not_exited(tmp_path: Path) -> None:
