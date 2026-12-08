@@ -244,7 +244,7 @@ def _prepare_download_response(
         _handle_range_unsatisfiable(response, artifact=context.artifact, offset=request.offset)
         return None
     if status == 200:
-        _require_fresh_content_length(response, context.artifact)
+        _require_content_length(response, context.artifact.size_bytes)
         if request.offset > 0:
             try:
                 hooks.check_control(WorkStage.DOWNLOAD)
@@ -317,9 +317,8 @@ def _stream_response(
             if not chunk:
                 break
             if response_bytes + len(chunk) > expected_response_bytes:
-                raise TransferError(ErrorCode.NETWORK, "artifact response exceeds its declared byte range")
-            if downloaded + len(chunk) > artifact.size_bytes:
-                raise TransferError(ErrorCode.NETWORK, "artifact response exceeds the manifest size")
+                error = _RestartFromZero if offset else TransferError
+                raise error(ErrorCode.NETWORK, "artifact response exceeds its declared byte range")
             handle.write(chunk)
             downloaded += len(chunk)
             response_bytes += len(chunk)
@@ -361,15 +360,16 @@ def _handle_range_unsatisfiable(response: object, *, artifact: RemoteArtifact, o
     raise error(ErrorCode.NETWORK, "server rejected the download range (HTTP 416)", http_status=416)
 
 
-def _require_fresh_content_length(response: object, artifact: RemoteArtifact) -> None:
+def _header_values(response: object, name: str) -> list[str]:
     headers = getattr(response, "headers", None)
-    if headers is None:
-        return
-    # A single-value lookup hides conflicting length fields on the same response.
-    expected = re.compile(rf"0*{artifact.size_bytes}")
-    for name, value in headers.items():
-        if name.lower() == "content-length" and expected.fullmatch(value.strip(" \t")) is None:
-            raise TransferError(ErrorCode.NETWORK, "artifact Content-Length contradicts the manifest size")
+    return [] if headers is None else [value for key, value in headers.items() if key.lower() == name]
+
+
+def _require_content_length(response: object, size: int, *, error: type[TransferError] = TransferError) -> None:
+    expected = re.compile(rf"0*{size}")
+    for value in _header_values(response, "content-length"):
+        if expected.fullmatch(value.strip(" \t")) is None:
+            raise error(ErrorCode.NETWORK, "artifact Content-Length contradicts the expected response size")
 
 
 def _validate_partial_response(
@@ -381,37 +381,26 @@ def _validate_partial_response(
     last_modified: str | None,
 ) -> int:
     start, end = _parse_validated_content_range(response, artifact=artifact, offset=offset)
-    _require_segment_length(response, start=start, end=end)
+    size = end - start + 1
+    _require_content_length(response, size, error=_RestartFromZero)
     _require_response_validators(response, etag=etag, last_modified=last_modified)
-    return end - start + 1
+    return size
 
 
 def _parse_validated_content_range(response: object, *, artifact: RemoteArtifact, offset: int) -> tuple[int, int]:
-    content_range = response_header(response, "Content-Range")
-    match = _CONTENT_RANGE_RE.fullmatch(content_range.strip()) if content_range is not None else None
+    ranges = _header_values(response, "content-range")
+    match = _CONTENT_RANGE_RE.fullmatch(ranges[0].strip()) if len(ranges) == 1 else None
     if match is None:
-        raise TransferError(ErrorCode.NETWORK, "206 response lacks a single Content-Range")
+        raise _RestartFromZero(ErrorCode.NETWORK, "206 response lacks a single Content-Range")
     try:
         start = parse_transfer_int(match.group(1))
         end = parse_transfer_int(match.group(2))
         total = parse_transfer_int(match.group(3))
     except ValueError:
-        raise TransferError(ErrorCode.NETWORK, "206 Content-Range carries an invalid integer") from None
+        raise _RestartFromZero(ErrorCode.NETWORK, "206 Content-Range carries an invalid integer") from None
     if start != offset or end < start or end >= total or total != artifact.size_bytes:
-        raise TransferError(ErrorCode.NETWORK, "206 Content-Range contradicts the breakpoint or manifest")
+        raise _RestartFromZero(ErrorCode.NETWORK, "206 Content-Range contradicts the breakpoint or manifest")
     return start, end
-
-
-def _require_segment_length(response: object, *, start: int, end: int) -> None:
-    content_length = response_header(response, "Content-Length")
-    if content_length is None:
-        return
-    try:
-        declared = parse_transfer_int(content_length)
-    except ValueError:
-        raise TransferError(ErrorCode.NETWORK, "206 Content-Length is not an integer") from None
-    if declared != end - start + 1:
-        raise TransferError(ErrorCode.NETWORK, "206 Content-Length contradicts Content-Range")
 
 
 def _require_response_validators(response: object, *, etag: str | None, last_modified: str | None) -> None:

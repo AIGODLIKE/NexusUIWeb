@@ -318,11 +318,7 @@ def _record_failure(
             facts = replace(
                 facts, reason="cleanup", detail=redact_detail(f"{exc}; staging cleanup failed: {cleanup_error}")
             )
-    try:
-        write_failure(paths.job_dir / "failure.json", state, facts)
-    except OSError:
-        # Optional diagnostics cannot erase the authoritative error state.
-        pass
+    write_failure(paths.job_dir / "failure.json", state, facts)
     sys.stderr.write(f"work failed with code {exc.code}: {redact_detail(str(exc))}\n")
 
 

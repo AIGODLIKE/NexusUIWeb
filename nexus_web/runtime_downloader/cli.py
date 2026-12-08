@@ -329,11 +329,12 @@ def _run_install(args: argparse.Namespace, *, launcher: WorkerLauncher | None) -
     owner = runtime_transaction_lock(plan.layout)
     try:
         job_id = manager.confirm_repair(
+            owner=owner,
             source=JobSource.ONLINE if args.online else JobSource.LOCAL,
             manifest_url=plan.manifest_url,
             local_zip_path=plan.zip_path,
         )
-        manager.start(job_id)
+        manager.start(job_id, handoff_owner=owner)
         snapshot = _watch(manager, job_id, json_mode=json_mode, owner=owner)
         return _emit(_finish_install(manager, job_id, snapshot, layout=plan.layout), json_mode=json_mode)
     except JobBusyError as exc:

@@ -126,6 +126,32 @@ def test_cli_local_zip_install_success(
     assert layout.package_root(package_id).is_dir()
 
 
+def test_cli_can_only_replay_an_unowned_handoff(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str], skip_codesign: None
+) -> None:
+    from nexus_web.runtime.availability.package.ownership import runtime_transaction_lock
+    from nexus_web.runtime_downloader.model import default_jobs_root, read_job_state
+
+    layout = _isolated_public_runtime_layout(monkeypatch, tmp_path)
+    argv = ["install", "--zip", str(_macos_zip(tmp_path)), "--json", "--yes"]
+
+    def leave_for_recovery(_manager: cli.DownloaderJobManager, _job_id: str) -> None:
+        """Simulate the parent exiting before retirement of the real worker's handoff."""
+
+    with monkeypatch.context() as interrupted:
+        interrupted.setattr(cli.DownloaderJobManager, "complete", leave_for_recovery)
+        assert _run_json(capsys, argv)[0] == cli.EXIT_OK
+    (state_path,) = default_jobs_root().glob("*/state.json")
+    original = read_job_state(state_path)
+    assert original.awaiting_start
+    with runtime_transaction_lock(layout):
+        exit_code, result = _run_json(capsys, argv)
+        assert exit_code == cli.EXIT_INSTALL_FAILED and result["code"] == "busy"
+        assert read_job_state(state_path) == original
+    assert _run_json(capsys, argv)[0] == cli.EXIT_OK
+    assert not state_path.exists()
+
+
 def test_cli_invalid_zip_rejected(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -151,7 +177,10 @@ def test_cli_new_confirmation_can_replace_rejected_zip(
     skip_codesign: None,
     same_name: bool,
 ) -> None:
-    _isolated_public_runtime_layout(monkeypatch, tmp_path)
+    from nexus_web.runtime.availability.package.ownership import runtime_transaction_lock
+    from nexus_web.runtime_downloader.model import default_jobs_root
+
+    layout = _isolated_public_runtime_layout(monkeypatch, tmp_path)
     chosen = tmp_path / "selected.zip"
     chosen.write_bytes(b"damaged")
     command = ["install", "--yes", "--json", "--zip"]
@@ -160,6 +189,10 @@ def test_cli_new_confirmation_can_replace_rejected_zip(
     if same_name:
         chosen.write_bytes(valid.read_bytes())
         valid = chosen
+    (original,) = default_jobs_root().glob("*/request.json")
+    with runtime_transaction_lock(layout):
+        assert _run_json(capsys, [*command, str(valid)])[1]["code"] == "busy"
+        assert list(default_jobs_root().glob("*/request.json")) == [original]
     assert _run_json(capsys, [*command, str(valid)])[0] == cli.EXIT_OK
 
 

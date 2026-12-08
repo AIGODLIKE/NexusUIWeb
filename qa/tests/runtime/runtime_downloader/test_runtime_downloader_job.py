@@ -932,6 +932,8 @@ def test_worker_entry_does_not_recreate_a_retired_job(tmp_path: Path) -> None:
     jobs = _job_manager(tmp_path, _RecordingLauncher())
     job_id = jobs.create(source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json")
     paths = model.job_paths_for(tmp_path / "jobs", job_id)
+    assert not jobs.is_worker_alive(job_id)
+    assert not paths.worker_lock_path.exists()
     jobs.discard(job_id)
     assert worker.run_worker(paths.job_dir, os.getpid()) == 3
     assert not paths.job_dir.exists()

@@ -8,9 +8,10 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+from ..runtime.availability.package.file_lock import SystemFileLock
 from ..runtime.availability.package.file_operations import fsync_directory
 from .controller_contracts import DownloaderError, JobBusyError, JobNotFoundError, empty_snapshot
-from .diagnostics import read_failure
+from .diagnostics import failure_facts, read_failure, write_failure
 from .job_runtime import (
     JobRecoveryScan,
     JobSnapshot,
@@ -49,7 +50,7 @@ from .model import (
     write_job_request,
     write_job_state,
 )
-from .prepared_package import PreparedRuntimePackage, read_prepared_package
+from .prepared_package import PackageError, PreparedRuntimePackage, read_prepared_package
 from .transactions import assert_job_unreferenced, cleanup_job_material
 
 
@@ -84,9 +85,9 @@ class DownloaderJobManager:
         manifest_url: str | None = None,
         local_zip_path: Path | None = None,
         supersedes_job_id: str | None = None,
-        purpose: JobPurpose = JobPurpose.REPAIR,
         target: RuntimeArtifactTarget | None = None,
         confirm_start: bool = False,
+        before_supersede: Callable[[str], None] | None = None,
     ) -> str:
         """Persist one immutable job after checking every conflicting worker."""
 
@@ -98,17 +99,23 @@ class DownloaderJobManager:
                 recovery = self._scan_locked()
                 if recovery.resume_candidate is not None:
                     raise JobBusyError(f"unfinished downloader job exists: {recovery.resume_candidate.job_id}")
-            return self._write_new_job(
+            elif before_supersede is not None:
+                before_supersede(supersedes_job_id)
+            job_id = self._write_new_job(
                 source=source,
                 manifest_url=manifest_url,
                 local_zip_path=local_zip_path,
                 supersedes_job_id=supersedes_job_id,
-                purpose=purpose,
                 target=target,
                 confirm_start=confirm_start,
             )
+            if supersedes_job_id is not None and before_supersede is not None:
+                self._discard_locked(supersedes_job_id)
+            return job_id
 
-    def confirm_repair(self, *, source: JobSource, manifest_url: str | None, local_zip_path: Path | None) -> str:
+    def confirm_repair(
+        self, *, source: JobSource, manifest_url: str | None, local_zip_path: Path | None, owner: SystemFileLock
+    ) -> str:
         """Resume the original CLI repair or persist the explicitly confirmed replacement."""
         with job_storage_lock(self._jobs_root):
             scan = self._scan_locked()
@@ -128,7 +135,20 @@ class DownloaderJobManager:
                     return job.job_id
                 if not job.failed_before_commit:
                     raise JobBusyError("An unfinished request must be recovered through its original entry")
-                self._discard_locked(job.job_id)
+                if not owner.acquire(blocking=False):
+                    raise JobBusyError("Another coordinator owns the runtime installation")
+                try:
+                    assert_job_unreferenced(self._identity, job.job_id)
+                    replacement = self._write_new_job(
+                        source=source,
+                        manifest_url=manifest_url,
+                        local_zip_path=local_zip_path,
+                        supersedes_job_id=job.job_id,
+                    )
+                    self._discard_locked(job.job_id)
+                    return replacement
+                finally:
+                    owner.release()
             return self._write_new_job(source=source, manifest_url=manifest_url, local_zip_path=local_zip_path)
 
     def _write_new_job(
@@ -138,7 +158,6 @@ class DownloaderJobManager:
         manifest_url: str | None,
         local_zip_path: Path | None,
         supersedes_job_id: str | None = None,
-        purpose: JobPurpose = JobPurpose.REPAIR,
         target: RuntimeArtifactTarget | None = None,
         confirm_start: bool = False,
     ) -> str:
@@ -151,7 +170,7 @@ class DownloaderJobManager:
             manifest_url=manifest_url,
             local_zip_path=str(local_zip_path) if local_zip_path is not None else None,
             supersedes_job_id=supersedes_job_id,
-            purpose=purpose,
+            purpose=JobPurpose.REPAIR if target is None else JobPurpose.COMPATIBLE_UPDATE,
             target=target,
             confirm_start=confirm_start,
         )
@@ -160,18 +179,24 @@ class DownloaderJobManager:
         write_job_control(paths.control_path, JobControl(ControlCommand.NONE))
         return job_id
 
-    def start(self, job_id: str, *, offline_recovery: bool = False) -> None:
+    def start(
+        self, job_id: str, *, offline_recovery: bool = False, handoff_owner: SystemFileLock | None = None
+    ) -> None:
         """Reset worker-facing state and launch a fresh worker for one job."""
         with job_storage_lock(self._jobs_root):
-            self._start_locked(job_id, offline_recovery=offline_recovery)
+            self._start_locked(job_id, offline_recovery=offline_recovery, handoff_owner=handoff_owner)
 
-    def _start_locked(self, job_id: str, *, offline_recovery: bool) -> None:
-
+    def _start_locked(self, job_id: str, *, offline_recovery: bool, handoff_owner: SystemFileLock | None) -> None:
         paths = self._paths(job_id)
-        if not paths.job_dir.is_dir():
+        if not self._job_dir_is_safe(paths):
             raise JobNotFoundError(f"downloader job does not exist: {job_id}")
         if self._worker_alive(job_id, paths):
             raise JobBusyError(f"a worker is still running for downloader job: {job_id}")
+        state = self._read_tracked_state(job_id, paths)
+        if state is not None and state.awaiting_start:
+            # Only the file-only installer may replay an orphaned handoff, under its public lock.
+            if handoff_owner is None or not handoff_owner.acquire(blocking=False):
+                raise JobBusyError("The installation is waiting for its startup coordinator")
         write_job_control(paths.control_path, JobControl(ControlCommand.NONE))
         argv = build_worker_argv(
             python_launch=self._python_launch,
@@ -225,6 +250,29 @@ class DownloaderJobManager:
         self._workers.pop(job_id, None)
         self._accepted_states.pop(job_id, None)
         self._last_exit_codes.pop(job_id, None)
+
+    def record_rejected_reuse(self, job_id: str, error: PackageError) -> bool:
+        """Publish a pre-commit rejection. A committed job still needs startup recovery."""
+        with job_storage_lock(self._jobs_root):
+            paths = self._paths(job_id)
+            if not self._job_dir_is_safe(paths) or self._worker_alive(job_id, paths):
+                return True
+            state = read_job_state(paths.state_path)
+            if not state.awaiting_start:
+                return True
+            if state.commit_started:
+                return False
+            failed = replace(
+                state,
+                sequence=state.sequence + 1,
+                status=TaskStatus.ERROR,
+                error_code=error.code,
+                error_message=str(error),
+            )
+            write_job_state(paths.state_path, failed, durable=True)
+            self._accepted_states[job_id] = failed
+            write_failure(paths.job_dir / "failure.json", failed, failure_facts(error))
+            return True
 
     def record_install_retry(self, job_id: str) -> None:
         """Persist an incomplete installation that can safely launch a fresh worker."""
@@ -384,7 +432,13 @@ class DownloaderJobManager:
     def read_request(self, job_id: str) -> JobRequest:
         """Read the immutable request for one job."""
 
-        return read_job_request(self._paths(job_id).request_path)
+        paths = self._paths(job_id)
+        try:
+            return read_job_request(paths.request_path)
+        except JobFileError:
+            if not paths.job_dir.is_dir():
+                raise JobNotFoundError(f"downloader job does not exist: {job_id}") from None
+            raise
 
     def read_prepared(self, job_id: str) -> PreparedRuntimePackage:
         """Read the original verified package facts for one job."""
@@ -433,9 +487,14 @@ class DownloaderJobManager:
         if supersedes_job_id is not None:
             paths = self._paths(supersedes_job_id)
             if not self._job_dir_is_safe(paths):
+                if not paths.job_dir.is_symlink() and not paths.job_dir.exists():
+                    raise JobBusyError("Another coordinator has already retired this installation")
                 raise DownloaderError(f"refusing to supersede unsafe downloader job directory: {paths.job_dir}")
             if self._worker_alive(supersedes_job_id, paths):
                 raise JobBusyError(f"the superseded downloader job still has a running worker: {supersedes_job_id}")
+            state = self._read_tracked_state(supersedes_job_id, paths)
+            if state is not None and (state.commit_started or state.awaiting_start):
+                raise JobBusyError("The original installation still needs its coordinator")
             assert_job_unreferenced(self._identity, supersedes_job_id)
 
     def _worker_alive(self, job_id: str, paths: JobPaths) -> bool:

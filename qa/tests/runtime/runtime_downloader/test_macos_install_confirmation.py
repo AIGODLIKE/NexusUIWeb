@@ -211,6 +211,7 @@ def pending_install(
     layout.version_dir(old_id).rename(saved)
     public_runtime.write_current_pointer(layout, new_id)
     updates._write_marker(layout, updates.CompatibleUpdateMarker(job, old_id, new_id, "switched"))
+    controller._jobs.start(job)
     model.write_job_state(
         model.job_paths_for(tmp_path / "jobs", job).state_path,
         model.JobState(
@@ -231,7 +232,6 @@ def pending_install(
         ),
         durable=True,
     )
-    controller._jobs.start(job)
     launcher.handle.exit_code = 0
 
     def download_marker(_app: Path) -> bytes:

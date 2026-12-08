@@ -206,6 +206,10 @@ class JobState:
     error_code: ErrorCode | None
     error_message: str | None
 
+    @property
+    def awaiting_start(self) -> bool:
+        return self.status is TaskStatus.WAITING and self.stage is WorkStage.START
+
 
 @dataclass(frozen=True, slots=True)
 class JobPaths:

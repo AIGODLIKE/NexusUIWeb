@@ -67,11 +67,16 @@ def test_download_resumes_from_valid_breakpoint(http_server: _ScriptedHTTPServer
     assert ranged[0]["If-Range"] == '"strong-etag"'
 
 
-def test_changed_date_restarts_selected_download_once(http_server: _ScriptedHTTPServer, tmp_path: Path) -> None:
+@pytest.mark.parametrize("bad_range", [None, "bytes 0-799/800", "bytes 12-99/800", "invalid"])
+def test_rejected_resume_restarts_selected_download_once(
+    http_server: _ScriptedHTTPServer, tmp_path: Path, bad_range: str | None
+) -> None:
     script = _script(http_server)
     script.body = b"complete runtime" * 50
     script.etag = None
-    script.last_modified = "Thu, 22 Oct 2015 07:28:00 GMT"
+    original_date = "Wed, 21 Oct 2015 07:28:00 GMT"
+    script.last_modified = original_date if bad_range else "Thu, 22 Oct 2015 07:28:00 GMT"
+    script.content_range_override = bad_range
     artifact = _artifact(
         url=_server_url(http_server, "/runtime.zip"),
         size=len(script.body),
@@ -87,7 +92,7 @@ def test_changed_date_restarts_selected_download_once(http_server: _ScriptedHTTP
         artifact=artifact,
         source_key=key,
         downloaded_bytes=12,
-        last_modified="Wed, 21 Oct 2015 07:28:00 GMT",
+        last_modified=original_date,
     )
     result = download_artifact(
         artifact=artifact, identity=_identity(), cache_root=tmp_path, source_key=key, hooks=_hooks()
@@ -235,16 +240,12 @@ def test_partial_response_body_cannot_exceed_content_range_without_content_lengt
     script.content_range_override = f"bytes {half}-{half + 99}/{len(body)}"
     script.content_lengths = ()
 
-    with pytest.raises(TransferError, match="declared byte range"):
-        download_artifact(
-            artifact=artifact,
-            identity=_identity(),
-            cache_root=tmp_path / "cache",
-            source_key=source_key,
-            hooks=_hooks(),
-        )
-
-    assert part_path.stat().st_size == half
+    result = download_artifact(
+        artifact=artifact, identity=_identity(), cache_root=tmp_path / "cache", source_key=source_key, hooks=_hooks()
+    )
+    assert [request.get("Range") for request in script.requests] == [f"bytes={half}-", None]
+    assert result.zip_path.read_bytes() == body
+    assert not part_path.exists()
 
 
 def test_download_discards_breakpoint_on_hash_mismatch(http_server: _ScriptedHTTPServer, tmp_path: Path) -> None:
@@ -581,16 +582,21 @@ def test_partial_response_rejects_end_beyond_manifest_total() -> None:
         _parse_validated_content_range(_OversizedIntegerResponse(), artifact=_artifact(size=100), offset=10)
 
 
-def test_content_length_rejects_out_of_range_integers() -> None:
-    from nexus_web.runtime_downloader.artifact_download import _require_fresh_content_length, _require_segment_length
+@pytest.mark.parametrize("value", ["9" * 1000, "+100", "1_00"])
+def test_content_length_rejects_invalid_integers(value: str) -> None:
+    from nexus_web.runtime_downloader.artifact_download import (
+        _require_content_length,
+        _RestartFromZero,
+        _validate_partial_response,
+    )
 
     class _Response:
-        headers = {"Content-Length": "9" * 1000}
+        headers = {"Content-Length": value, "Content-Range": "bytes 1-100/101"}
 
     with pytest.raises(TransferError, match="Content-Length"):
-        _require_fresh_content_length(_Response(), _artifact(size=100))
-    with pytest.raises(TransferError, match="Content-Length"):
-        _require_segment_length(_Response(), start=0, end=99)
+        _require_content_length(_Response(), 100)
+    with pytest.raises(_RestartFromZero, match="Content-Length"):
+        _validate_partial_response(_Response(), artifact=_artifact(size=101), offset=1, etag=None, last_modified=None)
 
 
 def test_pause_persists_breakpoint_and_keeps_part(http_server: _ScriptedHTTPServer, tmp_path: Path) -> None:

@@ -154,12 +154,13 @@ def _single_version_id(layout: public_runtime.PublicRuntimePackageLayout) -> str
     return entries[0]
 
 
-@pytest.mark.parametrize("handoff", [False, True])
+@pytest.mark.parametrize(("handoff", "committed"), [(False, False), (True, False), (True, True)])
 def test_resumed_exact_repair_keeps_other_usable_build(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     skip_codesign: None,
     handoff: bool,
+    committed: bool,
 ) -> None:
     from dataclasses import replace
 
@@ -188,7 +189,9 @@ def test_resumed_exact_repair_keeps_other_usable_build(
     current._adopt_job(job)
     if handoff:
         # A previous worker already left an otherwise usable runtime waiting for startup.
-        _snapshot_state(tmp_path, job, status=model.TaskStatus.WAITING, stage=model.WorkStage.START)
+        _snapshot_state(
+            tmp_path, job, status=model.TaskStatus.WAITING, stage=model.WorkStage.START, commit_started=committed
+        )
         executable = str(layout.package_root(active.package_id) / "Contents/MacOS/NexusWebUIRuntime")
         services.helper_executable = executable
 
@@ -201,12 +204,37 @@ def test_resumed_exact_repair_keeps_other_usable_build(
         model.write_job_control(paths.control_path, model.JobControl(model.ControlCommand.INSTALL_ALLOWED))
         worker.run_worker(paths.job_dir, os.getpid(), allow_network=False)
     snapshot = current._job_snapshot(job)
-    assert snapshot.error_code is model.ErrorCode.INCOMPATIBLE and not snapshot.commit_started
     assert snapshot.failure_reason == "legacy_runtime_mismatch"
-    assert current.request_local_install(original) is None
-    replacement = current.active_job_id
+    peer = _controller(tmp_path, _RecordingLauncher(), identity=runtime_requirement(legacy))
+    if committed:
+        assert snapshot.error_code is model.ErrorCode.START and snapshot.commit_started
+        assert not peer._install_orchestrator.claim_transaction(None)
+        assert current.request_local_install(original) is model.ErrorCode.IN_USE
+        assert peer.request_local_install(original) is model.ErrorCode.IN_USE
+        assert current._jobs.snapshot(job).stage is model.WorkStage.START
+        current.stop_for_host_deactivation()
+        return
+    assert snapshot.error_code is model.ErrorCode.INCOMPATIBLE and not snapshot.commit_started
+    for _ in range(2):
+        current.pump()
+        assert not current.finalize_service_start(job)
+        assert peer._install_orchestrator.claim_transaction(None)
+        peer._install_orchestrator.release_transaction()
+    peer.prepare_recovery()
+    peer.pump()
+    assert peer.active_job_id == job
+    assert peer._job_snapshot(job).failure_reason == "legacy_runtime_mismatch"
+    assert current._install_orchestrator.claim_transaction(None)
+    assert peer.request_local_install(original) is model.ErrorCode.IN_USE
+    candidate = peer._jobs.scan().resume_candidate
+    assert candidate is not None and candidate.job_id == job
+    current._install_orchestrator.release_transaction()
+    assert peer.request_local_install(original) is None
+    replacement = peer.active_job_id
     assert replacement is not None and replacement != job
-    assert current._jobs.read_request(replacement).identity == runtime_requirement(legacy)
+    assert peer._jobs.read_request(replacement).identity == runtime_requirement(legacy)
+    current.pump()
+    assert current.active_job_id is None
     assert public_runtime.read_current_pointer(layout).package_id == active.package_id
 
 
@@ -697,6 +725,8 @@ def test_finalize_service_start_success_and_retry(
         source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json", confirm_start=confirm_start
     )
     controller._adopt_job(job_id)
+    handle = launcher.handle
+    controller._jobs.start(job_id)
     _snapshot_state(
         tmp_path,
         job_id,
@@ -704,8 +734,6 @@ def test_finalize_service_start_success_and_retry(
         stage=model.WorkStage.START,
         commit_started=not confirm_start,
     )
-    handle = launcher.handle
-    controller._jobs.start(job_id)
     controller.notify_client_bound()
     assert controller.panel_state() is not None
     assert isinstance(handle, _FakeHandle)
@@ -922,6 +950,7 @@ def test_cli_confirmation_preserves_original_repair_ownership(
     tmp_path: Path, commit_started: bool, confirm_start: bool
 ) -> None:
     jobs = _controller(tmp_path, _RecordingLauncher())._jobs
+    owner = SystemFileLock(tmp_path / "transaction.lock")
     source = "https://example.test/manifest.json"
     job = jobs.create(source=JobSource.ONLINE, manifest_url=source, confirm_start=confirm_start)
     _snapshot_state(
@@ -934,12 +963,16 @@ def test_cli_confirmation_preserves_original_repair_ownership(
     )
     if confirm_start:
         with pytest.raises(JobBusyError):
-            jobs.confirm_repair(source=JobSource.ONLINE, manifest_url=source, local_zip_path=None)
+            jobs.confirm_repair(source=JobSource.ONLINE, manifest_url=source, local_zip_path=None, owner=owner)
     else:
-        assert jobs.confirm_repair(source=JobSource.ONLINE, manifest_url=source, local_zip_path=None) == job
+        assert (
+            jobs.confirm_repair(source=JobSource.ONLINE, manifest_url=source, local_zip_path=None, owner=owner) == job
+        )
     if confirm_start or commit_started:
         with pytest.raises(JobBusyError):
-            jobs.confirm_repair(source=JobSource.LOCAL, manifest_url=None, local_zip_path=tmp_path / "new.zip")
+            jobs.confirm_repair(
+                source=JobSource.LOCAL, manifest_url=None, local_zip_path=tmp_path / "new.zip", owner=owner
+            )
     assert jobs.read_request(job).manifest_url == source
 
 
@@ -1392,7 +1425,6 @@ def test_windows_update_never_completes_the_old_target(
     job_id = controller._jobs.create(
         source=model.JobSource.ONLINE,
         manifest_url="https://example.test/m.json",
-        purpose=model.JobPurpose.COMPATIBLE_UPDATE,
         target=target,
     )
     controller._adopt_job(job_id)
@@ -1480,7 +1512,6 @@ def test_update_recovery_reconciles_the_persisted_job(
     job = before._jobs.create(
         source=JobSource.ONLINE,
         manifest_url="https://example.test/m.json",
-        purpose=model.JobPurpose.COMPATIBLE_UPDATE,
         target=target,
     )
     original, candidate = (

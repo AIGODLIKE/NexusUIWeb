@@ -242,7 +242,9 @@ def worker_lock_held(paths: JobPaths) -> bool:
         return False
     lock = SystemFileLock(paths.worker_lock_path, write_diagnostics=False)
     try:
-        acquired = lock.acquire(blocking=False)
+        acquired = lock.acquire(blocking=False, existing_only=True)
+    except FileNotFoundError:
+        return False
     except OSError:
         return True
     if not acquired:

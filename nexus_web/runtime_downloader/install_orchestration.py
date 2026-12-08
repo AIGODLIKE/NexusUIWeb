@@ -189,6 +189,7 @@ class InstallOrchestrator:
     def finalize_service_start(self, job_id: str, *, retry: bool = False) -> bool:
         """Refresh availability, activate platform services, and start the helper."""
 
+        already_owned = self._owner_job == job_id
         if not self.claim_transaction(job_id):
             return False
         try:
@@ -196,10 +197,12 @@ class InstallOrchestrator:
         except JobNotFoundError:
             self.release_transaction()
             return False
-        if snapshot.status is TaskStatus.DONE and not snapshot.worker_alive:
+        if snapshot.status is TaskStatus.DONE:
             self._complete_job(job_id)
             return True
         if not self._ready_to_start(snapshot.status, snapshot.stage, snapshot.worker_alive):
+            if not already_owned:
+                self.release_transaction()
             return False
         if self.waiting_for_macos_approval(job_id) and not retry:
             return False
@@ -251,17 +254,12 @@ class InstallOrchestrator:
             self._record_start_failure(job_id, request)
             return False
         self._macos_confirmation_jobs.pop(job_id, None)
-        if request.purpose is JobPurpose.REPAIR and request.identity != self._identity:
-            layout = public_runtime_layout(request.identity.platform, request.identity.arch)
-            try:
-                require_original_repair_identity(layout, read_current_pointer(layout).package_id, request.identity)
-            except (PackageError, OSError, ValueError) as exc:
-                self._service_failures[job_id] = str(exc)
-                self._service_reasons[job_id] = (
-                    exc.reason if isinstance(exc, PackageError) and exc.reason else "invalid_package"
-                )
-                self.release_transaction()
-                return False
+        if (
+            request.purpose is JobPurpose.REPAIR
+            and request.identity != self._identity
+            and not self._verify_original_repair(request)
+        ):
+            return False
         if request.purpose is JobPurpose.COMPATIBLE_UPDATE:
             self._frame_job = job_id
             pid, _ = process
@@ -278,6 +276,25 @@ class InstallOrchestrator:
                 self._record_start_failure(job_id, request)
                 return False
         return self._finish_update(job_id, request)
+
+    def _verify_original_repair(self, request: JobRequest) -> bool:
+        layout = public_runtime_layout(request.identity.platform, request.identity.arch)
+        try:
+            require_original_repair_identity(layout, read_current_pointer(layout).package_id, request.identity)
+            return True
+        except (PackageError, OSError, ValueError) as exc:
+            error = exc if isinstance(exc, PackageError) else PackageError(ErrorCode.INVALID_PACKAGE, str(exc))
+        job_id = request.job_id
+        try:
+            if not self._jobs.record_rejected_reuse(job_id, error):
+                self._service_failures[job_id] = str(error)
+                self._service_reasons[job_id] = error.reason or "invalid_package"
+                return False
+        except (OSError, ValueError) as exc:
+            self._service_failures[job_id] = f"Could not save repair failure: {exc}"
+            self._service_reasons[job_id] = "write"
+        self.release_transaction()
+        return False
 
     def _close_confirmation(self) -> None:
         if self._frame_job is not None:
@@ -525,28 +542,27 @@ class InstallOrchestrator:
         snapshot = self._jobs.snapshot(job_id)
         if snapshot.worker_alive:
             return
-        if snapshot.status is TaskStatus.PAUSED:
+        interrupted = snapshot.error_code in (ErrorCode.WORKER, ErrorCode.INSTALL)
+        if not interrupted and job_id not in self._broker_stop_ledger:
+            if snapshot.status not in (TaskStatus.ERROR, TaskStatus.PAUSED) or self.has_unconfirmed_start(job_id):
+                return
             if self._owner_job == job_id:
                 self.release_transaction()
             return
         if not self.claim_transaction(job_id):
             return
-        request = self._jobs.read_request(job_id)
-        if _requires_start_confirmation(request) and snapshot.error_code in {
-            ErrorCode.WORKER,
-            ErrorCode.INSTALL,
-        }:
-            self._recover_interrupted_worker(job_id, request)
-        if job_id in self._broker_stop_ledger and not snapshot.commit_started:
-            if self._jobs.read_request(job_id).confirm_start:
-                self._services.restore_frame_broker(job_id)
-            else:
-                self._services.activate_frame_broker()
-        self._broker_stop_ledger.discard(job_id)
-        if snapshot.status is TaskStatus.ERROR and not self.has_unconfirmed_start(job_id):
-            self.release_transaction()
+        try:
+            if interrupted:
+                self._recover_interrupted_worker(job_id)
+            self._restore_precommit_broker(job_id, committed=snapshot.commit_started)
+        finally:
+            if snapshot.status in (TaskStatus.PAUSED, TaskStatus.ERROR) and not self.has_unconfirmed_start(job_id):
+                self.release_transaction()
 
-    def _recover_interrupted_worker(self, job_id: str, request: JobRequest) -> None:
+    def _recover_interrupted_worker(self, job_id: str) -> None:
+        request = self._jobs.read_request(job_id)
+        if not _requires_start_confirmation(request):
+            return
         layout = public_runtime_layout(request.identity.platform, request.identity.arch)
         try:
             marker = read_compatible_update_marker(layout)
@@ -576,15 +592,18 @@ class InstallOrchestrator:
             snapshot = self._jobs.snapshot(job_id)
         except JobNotFoundError:
             snapshot = None
-        if job_id in self._broker_stop_ledger and (snapshot is None or not snapshot.commit_started):
+        self._restore_precommit_broker(job_id, committed=snapshot is not None and snapshot.commit_started)
+        self._install_gates.pop(job_id, None)
+        self.clear_service_failure(job_id)
+        self.release_transaction()
+
+    def _restore_precommit_broker(self, job_id: str, *, committed: bool) -> None:
+        if job_id in self._broker_stop_ledger and not committed:
             if self._jobs.read_request(job_id).confirm_start:
                 self._services.restore_frame_broker(job_id)
             else:
                 self._services.activate_frame_broker()
         self._broker_stop_ledger.discard(job_id)
-        self._install_gates.pop(job_id, None)
-        self.clear_service_failure(job_id)
-        self.release_transaction()
 
     def _record_gate(self, job_id: str, gate: InstallGate) -> InstallGate:
         self._install_gates[job_id] = gate

@@ -74,7 +74,10 @@ def _os_failure(error: OSError) -> tuple[str, str | None]:
 
 def write_failure(path: Path, state: JobState, facts: FailureFacts) -> None:
     payload = {"job_id": path.parent.name, "sequence": state.sequence, "stage": state.stage.value, **asdict(facts)}
-    write_json_text_atomic(path, json.dumps(payload, ensure_ascii=True) + "\n", durable=True)
+    try:
+        write_json_text_atomic(path, json.dumps(payload, ensure_ascii=True) + "\n", durable=True)
+    except OSError:
+        pass  # Optional diagnostics cannot erase the authoritative error state.
 
 
 def read_failure(job_dir: Path, sequence: int, stage: str) -> FailureFacts | None:

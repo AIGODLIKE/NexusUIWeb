@@ -76,13 +76,14 @@ class SystemFileLock:
 
         return self._handle is not None
 
-    def acquire(self, *, blocking: bool = True) -> bool:
-        """Acquire the OS-level lock, returning ``False`` only in non-blocking mode."""
+    def acquire(self, *, blocking: bool = True, existing_only: bool = False) -> bool:
+        """Acquire the lock, optionally requiring an existing lock file for a liveness probe."""
 
         if self._handle is not None:
             return True
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        handle = self._path.open("a+", encoding="utf-8")
+        if not existing_only:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+        handle = self._path.open("r+" if existing_only else "a+", encoding="utf-8")
         try:
             if not self._lock_handle(handle, blocking=blocking):
                 handle.close()

@@ -177,10 +177,7 @@ class DownloaderController:
         candidate = self._jobs.scan().resume_candidate
         if candidate is not None and candidate.request.source is JobSource.ONLINE:
             if local_recovery_material(candidate.request, self._jobs._paths(candidate.job_id)):
-                self._adopt_job(candidate.job_id)
-                self._start_worker(candidate.job_id, offline_recovery=not self._services.online_state().allowed)
-                self._prompt_error = None
-                return None
+                return self._resume_selection(candidate.job_id, offline=not self._services.online_state().allowed)
         online = self._services.online_state()
         if not online.allowed:
             self._prompt_error = (ErrorCode.OFFLINE, "online access is disabled")
@@ -197,19 +194,21 @@ class DownloaderController:
 
         candidate = self._jobs.scan().resume_candidate
         if candidate is not None:
-            handoff_rejected = (
-                self._install_orchestrator.service_failure_reason(candidate.job_id) == "legacy_runtime_mismatch"
-            )
-            if candidate.request.local_zip_path == str(zip_path) and not (
-                candidate.selection_rejected or handoff_rejected
-            ):
-                self._adopt_job(candidate.job_id)
-                self._start_worker(candidate.job_id, offline_recovery=True)
-                self._prompt_error = None
-                return None
+            if candidate.request.local_zip_path == str(zip_path) and not candidate.selection_rejected:
+                return self._resume_selection(candidate.job_id, offline=True)
             if self.active_job_id is None and candidate.failed_before_commit:
                 self._adopt_job(candidate.job_id)
         return self._begin_request(JobSource.LOCAL, zip_path=zip_path)
+
+    def _resume_selection(self, job_id: str, *, offline: bool) -> ErrorCode | None:
+        self._adopt_job(job_id)
+        try:
+            self._start_worker(job_id, offline_recovery=offline)
+        except (JobBusyError, JobNotFoundError) as exc:
+            self._prompt_error = (ErrorCode.IN_USE, str(exc))
+            return ErrorCode.IN_USE
+        self._prompt_error = None
+        return None
 
     def request_compatible_update(self) -> ErrorCode | None:
         """Start the immutable target currently displayed by the update card."""
@@ -242,11 +241,11 @@ class DownloaderController:
                 manifest_url=manifest_url,
                 local_zip_path=zip_path,
                 supersedes_job_id=superseded,
-                purpose=JobPurpose.COMPATIBLE_UPDATE if target is not None else JobPurpose.REPAIR,
                 target=target,
                 confirm_start=self._confirm_start,
+                before_supersede=self._install_orchestrator.abandon_job,
             )
-            self._adopt_created_job(job_id, superseded_job_id=superseded)
+            self._adopt_job(job_id)
             self._start_worker(job_id)
         except JobBusyError as exc:
             if self.active_job_id is None and not self._services.has_active_web_sessions():
@@ -298,11 +297,11 @@ class DownloaderController:
             )
         try:
             snapshot = self._job_snapshot(job_id)
+            self._pump_active_job(job_id, snapshot)
         except JobNotFoundError:
             self._active_job_id = None
             self._panel_session.refresh_for_bindings()
             return DownloaderPumpResult(keep_timer=self.has_active_work(), interval_seconds=0.5)
-        self._pump_active_job(job_id, snapshot)
         interval_seconds = panel_refresh_interval_seconds(
             drawing=self._panel_session.drawing,
             worker_alive=snapshot.worker_alive,
@@ -438,12 +437,6 @@ class DownloaderController:
         self._active_job_id = job_id
         self._prompt_pending = False
 
-    def _adopt_created_job(self, job_id: str, *, superseded_job_id: str | None) -> None:
-        if superseded_job_id is not None:
-            self._install_orchestrator.abandon_job(superseded_job_id)
-            self._jobs.discard(superseded_job_id)
-        self._adopt_job(job_id)
-
     def _job_snapshot(self, job_id: str) -> JobSnapshot:
         snapshot = self._jobs.snapshot(job_id)
         service_failure = self._install_orchestrator.service_failure(job_id)
@@ -451,8 +444,6 @@ class DownloaderController:
             return snapshot
         reason = self._install_orchestrator.service_failure_reason(job_id)
         code = ErrorCode.INSTALL if snapshot.error_code is ErrorCode.INSTALL else ErrorCode.START
-        if reason == "legacy_runtime_mismatch" and not snapshot.commit_started:
-            code = ErrorCode.INCOMPATIBLE
         return replace(
             snapshot,
             status=TaskStatus.ERROR,
