@@ -541,6 +541,30 @@ def test_allow_install_gate_decisions(
     )
 
 
+def test_waiting_coordinator_releases_only_its_idle_helper(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    services = _FakeServices()
+    controller = _controller(tmp_path, _RecordingLauncher(), services)
+    job = controller._jobs.create(source=JobSource.ONLINE, manifest_url="https://example.test/m.json")
+    _snapshot_state(tmp_path, job, status=model.TaskStatus.WAITING, stage=model.WorkStage.NONE)
+    controller._jobs.start(job)
+
+    def already_owned(_job_id: str | None) -> bool:
+        return False
+
+    monkeypatch.setattr(controller._install_orchestrator, "claim_transaction", already_owned)
+
+    services.sessions_active = True
+    assert controller.allow_install_when_ready(job) is InstallGate.WAITING_FOR_USAGE
+    assert services.stopped_helper == 0
+    services.sessions_active = False
+    assert controller.allow_install_when_ready(job) is InstallGate.WAITING_FOR_USAGE
+    assert services.stopped_helper == 1 and services.stopped_broker == 0
+    assert (
+        model.read_job_control(model.job_paths_for(tmp_path / "jobs", job).control_path).command
+        is model.ControlCommand.NONE
+    )
+
+
 def test_allow_install_restores_broker_when_stop_fails(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -707,13 +731,32 @@ def test_windows_started_helper_must_match_current_runtime_path(
         supersedes_job_id=None,
     )
 
-    assert controller._install_orchestrator._started_helper_matches_current(request)
+    from nexus_web.cef import windows_lifecycle
+
+    expected_image = package_root / "NexusWebUIRuntime.exe"
+    expected_image.touch()
+    image = tmp_path / "wrong.exe"
+
+    def process_image(pid: int) -> str:
+        assert pid == services.helper_pid
+        return str(image)
+
+    monkeypatch.setattr(windows_lifecycle, "windows_process_executable", process_image)
+    assert not controller._install_orchestrator._started_helper_matches_current(
+        request, services.helper_process_identity()
+    )
+    image = expected_image
+    assert controller._install_orchestrator._started_helper_matches_current(request, services.helper_process_identity())
 
     services.helper_executable = str(tmp_path / "old" / "NexusWebUIRuntime.exe")
-    assert not controller._install_orchestrator._started_helper_matches_current(request)
+    assert not controller._install_orchestrator._started_helper_matches_current(
+        request, services.helper_process_identity()
+    )
     services.helper_executable = str(package_root / "NexusWebUIRuntime.exe")
     services.helper_pid = None
-    assert not controller._install_orchestrator._started_helper_matches_current(request)
+    assert not controller._install_orchestrator._started_helper_matches_current(
+        request, services.helper_process_identity()
+    )
 
 
 def test_reconcile_worker_exit_restores_broker_only_before_commit(
@@ -771,6 +814,26 @@ def test_superseding_precommit_job_restores_broker_and_clears_install_state(tmp_
     assert controller._install_orchestrator.service_failure(old_job_id) is None
     assert old_job_id not in controller._install_orchestrator._install_gates
     assert old_job_id not in controller._install_orchestrator._broker_stop_ledger
+
+
+@pytest.mark.parametrize("error", [model.ErrorCode.OFFLINE, model.ErrorCode.NO_PACKAGE])
+def test_repair_retry_keeps_the_original_job_and_selection(tmp_path: Path, error: model.ErrorCode) -> None:
+    from nexus_web.runtime_downloader.selection import remember_selection
+    from nexus_web.runtime_downloader.transfer import runtime_artifact_target
+    from qa.tests.runtime.runtime_downloader._transfer_fixtures import _artifact
+
+    launcher = _RecordingLauncher()
+    services = _FakeServices()
+    controller = _controller(tmp_path, launcher, services)
+    job = controller._jobs.create(source=JobSource.ONLINE, manifest_url=services.manifest)
+    controller._adopt_job(job)
+    paths = model.job_paths_for(tmp_path / "jobs", job)
+    remember_selection(controller._jobs.read_request(job), paths, runtime_artifact_target(_artifact()))
+    selected = (paths.job_dir / "selection.json").read_bytes()
+    _snapshot_state(tmp_path, job, status=model.TaskStatus.ERROR, stage=model.WorkStage.FETCH, error_code=error)
+    assert controller._retry_active_job()
+    assert controller.active_job_id == job and len(launcher.launches) == 1
+    assert (paths.job_dir / "selection.json").read_bytes() == selected
 
 
 def test_retry_does_not_abandon_worker_that_has_not_exited(tmp_path: Path) -> None:

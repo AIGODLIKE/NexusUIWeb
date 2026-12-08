@@ -323,7 +323,9 @@ def _write_windows_runtime(root: Path, *, nexus_web_ui_version: str = "0.1.0") -
                     built_at_utc="2026-06-30T08:00:00Z",
                 ),
                 "built_at_utc": "2026-06-30T08:00:00Z",
-                "cef_input_identity": "cef-test+sha256:" + "c" * 64,
+                "cef_input_identity": windows_package.expected_windows_runtime_identity().cef_version
+                + "+sha256:"
+                + "c" * 64,
                 "config": "Release",
                 "external_inputs_sha256": external_inputs_sha256,
                 "helper_sha256": helper_sha256,
@@ -484,6 +486,9 @@ class _FakeServices:
     def invalidate_availability_cache(self) -> None:
         self.invalidated += 1
 
+    def macos_execution_denied(self, app: Path) -> bool:
+        return False
+
     def start_helper(self) -> bool:
         self.started_helper += 1
         return self.start_helper_ok
@@ -493,6 +498,12 @@ class _FakeServices:
 
     def restore_frame_broker(self, transaction_id: str) -> None:
         return None
+
+    def poll_update_confirmation(self, job_id: str, pid: int) -> bool:
+        return True
+
+    def close_update_confirmation(self) -> None:
+        pass
 
     def helper_process_identity(self) -> tuple[int | None, str | None]:
         return self.helper_pid, self.helper_executable

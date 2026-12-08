@@ -68,6 +68,7 @@ from nexus_web.runtime.availability.package.macos import (  # noqa: E402
     MACOS_RUNTIME_BUNDLE_IDENTIFIER,
     MACOS_RUNTIME_EXECUTABLE,
     MACOS_WEB_PROTOCOL_PLIST_KEY,
+    expected_macos_runtime_identity,
     load_macos_runtime_identity,
     macos_runtime_identity_path,
     validate_macos_runtime_app_icon,
@@ -78,6 +79,7 @@ from nexus_web.runtime.availability.package.public_runtime import resolve_curren
 from nexus_web.runtime.availability.package.windows import (  # noqa: E402
     WINDOWS_RUNTIME_LICENSE_DIR,
     WindowsRuntimeIdentityError,
+    expected_windows_runtime_identity,
     load_windows_runtime_identity,
     runtime_identity_path,
     validate_windows_runtime_package_deep,
@@ -435,7 +437,9 @@ def _validate_macos_runtime_source(app: Path) -> None:
     if not validate_macos_runtime_app_icon(app):
         raise PackageBuildError("macOS runtime package app icon is missing, empty, unreadable, or not declared.")
     try:
-        runtime_identity = load_macos_runtime_identity(macos_runtime_identity_path(app))
+        runtime_identity = load_macos_runtime_identity(
+            macos_runtime_identity_path(app), expectation=expected_macos_runtime_identity()
+        )
         validate_macos_runtime_package(app, runtime_identity, verify_hashes=True)
         from nexus_web.build_scripts.macos.build_proof import validate_macos_proof_source
 
@@ -462,7 +466,9 @@ def _validate_windows_runtime_source(runtime_dir: Path) -> None:
     if not runtime_dir.is_dir():
         raise PackageBuildError(f"Windows runtime package is not a directory: {runtime_dir}")
     try:
-        identity = load_windows_runtime_identity(runtime_identity_path(runtime_dir))
+        identity = load_windows_runtime_identity(
+            runtime_identity_path(runtime_dir), expectation=expected_windows_runtime_identity()
+        )
         validate_windows_runtime_package_deep(runtime_dir, identity)
     except WindowsRuntimeIdentityError as exc:
         raise PackageBuildError(f"Windows runtime identity validation failed: {exc}") from exc
@@ -472,6 +478,7 @@ def _validate_windows_runtime_source(runtime_dir: Path) -> None:
             source_identity=identity.built_from_commit,
             built_at_utc=identity.built_at_utc,
             framework_version=identity.nexus_web_ui_version,
+            cef_version=identity.cef_version,
         )
         validate_windows_build_proof_source(proof, repo_root=_REPO_ROOT)
     except WindowsBuildProofError as exc:

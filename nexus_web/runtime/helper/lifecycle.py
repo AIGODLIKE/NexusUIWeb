@@ -192,6 +192,7 @@ class HelperLifecycle:
             and data_paths_match(
                 runtime_id=self._state.runtime_id,
                 current_helper_paths=self._state.helper_paths,
+                package_path=package.package_path,
                 data_scope=data_scope,
             )
             and package_matches(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from pathlib import Path
 from typing import Final, Protocol
 
 from .job_runtime import (
@@ -44,6 +45,12 @@ class RuntimeServiceGateway(Protocol):
     def invalidate_availability_cache(self) -> None: ...
 
     def start_helper(self) -> bool: ...
+
+    def macos_execution_denied(self, app: Path) -> bool: ...
+
+    def poll_update_confirmation(self, job_id: str, pid: int) -> bool: ...
+
+    def close_update_confirmation(self) -> None: ...
 
     def helper_process_identity(self) -> tuple[int | None, str | None]: ...
 

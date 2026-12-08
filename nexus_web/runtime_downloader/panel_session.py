@@ -183,6 +183,9 @@ class PanelSession:
     def _update_state(self, size_bytes: int) -> PanelState:
         assert self._panel_area is not None
         error, forced_offline = self._host._updates.offer_feedback()
+        prompt_error = self._host.prompt_error
+        if error is None and prompt_error is not None and prompt_error[0] is ErrorCode.IN_USE:
+            error = ErrorCode.IN_USE
         return PanelState(
             status=TaskStatus.UPDATE_AVAILABLE,
             stage=WorkStage.NONE,
@@ -218,15 +221,17 @@ class PanelSession:
             and host.waiting_for_runtime_release(job_id)
             else snapshot.error_code
         )
+        approval_app = host._install_orchestrator.approval_app(job_id)
         return PanelState(
             status=snapshot.status,
             stage=snapshot.stage,
             error_code=error_code,
             error_message=snapshot.error_message,
             failure_reason=snapshot.failure_reason,
-            failure_location=snapshot.failure_location,
+            failure_location=str(approval_app.parent) if approval_app is not None else snapshot.failure_location,
             failure_remaining=snapshot.failure_remaining,
-            macos_approval_pending=host._install_orchestrator.waiting_for_macos_approval(job_id),
+            frame_confirmation_pending=host._install_orchestrator.waiting_for_frame(job_id),
+            macos_approval_pending=approval_app is not None,
             source=snapshot.source,
             downloaded_bytes=snapshot.downloaded_bytes,
             total_bytes=snapshot.total_bytes,
@@ -335,7 +340,7 @@ class PanelSession:
 
     def _close(self) -> bool:
         host = self._host
-        host._cancel_macos_approval()
+        host._cancel_unconfirmed_start()
         if host.update_target is not None:
             host.dismiss_compatible_update()
         else:

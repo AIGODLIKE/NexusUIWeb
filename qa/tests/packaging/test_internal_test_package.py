@@ -291,7 +291,7 @@ def _write_fake_windows_runtime_dir(path: Path, *, release_version: str = WEB_VE
             built_at_utc="2026-06-30T08:00:00Z",
         ),
         "built_at_utc": "2026-06-30T08:00:00Z",
-        "cef_input_identity": "cef-test+sha256:" + "c" * 64,
+        "cef_input_identity": expected_windows_runtime_identity().cef_version + "+sha256:" + "c" * 64,
         "config": "Release",
         "external_inputs_sha256": external_inputs_sha256,
         "helper_sha256": helper_sha256,

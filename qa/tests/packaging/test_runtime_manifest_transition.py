@@ -266,6 +266,29 @@ def test_existing_stable_packages_require_stable_release_record() -> None:
         supported_release_manifest(_manifest(2, macos), (macos, _windows()), previous_release=None, release="1.0.0")
 
 
+def test_build_series_can_share_history_but_must_offer_one_forward_update() -> None:
+    old = replace(_artifact(runtime_revision=1), runtime_release_version="0.2.1")
+    new = replace(
+        old,
+        cef_version="cef-2",
+        chromium_version="chr-2",
+        artifact_id="next",
+        url="https://packages.test/next.zip",
+        sha256="b" * 64,
+        runtime_release_version="0.2.2",
+    )
+    history = _manifest(3, old, new)
+    validate_manifest_transition(_manifest(3, new), _manifest(3, new), history=history)
+    with pytest.raises(RuntimeManifestTransitionError, match="same host interface"):
+        validate_manifest_transition(_manifest(3, old), history)
+    with pytest.raises(RuntimeManifestTransitionError, match="runtime_release_version"):
+        validate_manifest_transition(_manifest(3, new), _manifest(3, old), history=history, allow_removed_streams=True)
+    with pytest.raises(RuntimeManifestTransitionError, match="same ZIP"):
+        validate_manifest_transition(
+            _manifest(3, old), _manifest(3, replace(new, sha256=old.sha256)), allow_removed_streams=True
+        )
+
+
 @pytest.mark.parametrize("field", ("artifact_id", "url"))
 def test_current_manifest_cannot_reuse_a_retired_platform_identity(field: str) -> None:
     macos, retired_windows = _artifact(runtime_revision=1), _windows()

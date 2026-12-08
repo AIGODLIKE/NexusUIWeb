@@ -16,7 +16,7 @@ if not __package__:
     __package__ = "nexus_web.runtime_downloader"
 
 from ..cef.process_control import pid_is_alive
-from .model import ErrorCode, RuntimeArtifactTarget, RuntimeCompatibilityIdentity, WorkStage, write_json_text_atomic
+from .model import ErrorCode, HostRequirement, RuntimeArtifactTarget, WorkStage, write_json_text_atomic
 from .transfer import (
     TransferError,
     TransferHooks,
@@ -26,10 +26,11 @@ from .transfer import (
     source_key_for_manifest_url,
 )
 from .update_model import (
+    accepts_artifact,
     compatibility_identity,
-    identity_payload,
-    parse_identity,
+    parse_requirement,
     parse_target,
+    requirement_payload,
     target_payload,
     validate_identity,
     validate_target,
@@ -66,7 +67,7 @@ _RESULT_KEYS: Final = frozenset(
 class UpdateCheckRequest:
     owner_id: str
     service_epoch: int
-    identity: RuntimeCompatibilityIdentity
+    identity: HostRequirement
     manifest_url: str
     source_key: str
 
@@ -75,7 +76,7 @@ class UpdateCheckRequest:
 class UpdateCheckResult:
     owner_id: str
     service_epoch: int
-    identity: RuntimeCompatibilityIdentity
+    identity: HostRequirement
     manifest_url: str
     source_key: str
     target: RuntimeArtifactTarget | None
@@ -100,7 +101,7 @@ def write_check_request(path: Path, request: UpdateCheckRequest) -> None:
         "schema_version": _SCHEMA_VERSION,
         "owner_id": request.owner_id,
         "service_epoch": request.service_epoch,
-        "identity": identity_payload(request.identity),
+        "identity": requirement_payload(request.identity),
         "manifest_url": request.manifest_url,
         "source_key": request.source_key,
     }
@@ -114,7 +115,7 @@ def read_check_request(path: Path) -> UpdateCheckRequest:
     request = UpdateCheckRequest(
         owner_id=_text(payload, "owner_id"),
         service_epoch=_integer(payload, "service_epoch"),
-        identity=parse_identity(payload.get("identity"), error=_check_error),
+        identity=parse_requirement(payload.get("identity"), error=_check_error),
         manifest_url=_text(payload, "manifest_url"),
         source_key=_text(payload, "source_key"),
     )
@@ -128,7 +129,7 @@ def write_check_result(path: Path, result: UpdateCheckResult) -> None:
         "schema_version": _SCHEMA_VERSION,
         "owner_id": result.owner_id,
         "service_epoch": result.service_epoch,
-        "identity": identity_payload(result.identity),
+        "identity": requirement_payload(result.identity),
         "manifest_url": result.manifest_url,
         "source_key": result.source_key,
         "target": None if result.target is None else target_payload(result.target),
@@ -147,7 +148,7 @@ def read_check_result(path: Path) -> UpdateCheckResult:
     result = UpdateCheckResult(
         owner_id=_text(payload, "owner_id"),
         service_epoch=_integer(payload, "service_epoch"),
-        identity=parse_identity(payload.get("identity"), error=_check_error),
+        identity=parse_requirement(payload.get("identity"), error=_check_error),
         manifest_url=_text(payload, "manifest_url"),
         source_key=_text(payload, "source_key"),
         target=parse_target(payload.get("target"), error=_check_error),
@@ -224,7 +225,7 @@ def make_check_request(
     *,
     owner_id: str,
     service_epoch: int,
-    identity: RuntimeCompatibilityIdentity,
+    identity: HostRequirement,
     manifest_url: str,
 ) -> UpdateCheckRequest:
     return UpdateCheckRequest(
@@ -269,7 +270,7 @@ def _validate_result(result: UpdateCheckResult) -> None:
         raise ValueError("update check result error is invalid")
     if result.target is not None:
         validate_target(result.target, error=_check_error)
-        if compatibility_identity(result.target) != result.identity:
+        if not accepts_artifact(result.identity, compatibility_identity(result.target)):
             raise ValueError("update check target identity is invalid")
 
 

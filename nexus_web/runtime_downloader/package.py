@@ -16,7 +16,7 @@ import stat
 import unicodedata
 import zipfile
 import zlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path, PurePosixPath
@@ -54,7 +54,7 @@ from .prepared_package import (
     write_prepared_package,
 )
 from .transfer import RemoteArtifact, TransferError, strict_pairs
-from .update_model import compatibility_identity
+from .update_model import HostRequirement, accepts_artifact, compatibility_identity
 
 _FREE_SPACE_MARGIN_BYTES: Final = 256 * 1024 * 1024
 _CACHE_VOLUME_MARGIN_BYTES: Final = 64 * 1024 * 1024
@@ -82,6 +82,7 @@ class PackageArtifactInput:
     online_artifact: RemoteArtifact | None = None
     zip_sha256: str | None = None
     manifest_source_key: str | None = None
+    remember_local: Callable[[str], None] | None = None
 
 
 def prepare_runtime_package(
@@ -90,7 +91,7 @@ def prepare_runtime_package(
     source: JobSource,
     layout: PublicRuntimePackageLayout,
     job_id: str,
-    identity: RuntimeCompatibilityIdentity,
+    identity: HostRequirement,
     artifact: PackageArtifactInput,
     hooks: PackageHooks,
 ) -> PreparedRuntimePackage:
@@ -102,6 +103,7 @@ def prepare_runtime_package(
     except OSError as exc:
         raise PackageError(ErrorCode.INVALID_PACKAGE, f"runtime ZIP cannot be opened: {exc}") from exc
     with handle:
+        before = os.fstat(handle.fileno())
         zip_sha256 = _resolved_zip_sha256(handle, source=source, artifact=artifact, hooks=hooks)
         inspection, staging_path = _extract_open_zip(
             handle,
@@ -111,6 +113,9 @@ def prepare_runtime_package(
             online_artifact=artifact.online_artifact,
             hooks=hooks,
         )
+        after = os.fstat(handle.fileno())
+        if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+            raise PackageError(ErrorCode.TARGET_CHANGED, "The ZIP changed while verifying and extracting it")
     hooks.report_stage(WorkStage.VERIFY)
     return validate_extracted_runtime_package(
         staging_path=staging_path,
@@ -131,7 +136,7 @@ def prepare_runtime_package(
 def _validate_artifact_input(
     *,
     source: JobSource,
-    identity: RuntimeCompatibilityIdentity,
+    identity: HostRequirement,
     artifact: PackageArtifactInput,
 ) -> None:
     selected = artifact.online_artifact
@@ -143,7 +148,7 @@ def _validate_artifact_input(
         return
     if artifact.zip_sha256 != selected.sha256:
         raise PackageError(ErrorCode.INVALID_PACKAGE, "verified ZIP hash does not match the selected manifest artifact")
-    if compatibility_identity(selected) != identity:
+    if not accepts_artifact(identity, compatibility_identity(selected)):
         raise PackageError(ErrorCode.INVALID_PACKAGE, "selected manifest artifact does not match the job identity")
 
 
@@ -156,7 +161,10 @@ def _resolved_zip_sha256(
 ) -> str:
     if source is JobSource.LOCAL:
         hooks.report_stage(WorkStage.VERIFY)
-        return _sha256_open_handle(handle, hooks)
+        digest = _sha256_open_handle(handle, hooks)
+        if artifact.remember_local is not None:
+            artifact.remember_local(digest)
+        return digest
     if artifact.zip_sha256 is None:
         raise PackageError(ErrorCode.INVALID_PACKAGE, "online ZIP hash is missing")
     return artifact.zip_sha256
@@ -167,7 +175,7 @@ def _extract_open_zip(
     *,
     layout: PublicRuntimePackageLayout,
     job_id: str,
-    identity: RuntimeCompatibilityIdentity,
+    identity: HostRequirement,
     online_artifact: RemoteArtifact | None,
     hooks: PackageHooks,
 ) -> tuple[ZipPackageInspection, Path]:
@@ -257,7 +265,7 @@ def _inspect_zip(
     archive: zipfile.ZipFile,
     *,
     layout: PublicRuntimePackageLayout,
-    expected_identity: RuntimeCompatibilityIdentity,
+    expected_identity: HostRequirement,
     online_artifact: RemoteArtifact | None,
     hooks: PackageHooks,
 ) -> ZipPackageInspection:
@@ -269,11 +277,13 @@ def _inspect_zip(
         top_root,
         layout.platform_name,
     )
-    if package_identity != expected_identity:
+    if not accepts_artifact(expected_identity, package_identity):
         raise PackageError(
             ErrorCode.INVALID_PACKAGE, "ZIP identity card does not match the requested runtime compatibility"
         )
     if online_artifact is not None:
+        if package_identity != compatibility_identity(online_artifact):
+            raise PackageError(ErrorCode.INVALID_PACKAGE, "ZIP identity card does not match the selected artifact")
         release_version = read_archive_release(archive, top_root, layout.platform_name)
         if (
             online_artifact.runtime_release_version is not None

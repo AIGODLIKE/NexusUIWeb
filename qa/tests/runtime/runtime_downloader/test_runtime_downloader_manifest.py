@@ -4,6 +4,7 @@ import json
 import runpy
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -390,7 +391,7 @@ def test_fetch_manifest_rejects_oversized_manifest(http_server: _ScriptedHTTPSer
 
     with pytest.raises(TransferError) as excinfo:
         fetch_manifest(_server_url(http_server, "/manifest.json"), _hooks())
-    assert excinfo.value.code is model.ErrorCode.NO_PACKAGE
+    assert excinfo.value.code is model.ErrorCode.INVALID_MANIFEST
 
 
 def test_fetch_manifest_rejects_non_200_success_response(http_server: _ScriptedHTTPServer) -> None:
@@ -417,3 +418,33 @@ def test_component_manifest_preserves_legacy_projection() -> None:
         payload["packages"][0]["runtime_release_version"] = invalid
         with pytest.raises(TransferError):
             parse_manifest_text(json.dumps(payload))
+
+
+def test_consumer_uses_interface_but_legacy_request_keeps_exact_build() -> None:
+    from nexus_web.runtime_downloader.update_model import runtime_requirement
+
+    original = _artifact()
+    changed = replace(
+        original,
+        artifact_id="updated-sdk",
+        url="https://packages.test/new.zip",
+        sha256="a" * 64,
+        cef_version="cef-2",
+        chromium_version="chr-2",
+    )
+    requirement = runtime_requirement(_identity())
+    manifest = parse_manifest_text(_manifest_text(changed))
+    assert select_artifact(manifest, requirement) == changed
+    with pytest.raises(TransferError) as legacy:
+        select_artifact(manifest, _identity())
+    assert legacy.value.code is model.ErrorCode.INCOMPATIBLE
+    with pytest.raises(TransferError) as ambiguous:
+        select_artifact(parse_manifest_text(_manifest_text(original, changed)), requirement)
+    assert ambiguous.value.code is model.ErrorCode.INVALID_MANIFEST
+    for mismatch in (replace(requirement, web_protocol=99), replace(requirement, bridge_abi=99)):
+        with pytest.raises(TransferError) as incompatible:
+            select_artifact(manifest, mismatch)
+        assert incompatible.value.code is model.ErrorCode.INCOMPATIBLE
+    with pytest.raises(TransferError) as missing:
+        select_artifact(manifest, replace(requirement, arch="other"))
+    assert missing.value.code is model.ErrorCode.NO_PACKAGE

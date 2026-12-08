@@ -175,7 +175,7 @@ class HelperProcessOwner:
         self._state.working_dir = paths.package_path
         self._state.helper_paths = None
         self._state.browser_state_paths = None
-        provisioned = self._provision_data_paths(data_scope)
+        provisioned = self._provision_data_paths(data_scope, paths.package_path)
         if provisioned is None:
             return None
         effective_scope, helper_paths, browser_state_paths, upstream_channel = provisioned
@@ -326,13 +326,13 @@ class HelperProcessOwner:
         return self._state.info()
 
     def _provision_data_paths(
-        self, data_scope: WebDataScope | None
+        self, data_scope: WebDataScope | None, package_path: Path
     ) -> tuple[WebDataScope, WebHelperDataPaths, WebBrowserStateDataPaths, HostUpstreamChannel] | None:
         """Resolve helper/browser-state data directories and upstream channel."""
 
         try:
             effective_scope = effective_data_scope(self._state.runtime_id, data_scope)
-            helper_paths = ensure_runtime_helper_data_paths_for_scope(effective_scope)
+            helper_paths = ensure_runtime_helper_data_paths_for_scope(effective_scope, package_path=package_path)
             browser_state_paths = ensure_runtime_browser_state_data_paths_for_scope(
                 helper_paths,
                 browser_state_key=effective_scope.browser_state_key,

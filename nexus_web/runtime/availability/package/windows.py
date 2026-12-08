@@ -8,13 +8,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from json import JSONDecodeError
 from pathlib import Path, PurePosixPath
-from typing import Final, cast
+from typing import TYPE_CHECKING, Final, cast
 
-from ....cef.version_config import (
-    WINDOWS_CEF_PLATFORM_KEY,
-    WINDOWS_CHROMIUM_VERSION,
-    load_cef_build_config,
-)
 from ....contracts.json import (
     JSONValue,
     expect_int,
@@ -53,10 +48,13 @@ WINDOWS_RUNTIME_COMPONENTS_FILE: Final = "WINDOWS_RUNTIME_COMPONENTS.json"
 WINDOWS_RUNTIME_DXC_LICENSE_FILE: Final = "DIRECTX_SHADER_COMPILER_LICENSE.txt"
 WINDOWS_RUNTIME_DXC_NOTICES_FILE: Final = "DIRECTX_SHADER_COMPILER_THIRD_PARTY_NOTICES.txt"
 
-WINDOWS_RUNTIME_REQUIRED_ENTRIES: Final[tuple[str, ...]] = (
+WINDOWS_RUNTIME_START_ENTRIES: Final[tuple[str, ...]] = (
     WINDOWS_HELPER_EXE_NAME,
     WINDOWS_HELPER_DLL_NAME,
     "libcef.dll",
+)
+WINDOWS_RUNTIME_REQUIRED_ENTRIES: Final[tuple[str, ...]] = (
+    *WINDOWS_RUNTIME_START_ENTRIES,
     "icudtl.dat",
     "resources.pak",
     "v8_context_snapshot.bin",
@@ -81,11 +79,7 @@ WINDOWS_RUNTIME_REQUIRED_ENTRIES: Final[tuple[str, ...]] = (
 )
 # These binaries are covered by explicit digest checks and identity validation.
 # Runtime discovery disables payload hashing; maintenance uses deep validation.
-WINDOWS_RUNTIME_HASH_CHECK_ENTRIES: Final[tuple[str, ...]] = (
-    WINDOWS_HELPER_EXE_NAME,
-    WINDOWS_HELPER_DLL_NAME,
-    "libcef.dll",
-)
+WINDOWS_RUNTIME_HASH_CHECK_ENTRIES: Final = WINDOWS_RUNTIME_START_ENTRIES
 
 
 def current_windows_bridge_abi() -> int:
@@ -155,10 +149,12 @@ class WindowsRuntimeIdentity:
 def expected_windows_runtime_identity() -> WindowsRuntimeIdentityExpectation:
     """Return the current identity-card expectations from source metadata."""
 
+    from ....cef.version_config import WINDOWS_CEF_PLATFORM_KEY, load_cef_build_config
+
     cef_config = load_cef_build_config(WINDOWS_CEF_PLATFORM_KEY)
     return WindowsRuntimeIdentityExpectation(
         cef_version=cef_config.cef_version,
-        chromium_version=WINDOWS_CHROMIUM_VERSION,
+        chromium_version=cef_config.chromium_version,
         web_protocol=CURRENT_WEB_PROTOCOL,
         bridge_abi=current_windows_bridge_abi(),
     )
@@ -286,9 +282,10 @@ def _require_identity_match(matches: bool, code: str, message: str) -> None:
 
 
 def _validate_identity_coverage(identity: WindowsRuntimeIdentity) -> None:
-    missing_entries = tuple(
-        required for required in WINDOWS_RUNTIME_REQUIRED_ENTRIES if required not in identity.required_entries
+    minimum = (
+        WINDOWS_RUNTIME_REQUIRED_ENTRIES if identity.cef_version.startswith("150.") else WINDOWS_RUNTIME_START_ENTRIES
     )
+    missing_entries = tuple(required for required in minimum if required not in identity.required_entries)
     if missing_entries:
         raise WindowsRuntimeIdentityError(
             "corrupt", f"Windows runtime identity is missing required entry {missing_entries[0]!r}."
@@ -380,7 +377,15 @@ def parse_windows_runtime_identity_payload(
         built_from_commit=_expect_str(payload, "built_from_commit"),
         built_at_utc=_expect_str(payload, "built_at_utc"),
     )
-    _validate_identity_semantics(identity, expected_windows_runtime_identity() if expectation is None else expectation)
+    if expectation is None:
+        # The sealed card and build proof attest to the SDK. The consumer owns protocol and ABI.
+        _, separator, chromium = identity.cef_version.rpartition("+chromium-")
+        if separator and chromium != identity.chromium_version:
+            raise WindowsRuntimeIdentityError("invalid", "CEF and Chromium facts disagree in the identity card.")
+        expectation = WindowsRuntimeIdentityExpectation(
+            identity.cef_version, identity.chromium_version, CURRENT_WEB_PROTOCOL, current_windows_bridge_abi()
+        )
+    _validate_identity_semantics(identity, expectation)
     return identity
 
 
@@ -393,7 +398,9 @@ def _identity_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]
     return payload
 
 
-def load_windows_runtime_identity(path: Path) -> WindowsRuntimeIdentity:
+def load_windows_runtime_identity(
+    path: Path, *, expectation: WindowsRuntimeIdentityExpectation | None = None
+) -> WindowsRuntimeIdentity:
     """Load and validate the Windows Nexus UI Web runtime identity card."""
 
     if not path.is_file():
@@ -408,7 +415,7 @@ def load_windows_runtime_identity(path: Path) -> WindowsRuntimeIdentity:
         raise WindowsRuntimeIdentityError("invalid", f"Windows runtime identity card cannot be read: {path}") from exc
     if not is_object_mapping(raw):
         raise WindowsRuntimeIdentityError("invalid", "Windows runtime identity root must be an object")
-    return parse_windows_runtime_identity_payload(cast(Mapping[str, object], raw))
+    return parse_windows_runtime_identity_payload(cast(Mapping[str, object], raw), expectation)
 
 
 def validate_windows_runtime_package(
@@ -420,7 +427,7 @@ def validate_windows_runtime_package(
 ) -> None:
     """Check required files, with optional key-file hash verification."""
 
-    for relative_path in WINDOWS_RUNTIME_REQUIRED_ENTRIES:
+    for relative_path in identity.required_entries:
         if check_control is not None:
             check_control()
         required = package_root / Path(relative_path)
@@ -500,6 +507,16 @@ def validate_windows_runtime_package_deep(
     for relative_path in sorted(expected_files):
         if _sha256_file(package_root / Path(relative_path), check_control=check_control) != hashes[relative_path]:
             raise WindowsRuntimeIdentityError("corrupt", f"Windows runtime package hash mismatch: {relative_path}")
+
+
+if TYPE_CHECKING:
+    from ....cef.version_config import WINDOWS_CHROMIUM_VERSION as WINDOWS_CHROMIUM_VERSION
+
+
+def __getattr__(name: str) -> str:
+    if name == "WINDOWS_CHROMIUM_VERSION":
+        return expected_windows_runtime_identity().chromium_version
+    raise AttributeError(name)
 
 
 __all__ = [

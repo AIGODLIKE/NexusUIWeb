@@ -104,15 +104,16 @@ def _owned_members(
 
 
 def _top_level_members(layout: PublicRuntimePackageLayout, entry: Path) -> dict[str, str] | None:
-    allowed = {layout.package_leaf_name, "ready.json", "origin.json"}
-    if any(
-        child.name not in allowed
-        or child.is_symlink()
-        or (child.name != layout.package_leaf_name and not child.is_file())
-        for child in entry.iterdir()
-    ):
+    allowed = {layout.package_leaf_name: "directory", "ready.json": "file", "origin.json": "file"}
+    members = {child.name: member_kind(child) for child in entry.iterdir()}
+    if any(kind != allowed.get(name) and not is_finder_view_file(layout, name, kind) for name, kind in members.items()):
         return None
-    return {child.name: member_kind(child) for child in entry.iterdir()}
+    return members
+
+
+def is_finder_view_file(layout: PublicRuntimePackageLayout, relative: str, kind: str) -> bool:
+    # Finder may write this direct child even after the directory was inventoried.
+    return layout.platform_name == "macos" and relative == ".DS_Store" and kind == "file"
 
 
 def _ready_matches(ready: Path, package_id: str) -> bool:
@@ -193,7 +194,7 @@ def _remaining_snapshot_members(
                 validate_runtime_install_tree_path(path, root=layout.root)
             relative = path.relative_to(root).as_posix()
             kind = member_kind(path)
-            if kind != expected.get(relative):
+            if kind != expected.get(relative) and not is_finder_view_file(layout, relative, kind):
                 return None
             if kind == "link" and not path.resolve().is_relative_to((root / layout.package_leaf_name).resolve()):
                 return None

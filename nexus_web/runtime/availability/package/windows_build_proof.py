@@ -120,6 +120,7 @@ def validate_windows_runtime_build_proof_identity(
     source_identity: str,
     built_at_utc: str,
     framework_version: str,
+    cef_version: str | None = None,
 ) -> WindowsBuildProof:
     """Deep-verify a proof and its runtime identity-card fields."""
 
@@ -128,6 +129,7 @@ def validate_windows_runtime_build_proof_identity(
         proof.source_identity != source_identity
         or proof.built_at_utc != built_at_utc
         or proof.framework_version != framework_version
+        or (cef_version is not None and proof.cef_input_identity.rpartition("+sha256:")[0] != cef_version)
     ):
         raise WindowsBuildProofError("Windows build proof does not match the runtime identity card.")
     return proof

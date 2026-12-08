@@ -42,7 +42,7 @@ from ..runtime.availability.package.public_runtime import (
     resolve_current_runtime_package,
 )
 from ..runtime.availability.package.usage import legacy_helper_state_in_use, runtime_package_in_use
-from .compatible_update import commit_compatible_update, compatible_update_pending, runtime_origin_matches_target
+from .compatible_update import commit_compatible_update, compatible_update_pending, installed_runtime_matches_target
 from .model import ErrorCode, JobPurpose, JobSource, RuntimeArtifactTarget, WorkStage
 from .prepared_package import PackageError, PreparedRuntimePackage, filesystem_package_error
 from .update_model import compatibility_identity, identity_payload
@@ -279,7 +279,7 @@ def _target_already_installed(
         origin = read_runtime_origin(layout, package_id)
     except (OSError, RuntimeOriginError):
         return False
-    return runtime_origin_matches_target(origin, target)
+    return installed_runtime_matches_target(layout, origin, target)
 
 
 def _current_accepts_compatible_update(
@@ -302,17 +302,15 @@ def _current_accepts_compatible_update(
         # The current package was deeply validated before taking this lock.
         # Missing provenance does not prevent an explicit compatible replacement.
         return True
+    if origin.zip_sha256 == target.sha256:
+        return False
+    if origin.source is not RuntimeOriginSource.ONLINE_ZIP:
+        return True
+    if origin.artifact_id == target.artifact_id or origin.artifact_url == target.url:
+        return False
     if compatibility_identity(origin) != compatibility_identity(target):
         return True
-    if origin.source is not RuntimeOriginSource.ONLINE_ZIP:
-        return origin.zip_sha256 != target.sha256
-    return (
-        origin.runtime_revision is not None
-        and origin.runtime_revision < target.runtime_revision
-        and origin.artifact_id != target.artifact_id
-        and origin.artifact_url != target.url
-        and origin.zip_sha256 != target.sha256
-    )
+    return origin.runtime_revision is not None and origin.runtime_revision < target.runtime_revision
 
 
 def _available_package_id(layout: PublicRuntimePackageLayout) -> str | None:

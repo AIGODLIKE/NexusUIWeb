@@ -23,12 +23,13 @@ from ..identity.paths import runtime_data_root
 from ..runtime.availability.package.file_operations import filesystem_path, fsync_directory, replace_json_file
 from ..runtime.availability.package.public_runtime import validate_runtime_install_id
 from .update_model import (
+    HostRequirement,
     JobPurpose,
     RuntimeArtifactTarget,
     RuntimeCompatibilityIdentity,
-    identity_payload,
-    parse_identity,
+    parse_requirement,
     parse_target,
+    requirement_payload,
     target_payload,
     validate_update_request,
 )
@@ -127,6 +128,8 @@ class ErrorCode(StrEnum):
     OFFLINE = "offline"
     NETWORK = "network"
     NO_PACKAGE = "no_package"
+    INCOMPATIBLE = "incompatible"
+    INVALID_MANIFEST = "invalid_manifest"
     TARGET_CHANGED = "target_changed"
     SPACE = "space"
     INVALID_PACKAGE = "invalid_package"
@@ -168,7 +171,7 @@ class JobRequest:
     job_id: str
     created_at_unix_ms: int
     source: JobSource
-    identity: RuntimeCompatibilityIdentity
+    identity: HostRequirement
     manifest_url: str | None
     local_zip_path: str | None
     supersedes_job_id: str | None
@@ -268,7 +271,7 @@ def write_job_request(path: Path, request: JobRequest) -> None:
         "job_id": validate_job_id(request.job_id),
         "created_at_unix_ms": request.created_at_unix_ms,
         "source": request.source.value,
-        "identity": identity_payload(request.identity),
+        "identity": requirement_payload(request.identity),
         "manifest_url": request.manifest_url,
         "local_zip_path": request.local_zip_path,
         "supersedes_job_id": request.supersedes_job_id,
@@ -290,7 +293,7 @@ def read_job_request(path: Path) -> JobRequest:
     job_id = _validate_job_id_field(expect_str(payload, "job_id", error=_field_error), "job_id")
     created_at = expect_int(payload, "created_at_unix_ms", error=_field_error)
     source = _parse_enum(payload, "source", JobSource)
-    identity = parse_identity(payload.get("identity"), error=_identity_field_error)
+    identity = parse_requirement(payload.get("identity"), error=_identity_field_error)
     manifest_url = expect_optional_str(payload, "manifest_url", error=_field_error)
     local_zip_path = expect_optional_str(payload, "local_zip_path", error=_field_error)
     supersedes_raw = expect_optional_str(payload, "supersedes_job_id", error=_field_error)
@@ -609,6 +612,7 @@ __all__ = [
     "PauseRequested",
     "StopRequested",
     "RuntimeCompatibilityIdentity",
+    "HostRequirement",
     "RuntimeArtifactTarget",
     "TaskStatus",
     "WorkStage",
@@ -626,6 +630,6 @@ __all__ = [
 ]
 
 
-def _validate_start_confirmation(value: object, identity: RuntimeCompatibilityIdentity) -> None:
+def _validate_start_confirmation(value: object, identity: HostRequirement) -> None:
     if type(value) is not bool or (value and identity.platform != "macos"):
         raise _field_error("confirm_start")

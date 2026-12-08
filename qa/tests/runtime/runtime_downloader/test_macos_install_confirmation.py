@@ -11,6 +11,7 @@ from typing_extensions import override
 
 from nexus_web.cef import process_control
 from nexus_web.runtime.availability.package import public_runtime
+from nexus_web.runtime.availability.package.install_model import PublicRuntimeInstallError
 from nexus_web.runtime.availability.package.macos import preserve_macos_download_marker, read_macos_download_marker
 from nexus_web.runtime_downloader import compatible_update as updates
 from nexus_web.runtime_downloader import install_orchestration, model
@@ -45,7 +46,9 @@ def test_mac_start_confirmation_rejects_either_wrong_process_source(
         return expected if actual == "current" else None if actual is None else "/old/NexusWebUIRuntime"
 
     monkeypatch.setattr(process_control, "macos_process_executable", kernel_path)
-    assert not controller._install_orchestrator._started_helper_matches_current(request)
+    assert not controller._install_orchestrator._started_helper_matches_current(
+        request, services.helper_process_identity()
+    )
 
 
 @pytest.mark.parametrize("actual_kind", ("hard_link", "copy", "missing"))
@@ -76,7 +79,9 @@ def test_mac_signing_clone_must_be_the_selected_executable_file(
 
     monkeypatch.setattr(process_control, "macos_process_executable", kernel_executable)
 
-    assert controller._install_orchestrator._started_helper_matches_current(request) is (actual_kind == "hard_link")
+    assert controller._install_orchestrator._started_helper_matches_current(
+        request, services.helper_process_identity()
+    ) is (actual_kind == "hard_link")
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS system download markers")
@@ -253,6 +258,16 @@ def test_mac_approval_retains_one_candidate_and_retries_without_reinstall(
         controller.pump()
         assert not controller.finalize_service_start(job)
     assert services.started_helper == 1
+    assert state.failure_location == str(app.parent)
+
+    def still_denied(candidate: Path) -> bool:
+        assert candidate == app
+        return True
+
+    monkeypatch.setattr(services, "macos_execution_denied", still_denied)
+    assert controller._retry_active_job()
+    assert controller._install_orchestrator.waiting_for_macos_approval(job)
+    assert public_runtime.read_current_pointer(layout).package_id == app.parent.name
     services.start_helper_ok = True
     services.helper_executable = str(app / "Contents/MacOS/NexusWebUIRuntime")
 
@@ -264,7 +279,7 @@ def test_mac_approval_retains_one_candidate_and_retries_without_reinstall(
     assert controller.active_job_id == job
     controller.pump()
     assert controller.active_job_id is None
-    assert services.started_helper == 2 and len(launcher.launches) == 1
+    assert services.started_helper == 3 and len(launcher.launches) == 1
     assert app.is_dir() and not updates.compatible_update_pending(layout)
     assert not (layout.root / "rollback").exists()
 
@@ -356,6 +371,41 @@ def test_mac_confirmed_install_finishes_recovery_without_reinstall(
     assert [path.name for path in layout.versions_dir.iterdir()] == [marker.new_package_id]
     assert not updates.compatible_update_pending(layout)
     assert not (layout.root / "rollback").exists()
+
+
+def test_confirmed_cleanup_retry_does_not_require_another_service_start(
+    monkeypatch: pytest.MonkeyPatch,
+    pending_install: tuple[
+        DownloaderController, _FakeServices, public_runtime.PublicRuntimePackageLayout, str, _RecordingLauncher
+    ],
+) -> None:
+    controller, services, layout, job, _ = pending_install
+    marker = updates.read_compatible_update_marker(layout)
+    assert marker is not None
+    with pytest.raises(PublicRuntimeInstallError, match="already confirmed"):
+        updates.confirm_compatible_update(layout, transaction_id=job, cleanup_only=True)
+    app = layout.package_root(marker.new_package_id)
+    services.start_helper_ok = True
+    services.helper_executable = str(app / "Contents/MacOS/NexusWebUIRuntime")
+
+    def running_image(pid: int) -> str | None:
+        assert pid == services.helper_pid
+        return services.helper_executable
+
+    monkeypatch.setattr(process_control, "macos_process_executable", running_image)
+
+    def interrupted(_layout: public_runtime.PublicRuntimePackageLayout) -> None:
+        raise OSError("cleanup interrupted")
+
+    with monkeypatch.context() as cleanup:
+        cleanup.setattr(updates, "_remove_marker", interrupted)
+        controller.finalize_service_start(job)
+        controller.pump()
+    assert controller._install_orchestrator.service_failure_reason(job) == "cleanup"
+    services.start_helper_ok = False
+    assert controller._retry_active_job()
+    assert controller.active_job_id is None and services.started_helper == 1
+    assert not updates.compatible_update_pending(layout)
 
 
 @pytest.mark.parametrize("restart", (True, False))

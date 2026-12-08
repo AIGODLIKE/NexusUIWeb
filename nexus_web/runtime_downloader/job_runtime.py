@@ -12,18 +12,19 @@ from typing import Protocol
 from ..runtime.availability.package.file_lock import SystemFileLock
 from .model import (
     ErrorCode,
+    HostRequirement,
     JobFileError,
     JobPaths,
     JobRequest,
     JobSource,
     JobState,
-    RuntimeCompatibilityIdentity,
     TaskStatus,
     WorkStage,
     job_paths_for,
     read_job_request,
     validate_job_id,
 )
+from .update_model import RuntimeRequirement, runtime_requirement
 
 
 class WorkerHandle(Protocol):
@@ -188,7 +189,7 @@ class _PopenWorkerHandle:
 
 
 def force_stop_worker_under_install_lock(
-    identity: RuntimeCompatibilityIdentity,
+    identity: HostRequirement,
     *,
     commit_started: bool,
     handle: WorkerHandle | None,
@@ -299,7 +300,7 @@ def job_dir_is_safe(jobs_root: Path, paths: JobPaths) -> bool:
 
 def scan_downloader_jobs(
     jobs_root: Path,
-    identity: RuntimeCompatibilityIdentity,
+    identity: HostRequirement,
     *,
     worker_alive: Callable[[str, JobPaths], bool],
     read_tracked_state: Callable[[str, JobPaths], JobState | None],
@@ -334,9 +335,7 @@ def scan_downloader_jobs(
     )
 
 
-def _scan_valid_requests(
-    jobs_root: Path, identity: RuntimeCompatibilityIdentity
-) -> tuple[dict[str, JobRequest], list[str]]:
+def _scan_valid_requests(jobs_root: Path, identity: HostRequirement) -> tuple[dict[str, JobRequest], list[str]]:
     """Read every leftover job request, skipping invalid or incompatible ones."""
 
     requests: dict[str, JobRequest] = {}
@@ -359,7 +358,10 @@ def _scan_valid_requests(
         except (JobFileError, OSError):
             skipped.append(job_id)
             continue
-        if request.job_id != job_id or request.identity != identity:
+        required = (
+            runtime_requirement(request.identity) if isinstance(identity, RuntimeRequirement) else request.identity
+        )
+        if request.job_id != job_id or required != identity:
             skipped.append(job_id)
             continue
         requests[job_id] = request

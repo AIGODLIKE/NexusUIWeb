@@ -343,6 +343,7 @@ def validate_staged_public_runtime_package(
                 source_identity=windows_identity.built_from_commit,
                 built_at_utc=windows_identity.built_at_utc,
                 framework_version=windows_identity.nexus_web_ui_version,
+                cef_version=windows_identity.cef_version,
             )
         except (WindowsBuildProofError, WindowsRuntimeIdentityError):
             return False

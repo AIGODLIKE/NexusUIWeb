@@ -230,8 +230,8 @@ def _breakpoint_request(context: _DownloadContext) -> _BreakpointRequest:
         headers["Range"] = f"bytes={offset}-"
         if etag is not None:
             headers["If-Range"] = etag
-        elif last_modified is not None:
-            headers["If-Range"] = last_modified
+        # Historical date-only checkpoints lack proof that the date was a strong validator.
+        # Range is optional and the final full hash still binds these bytes to the selected target.
     return _BreakpointRequest(offset=offset, etag=etag, last_modified=last_modified, headers=headers)
 
 

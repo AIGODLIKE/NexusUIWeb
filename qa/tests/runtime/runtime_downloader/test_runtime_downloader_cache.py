@@ -40,7 +40,7 @@ from qa.tests.runtime.runtime_downloader._transfer_fixtures import http_server a
     ("etag", "last_modified", "expected"),
     (
         ('"strong"', None, ('"strong"', None)),
-        ('W/"weak"', "Wed, 21 Oct 2015 07:28:00 GMT", (None, "Wed, 21 Oct 2015 07:28:00 GMT")),
+        ('W/"weak"', "Wed, 21 Oct 2015 07:28:00 GMT", (None, None)),
         ("unquoted", None, (None, None)),
         ("", "not-a-date", (None, None)),
     ),

@@ -31,7 +31,14 @@ from .model import (
     StopRequested,
     WorkStage,
 )
-from .update_model import compatibility_identity, identity_payload, parse_identity_fields, parse_release_version
+from .update_model import (
+    HostRequirement,
+    accepts_artifact,
+    compatibility_identity,
+    identity_payload,
+    parse_identity_fields,
+    parse_release_version,
+)
 
 _DEFAULT_DOWNLOAD_BASE: Final = "https://acggit-addon.oss-cn-beijing.aliyuncs.com/nexusui"
 DEFAULT_MANIFEST_URL: Final = f"{_DEFAULT_DOWNLOAD_BASE}/v3/current.json"
@@ -144,16 +151,26 @@ def fetch_manifest(manifest_url: str, hooks: TransferHooks) -> RuntimeManifest:
     _require_url(manifest_url, code=ErrorCode.NO_PACKAGE)
 
     def _attempt() -> RuntimeManifest:
-        return parse_manifest_text(_fetch_manifest_text(manifest_url, hooks))
+        text = _fetch_manifest_text(manifest_url, hooks)
+        try:
+            return parse_manifest_text(text)
+        except TransferError as exc:
+            raise TransferError(ErrorCode.INVALID_MANIFEST, str(exc)) from exc
 
     return run_with_retries(_attempt, hooks=hooks, stage=WorkStage.FETCH)
 
 
-def select_artifact(manifest: RuntimeManifest, identity: RuntimeCompatibilityIdentity) -> RemoteArtifact:
-    """Select the single artifact exactly matching the current compatibility identity."""
+def select_artifact(manifest: RuntimeManifest, identity: HostRequirement) -> RemoteArtifact:
+    """Select the unique artifact compatible with this host or legacy request."""
 
-    matches = tuple(package for package in manifest.packages if compatibility_identity(package) == identity)
-    if len(matches) != 1:
+    matches = tuple(
+        package for package in manifest.packages if accepts_artifact(identity, compatibility_identity(package))
+    )
+    if len(matches) > 1:
+        raise TransferError(ErrorCode.INVALID_MANIFEST, "multiple compatible runtime artifacts in the manifest")
+    if not matches:
+        if any((item.platform, item.arch) == (identity.platform, identity.arch) for item in manifest.packages):
+            raise TransferError(ErrorCode.INCOMPATIBLE, "the available runtime requires a different host interface")
         raise TransferError(ErrorCode.NO_PACKAGE, "no compatible runtime artifact in the manifest")
     return matches[0]
 
@@ -267,11 +284,11 @@ def _fetch_manifest_text(manifest_url: str, hooks: TransferHooks) -> str:
             chunks.append(chunk)
             total += len(chunk)
             if total > _MANIFEST_MAX_BYTES:
-                raise TransferError(ErrorCode.NO_PACKAGE, "manifest exceeds 64 KiB")
+                raise TransferError(ErrorCode.INVALID_MANIFEST, "manifest exceeds 64 KiB")
         try:
             return b"".join(chunks).decode("utf-8")
         except UnicodeDecodeError:
-            raise TransferError(ErrorCode.NO_PACKAGE, "manifest is not UTF-8") from None
+            raise TransferError(ErrorCode.INVALID_MANIFEST, "manifest is not UTF-8") from None
     finally:
         close_response(response)
 
@@ -442,7 +459,7 @@ def normalize_response_validator(
 
     if etag is not None and _STRONG_ETAG_RE.fullmatch(etag):
         return etag, None
-    if last_modified is not None and _parse_http_date(last_modified) is not None:
+    if etag is None and last_modified is not None and _parse_http_date(last_modified) is not None:
         return None, last_modified
     return None, None
 

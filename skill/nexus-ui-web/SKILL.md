@@ -5,6 +5,8 @@ description: "Bring an existing website or web project into Blender as an add-on
 
 # Nexus UI Web Add-on Development
 
+To adopt runtime updates from framework 0.2.9, refresh the complete embedded framework and its template file list, then release the add-on once. Later compatible component updates use Blender’s installation card. Original 0.2.8 add-ons still need their exact CEF build when used alone.
+
 Official website: [https://nexusui.studio/](https://nexusui.studio/). Official source: [https://github.com/AIGODLIKE/NexusUIWeb](https://github.com/AIGODLIKE/NexusUIWeb). The complete Skill is in [`skill/nexus-ui-web`](https://github.com/AIGODLIKE/NexusUIWeb/tree/main/skill/nexus-ui-web); report framework issues through [GitHub Issues](https://github.com/AIGODLIKE/NexusUIWeb/issues). Follow reference 00 when obtaining framework sources; an existing add-on keeps its embedded copy unless an upgrade is authorized.
 
 Use Nexus UI Web to bring existing websites and web projects into Blender. Preserve the original page and what people can do with it. Also use it to design new interfaces or extend user add-ons. This entry point contains the boundaries shared by all tasks. Read only the relevant topic under `references/`; do not load every reference at once.

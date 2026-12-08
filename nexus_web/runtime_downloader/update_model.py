@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final, Protocol, TypedDict, cast
 
-from ..contracts.json import JSONScalar, expect_int, expect_str
+from ..contracts.json import JSONScalar, expect_int, expect_str, is_object_mapping
 from ..runtime.availability.package.metadata import release_version_key
 
 _IDENTITY_KEYS: Final = frozenset({"platform", "arch", "cef_version", "chromium_version", "web_protocol", "bridge_abi"})
@@ -40,7 +40,7 @@ class JobPurpose(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class RuntimeCompatibilityIdentity:
-    """Compatibility identity used to select and validate a runtime package."""
+    """Exact build series recorded in artifacts and legacy downloader requests."""
 
     platform: str
     arch: str
@@ -48,6 +48,56 @@ class RuntimeCompatibilityIdentity:
     chromium_version: str
     web_protocol: int
     bridge_abi: int
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeRequirement:
+    """Host interface needed to run a component, independent of its SDK build."""
+
+    platform: str
+    arch: str
+    web_protocol: int
+    bridge_abi: int
+
+
+HostRequirement = RuntimeRequirement | RuntimeCompatibilityIdentity
+
+
+def runtime_requirement(source: HostRequirement | _CompatibilityIdentitySource) -> RuntimeRequirement:
+    return RuntimeRequirement(source.platform, source.arch, source.web_protocol, source.bridge_abi)
+
+
+def accepts_artifact(host: HostRequirement, artifact: RuntimeCompatibilityIdentity) -> bool:
+    # A persisted six-field request was authorized by a legacy consumer.
+    if isinstance(host, RuntimeCompatibilityIdentity):
+        return host == artifact
+    return host == runtime_requirement(artifact)
+
+
+def requirement_payload(host: HostRequirement) -> dict[str, JSONScalar]:
+    payload: dict[str, JSONScalar] = {
+        "platform": host.platform,
+        "arch": host.arch,
+        "web_protocol": host.web_protocol,
+        "bridge_abi": host.bridge_abi,
+    }
+    if isinstance(host, RuntimeCompatibilityIdentity):
+        payload.update(cef_version=host.cef_version, chromium_version=host.chromium_version)
+    return payload
+
+
+def parse_requirement(raw: object, *, error: _ErrorFactory) -> HostRequirement:
+    if is_object_mapping(raw) and set(raw) == {"platform", "arch", "web_protocol", "bridge_abi"}:
+        fields = cast(dict[str, object], raw)
+        host = RuntimeRequirement(
+            expect_str(fields, "platform", error=error),
+            expect_str(fields, "arch", error=error),
+            expect_int(fields, "web_protocol", error=error),
+            expect_int(fields, "bridge_abi", error=error),
+        )
+        validate_identity(host, error=error)
+        return host
+    return parse_identity(raw, error=error)
 
 
 class _IdentityPayload(TypedDict):
@@ -206,7 +256,7 @@ def validate_update_request(
     purpose: JobPurpose,
     source_is_online: bool,
     target: RuntimeArtifactTarget | None,
-    identity: RuntimeCompatibilityIdentity,
+    identity: HostRequirement,
     error: _ErrorFactory,
 ) -> None:
     validate_identity(identity, error=error)
@@ -214,7 +264,7 @@ def validate_update_request(
         if not source_is_online or target is None:
             raise error("compatible_update target")
         validate_target(target, error=error)
-        if compatibility_identity(target) != identity:
+        if not accepts_artifact(identity, compatibility_identity(target)):
             raise error("compatible_update identity")
     elif target is not None:
         raise error("repair target")
@@ -261,8 +311,10 @@ def parse_release_version(value: object, *, error: _ErrorFactory) -> str | None:
     return value
 
 
-def validate_identity(identity: RuntimeCompatibilityIdentity, *, error: _ErrorFactory) -> None:
-    text = (identity.platform, identity.arch, identity.cef_version, identity.chromium_version)
+def validate_identity(identity: HostRequirement, *, error: _ErrorFactory) -> None:
+    text = [identity.platform, identity.arch]
+    if isinstance(identity, RuntimeCompatibilityIdentity):
+        text.extend((identity.cef_version, identity.chromium_version))
     if (
         not all(text)
         or any("\0" in value for value in text)

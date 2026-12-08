@@ -33,8 +33,6 @@ from ..runtime.availability.package.install_model import (
 from ..runtime.availability.package.inventory import inspect_runtime_versions, validate_rollback_contents
 from ..runtime.availability.package.origin import (
     RuntimeOriginError,
-    RuntimeOriginSource,
-    RuntimePackageOrigin,
     read_runtime_origin,
 )
 from ..runtime.availability.package.public_runtime import (
@@ -47,7 +45,7 @@ from ..runtime.availability.package.public_runtime import (
 from ..runtime.availability.package.usage import runtime_package_in_use
 from ..runtime.availability.package.versions import remove_inactive_runtime_versions, remove_owned_runtime_version
 from .model import RuntimeArtifactTarget, write_json_text_atomic
-from .update_model import compatibility_identity
+from .selection import installed_runtime_matches_target, runtime_origin_matches_target
 
 _ROLLBACK_DIRNAME: Final = "rollback"
 _SCHEMA_VERSION: Final = 1
@@ -212,14 +210,17 @@ def confirm_compatible_update(
     *,
     transaction_id: str,
     expected_target: RuntimeArtifactTarget | None = None,
+    cleanup_only: bool = False,
 ) -> bool:
-    """Delete rollback data only after the new Helper completed its handshake."""
+    """Finish a verified switch, or resume cleanup of an already confirmed one."""
 
     lock = SystemFileLock(layout.lock_path)
     with lock:
         marker = read_compatible_update_marker(layout)
         if marker is None:
             return False
+        if cleanup_only and marker.phase != "confirmed":
+            raise PublicRuntimeInstallError("cleanup requires an already confirmed update")
         if marker.phase not in {"switched", "confirmed"}:
             raise PublicRuntimeInstallError("compatible update confirmation does not match the pending switch")
         if read_current_pointer(layout).package_id != marker.new_package_id:
@@ -254,21 +255,6 @@ def compatible_update_confirmation_committed(
         if expected_target is not None and not target_matches:
             return False
         return marker.transaction_id == transaction_id or target_matches
-
-
-def runtime_origin_matches_target(origin: RuntimePackageOrigin, target: RuntimeArtifactTarget) -> bool:
-    """Match a verified local ZIP or a complete online release to the target."""
-
-    if compatibility_identity(origin) != compatibility_identity(target) or origin.zip_sha256 != target.sha256:
-        return False
-    if origin.source is RuntimeOriginSource.LOCAL_ZIP:
-        return True
-    return (
-        origin.source is RuntimeOriginSource.ONLINE_ZIP
-        and origin.artifact_id == target.artifact_id
-        and origin.artifact_url == target.url
-        and origin.runtime_revision == target.runtime_revision
-    )
 
 
 def rollback_compatible_update(layout: PublicRuntimePackageLayout, *, transaction_id: str) -> bool:
@@ -549,7 +535,7 @@ def _current_target_matches(
         origin = read_runtime_origin(layout, marker.new_package_id)
     except (OSError, ValueError, RuntimeOriginError):
         return False
-    return runtime_origin_matches_target(origin, expected_target)
+    return installed_runtime_matches_target(layout, origin, expected_target)
 
 
 def _rollback_version_path(layout: PublicRuntimePackageLayout, transaction_id: str, package_id: str) -> Path:
@@ -634,6 +620,7 @@ __all__ = [
     "read_compatible_update_marker",
     "recover_pending_compatible_update",
     "rollback_compatible_update",
+    "installed_runtime_matches_target",
     "runtime_origin_matches_target",
 ]
 

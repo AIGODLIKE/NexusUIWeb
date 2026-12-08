@@ -9,11 +9,6 @@ from json import JSONDecodeError
 from pathlib import Path, PurePosixPath
 from typing import Final, cast
 
-from ....cef.version_config import (
-    MACOS_CEF_PLATFORM_KEY,
-    MACOS_CHROMIUM_VERSION,
-    load_cef_build_config,
-)
 from ....contracts.json import JSONValue, expect_int, expect_str, is_object_mapping
 from ....identity.runtime import (
     MACOS_FRAME_BROKER_EXECUTABLE_NAME,
@@ -94,7 +89,7 @@ MACOS_REQUIRED_EXECUTABLES: Final[tuple[tuple[str, ...], ...]] = (
     MACOS_FRAME_BROKER_EXECUTABLE,
     *MACOS_NESTED_HELPER_EXECUTABLES,
 )
-MACOS_RUNTIME_REQUIRED_ENTRIES: Final[tuple[str, ...]] = (
+MACOS_RUNTIME_START_ENTRIES: Final[tuple[str, ...]] = (
     "Contents/Resources/" + NATIVE_PROOF_FILENAME,
     "Contents/Resources/" + PACKAGE_PROOF_FILENAME,
     "/".join(MACOS_INFO_PLIST),
@@ -102,6 +97,9 @@ MACOS_RUNTIME_REQUIRED_ENTRIES: Final[tuple[str, ...]] = (
     "/".join(MACOS_FRAME_BROKER_EXECUTABLE),
     *("/".join(parts) for parts in MACOS_NESTED_HELPER_EXECUTABLES),
     "/".join(MACOS_CEF_FRAMEWORK_EXECUTABLE),
+)
+MACOS_RUNTIME_REQUIRED_ENTRIES: Final[tuple[str, ...]] = (
+    *MACOS_RUNTIME_START_ENTRIES,
     "/".join((*MACOS_CEF_RESOURCES, "icudtl.dat")),
     "/".join((*MACOS_CEF_RESOURCES, "resources.pak")),
     "/".join((*MACOS_CEF_RESOURCES, "v8_context_snapshot.arm64.bin")),
@@ -189,10 +187,12 @@ def current_macos_bridge_abi() -> int:
 def expected_macos_runtime_identity() -> MacOSRuntimeIdentityExpectation:
     """Return the current macOS identity-card expectations from source metadata."""
 
+    from ....cef.version_config import MACOS_CEF_PLATFORM_KEY, load_cef_build_config
+
     cef_config = load_cef_build_config(MACOS_CEF_PLATFORM_KEY)
     return MacOSRuntimeIdentityExpectation(
         cef_version=cef_config.cef_version,
-        chromium_version=MACOS_CHROMIUM_VERSION,
+        chromium_version=cef_config.chromium_version,
         web_protocol=CURRENT_WEB_PROTOCOL,
         bridge_abi=current_macos_bridge_abi(),
     )
@@ -337,15 +337,17 @@ def _validate_identity_semantics(
     for actual, expected, code, message in semantic_checks:
         if actual != expected:
             raise MacOSRuntimeIdentityError(code, f"macOS runtime identity {message}")
-    missing_entries = tuple(
-        required for required in MACOS_RUNTIME_REQUIRED_ENTRIES if required not in identity.required_entries
+    minimum = MACOS_RUNTIME_REQUIRED_ENTRIES if identity.cef_version.startswith("150.") else MACOS_RUNTIME_START_ENTRIES
+    minimum_hashes = (
+        MACOS_RUNTIME_HASH_CHECK_ENTRIES if identity.cef_version.startswith("150.") else ("/".join(MACOS_INFO_PLIST),)
     )
+    missing_entries = tuple(required for required in minimum if required not in identity.required_entries)
     if missing_entries:
         raise MacOSRuntimeIdentityError(
             "corrupt", f"macOS runtime identity is missing required entry {missing_entries[0]!r}."
         )
     hashes = dict(identity.file_sha256)
-    missing_hashes = tuple(required for required in MACOS_RUNTIME_HASH_CHECK_ENTRIES if required not in hashes)
+    missing_hashes = tuple(required for required in minimum_hashes if required not in hashes)
     if missing_hashes:
         raise MacOSRuntimeIdentityError(
             "corrupt", f"macOS runtime identity is missing sha256 for {missing_hashes[0]!r}."
@@ -380,7 +382,15 @@ def parse_macos_runtime_identity_payload(
         built_from_commit=_expect_identity_str(payload, "built_from_commit"),
         built_at_utc=_expect_identity_str(payload, "built_at_utc"),
     )
-    _validate_identity_semantics(identity, expected_macos_runtime_identity() if expectation is None else expectation)
+    if expectation is None:
+        # The sealed card and build proof attest to the SDK. The consumer owns protocol and ABI.
+        _, separator, chromium = identity.cef_version.rpartition("+chromium-")
+        if separator and chromium != identity.chromium_version:
+            raise MacOSRuntimeIdentityError("invalid", "CEF and Chromium facts disagree in the identity card.")
+        expectation = MacOSRuntimeIdentityExpectation(
+            identity.cef_version, identity.chromium_version, CURRENT_WEB_PROTOCOL, current_macos_bridge_abi()
+        )
+    _validate_identity_semantics(identity, expectation)
     return identity
 
 
@@ -393,7 +403,9 @@ def _identity_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]
     return payload
 
 
-def load_macos_runtime_identity(path: Path) -> MacOSRuntimeIdentity:
+def load_macos_runtime_identity(
+    path: Path, *, expectation: MacOSRuntimeIdentityExpectation | None = None
+) -> MacOSRuntimeIdentity:
     """Load and validate the macOS Nexus UI Web runtime identity card."""
 
     if not path.is_file():
@@ -406,7 +418,7 @@ def load_macos_runtime_identity(path: Path) -> MacOSRuntimeIdentity:
         raise MacOSRuntimeIdentityError("invalid", f"macOS runtime identity card cannot be read: {path}") from exc
     if not is_object_mapping(raw):
         raise MacOSRuntimeIdentityError("invalid", "macOS runtime identity root must be an object")
-    return parse_macos_runtime_identity_payload(cast(Mapping[str, object], raw))
+    return parse_macos_runtime_identity_payload(cast(Mapping[str, object], raw), expectation)
 
 
 def validate_macos_runtime_package(
@@ -418,7 +430,7 @@ def validate_macos_runtime_package(
 ) -> None:
     """Check required macOS runtime entries, with optional key-resource hash verification."""
 
-    for relative_path in MACOS_RUNTIME_REQUIRED_ENTRIES:
+    for relative_path in identity.required_entries:
         if check_control is not None:
             check_control()
         required = package_root / Path(relative_path)
@@ -434,9 +446,7 @@ def validate_macos_runtime_package(
         validate_macos_build_proofs(package_root, identity)
     except MacOSBuildProofError as exc:
         raise MacOSRuntimeIdentityError("corrupt", str(exc)) from exc
-    hashes = dict(identity.file_sha256)
-    for relative_path in MACOS_RUNTIME_HASH_CHECK_ENTRIES:
-        expected_hash = hashes[relative_path]
+    for relative_path, expected_hash in identity.file_sha256:
         actual_hash = _sha256_file(package_root / Path(relative_path), check_control=check_control)
         if actual_hash != expected_hash:
             raise MacOSRuntimeIdentityError("corrupt", f"macOS runtime package hash mismatch: {relative_path}")

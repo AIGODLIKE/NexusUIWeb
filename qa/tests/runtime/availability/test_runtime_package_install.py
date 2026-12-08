@@ -62,6 +62,7 @@ def test_public_runtime_install_uses_staging_then_current_pointer(
     old_package_id = "nexus-web-ui-runtime-macos-arm64-debug-20260630T070000Z-old001"
     _write_current(layout, old_package_id)
     layout.versions_dir.joinpath(".DS_Store").write_bytes(b"finder metadata")
+    layout.version_dir(old_package_id).joinpath(".DS_Store").write_bytes(b"folder view")
 
     result = public_install.install_public_runtime_package(
         layout=layout,
@@ -920,7 +921,7 @@ def test_install_preflight_preserves_unknown_contents_before_staging(
     assert _read_marker(layout) is None
 
 
-@pytest.mark.parametrize("record", ("ready.json", "origin.json"))
+@pytest.mark.parametrize("record", ("ready.json", "origin.json", ".DS_Store"))
 def test_version_cleanup_preserves_directories_named_as_records(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, record: str
 ) -> None:
@@ -941,6 +942,26 @@ def test_version_cleanup_preserves_directories_named_as_records(
     with pytest.raises(PublicRuntimeInstallError, match="Unexpected"):
         public_versions.remove_inactive_runtime_versions(layout=layout)
     assert notes.read_text() == "user content"
+    assert public_runtime.read_current_pointer(layout).package_id == current
+
+
+def test_finder_metadata_recreated_during_cleanup_does_not_block_confirmation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    layout = _layout(monkeypatch, tmp_path)
+    current = "nexus-web-ui-runtime-macos-arm64-current"
+    _write_current(layout, current)
+    metadata = layout.versions_dir / ".DS_Store"
+    metadata.write_bytes(b"before cleanup")
+    original = public_versions._remove_runtime_version_metadata
+
+    def finder_refresh(paths: tuple[Path, ...]) -> None:
+        original(paths)
+        metadata.write_bytes(b"new folder view")
+
+    monkeypatch.setattr(public_versions, "_remove_runtime_version_metadata", finder_refresh)
+    assert public_versions.remove_inactive_runtime_versions(layout=layout) == ()
+    assert metadata.read_bytes() == b"new folder view"
     assert public_runtime.read_current_pointer(layout).package_id == current
 
 
@@ -975,6 +996,9 @@ def test_cleanup_resumes_after_its_original_file_inventory_was_removed(
         with pytest.raises(PublicRuntimeInstallError, match="cleanup failed"):
             public_versions.remove_inactive_runtime_versions(layout=layout)
     user_file = app / "personal.txt"
+    (layout.version_dir(old) / ".DS_Store").write_bytes(b"created after the cleanup snapshot")
+    current_view = layout.version_dir(current) / ".DS_Store"
+    current_view.write_bytes(b"active folder view")
     if add_user_file:
         user_file.write_bytes(b"user content")
         with pytest.raises(PublicRuntimeInstallError):
@@ -982,6 +1006,7 @@ def test_cleanup_resumes_after_its_original_file_inventory_was_removed(
         assert user_file.read_bytes() == b"user content"
         user_file.unlink()
     public_versions.remove_inactive_runtime_versions(layout=layout)
+    assert current_view.read_bytes() == b"active folder view"
     assert not layout.version_dir(old).exists()
     assert tuple(layout.versions_dir.iterdir()) == (layout.version_dir(current),)
     assert not layout.staging_dir.exists() or not any(layout.staging_dir.iterdir())

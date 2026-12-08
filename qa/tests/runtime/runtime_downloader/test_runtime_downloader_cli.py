@@ -114,8 +114,12 @@ def test_cli_local_zip_install_success(
     assert exit_code == cli.EXIT_OK
     assert payload["ok"] is True
     assert payload["code"] == "ok"
+    assert payload["message"] == "已安装所选运行组件。"
     package_id = payload["package_id"]
     assert isinstance(package_id, str) and package_id
+    second_exit, second = _run_json(capsys, argv)
+    assert second_exit == cli.EXIT_OK and second["package_id"] == package_id
+    assert second["message"] == "现有运行组件已可用。"
     pointer = public_runtime.read_current_pointer(layout)
     assert pointer.package_id == package_id
     assert layout.ready_path(package_id).is_file()

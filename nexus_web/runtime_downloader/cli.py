@@ -39,11 +39,11 @@ from .job_manager import DownloaderJobManager
 from .job_runtime import JobSnapshot, SubprocessWorkerLauncher, WorkerLauncher
 from .model import (
     ErrorCode,
+    HostRequirement,
     JobFileError,
     JobPurpose,
     JobSource,
     JobState,
-    RuntimeCompatibilityIdentity,
     TaskStatus,
     WorkStage,
     default_jobs_root,
@@ -81,8 +81,10 @@ class _CliResult:
 _ERROR_OUTCOMES: dict[ErrorCode, tuple[str, int, str]] = {
     ErrorCode.OFFLINE: ("network", EXIT_NETWORK, "当前环境不允许联网下载。"),
     ErrorCode.NETWORK: ("network", EXIT_NETWORK, "下载失败，请检查网络后重试。"),
+    ErrorCode.INVALID_MANIFEST: ("invalid_manifest", EXIT_NETWORK, "下载清单无效。"),
+    ErrorCode.INCOMPATIBLE: ("incompatible", EXIT_NETWORK, "当前插件与该平台提供的组件不兼容。"),
     ErrorCode.NO_PACKAGE: ("no_package", EXIT_NETWORK, "没有可用于此电脑的运行组件。"),
-    ErrorCode.TARGET_CHANGED: ("network", EXIT_NETWORK, "下载目标已变化，请重试。"),
+    ErrorCode.TARGET_CHANGED: ("target_changed", EXIT_NETWORK, "下载目标已变化，请重试。"),
     ErrorCode.SPACE: ("install_failed", EXIT_INSTALL_FAILED, "磁盘空间不足，请清理后重试。"),
     ErrorCode.INVALID_PACKAGE: ("invalid_package", EXIT_INVALID_PACKAGE, "安装包无效，请重新下载或更换安装包。"),
     ErrorCode.IN_USE: ("in_use", EXIT_IN_USE, "运行组件正在被使用，请关闭所有正在使用它的 Blender 后重试。"),
@@ -260,7 +262,7 @@ def _verify_committed(layout: PublicRuntimePackageLayout) -> str:
 class _InstallPlan:
     """Validated install input ready to become one downloader job."""
 
-    identity: RuntimeCompatibilityIdentity
+    identity: HostRequirement
     layout: PublicRuntimePackageLayout
     manifest_url: str | None
     zip_path: Path | None
@@ -319,7 +321,13 @@ def _finish_install(
                 "组件文件已就位，但安装清理尚未完成。",
                 detail=redact_detail(str(exc)),
             )
-        return _CliResult(True, "ok", EXIT_OK, "运行组件安装完成。", package_id=package_id)
+        return _CliResult(
+            True,
+            "ok",
+            EXIT_OK,
+            "已安装所选运行组件。" if snapshot.commit_started else "现有运行组件已可用。",
+            package_id=package_id,
+        )
     return failure
 
 

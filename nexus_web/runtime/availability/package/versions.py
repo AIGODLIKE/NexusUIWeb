@@ -7,11 +7,11 @@ from contextlib import nullcontext
 from pathlib import Path
 
 from ....identity.runtime import PACKAGE_ID_PREFIX
-from .cleanup_snapshot import retire_cleanup_snapshots, write_cleanup_snapshot
+from .cleanup_snapshot import member_kind, retire_cleanup_snapshots, write_cleanup_snapshot
 from .file_lock import SystemFileLock
 from .file_operations import fsync_directory
 from .install_model import PublicRuntimeInstallError
-from .inventory import assert_owned_runtime_version, inspect_runtime_versions
+from .inventory import assert_owned_runtime_version, inspect_runtime_versions, is_finder_view_file
 from .public_runtime import (
     PublicRuntimePackageLayout,
     read_current_pointer,
@@ -137,7 +137,13 @@ def _remove_runtime_version_directories(
 
 
 def _assert_single_runtime_version(layout: PublicRuntimePackageLayout, active_package_id: str) -> None:
-    remaining = tuple(sorted(path.name for path in layout.versions_dir.iterdir()))
+    remaining = tuple(
+        sorted(
+            path.name
+            for path in layout.versions_dir.iterdir()
+            if not is_finder_view_file(layout, path.name, member_kind(path))
+        )
+    )
     if remaining != (active_package_id,):
         raise PublicRuntimeInstallError(
             f"New runtime is active, but versions directory is not single-version: {remaining}"

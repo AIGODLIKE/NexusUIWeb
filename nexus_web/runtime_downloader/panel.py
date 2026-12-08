@@ -7,7 +7,8 @@ hit testing reuses the same computed values as the draw model.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from bisect import bisect_right
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Final
 
@@ -86,6 +87,7 @@ class PanelState:
     current_runtime_version: str | None = None
     target_runtime_version: str | None = None
     macos_approval_pending: bool = False
+    frame_confirmation_pending: bool = False
     failure_reason: str | None = None
     failure_location: str | None = None
     failure_remaining: int | None = None
@@ -135,8 +137,10 @@ def build_panel_model(
 ) -> PanelModel:
     """Compute the scaled card model shared by drawing and hit testing."""
 
-    status_text = _status_copy(state, chinese=chinese)
-    info_lines = _split_info_lines(state, chinese=chinese)
+    content_width = (CARD_WIDTH - 2 * PADDING) * scale
+    paragraphs = _status_copy(state, chinese=chinese).splitlines()
+    status_lines = _wrap_lines(paragraphs, content_width, FONT_BODY, measure)
+    info_lines = _wrap_lines(_split_info_lines(state, chinese=chinese), content_width, FONT_INFO, measure)
     button_specs = _button_specs(state, chinese=chinese)
     progress = _progress_value(state)
     indeterminate = _is_indeterminate(state)
@@ -151,6 +155,7 @@ def build_panel_model(
         card_height = CARD_HEIGHT_PROGRESS
     else:
         card_height = CARD_HEIGHT
+    card_height += (len(status_lines) - len(paragraphs)) * (FONT_BODY + GAP_LINE)
     card_h = card_height * scale
     x = offset_x + MARGIN_LEFT * scale
     y = MARGIN_BOTTOM * scale
@@ -164,7 +169,7 @@ def build_panel_model(
     return PanelModel(
         card_rect=(x, y, card_w, card_h),
         title=copy_text("title", chinese=chinese),
-        status_lines=tuple(status_text.splitlines()),
+        status_lines=status_lines,
         progress=progress,
         indeterminate=indeterminate,
         info_lines=info_lines,
@@ -198,6 +203,24 @@ def _rect_contains(rect: Rect, x: float, y: float) -> bool:
     return rx <= x <= rx + rw and ry <= y <= ry + rh
 
 
+def _wrap_lines(
+    paragraphs: Iterable[str], width: float, size: int, measure: Callable[[str, int], float]
+) -> tuple[str, ...]:
+    lines: list[str] = []
+    for paragraph in paragraphs:
+        remaining = paragraph
+        while measure(remaining, size) > width and len(remaining) > 1:
+            # BLF measures the selected font at the same device scale as the draw call.
+            fit = bisect_right(range(len(remaining) + 1), width, key=lambda end: measure(remaining[:end], size)) - 1
+            end = remaining.rfind(" ", 1, fit + 1)
+            if end < 1:
+                end = max(1, fit)
+            lines.append(remaining[:end].rstrip())
+            remaining = remaining[end:].lstrip()
+        lines.append(remaining)
+    return tuple(lines)
+
+
 def _measure(measure: Callable[[str, int], float], text: str, size: int) -> float:
     return float(measure(text, size))
 
@@ -206,6 +229,8 @@ def _status_copy(state: PanelState, *, chinese: bool) -> str:
     error_key = _error_copy_key(state)
     if error_key is not None:
         return copy_text(error_key, chinese=chinese)
+    if state.frame_confirmation_pending:
+        return copy_text("frame_confirmation", chinese=chinese)
     if state.status is TaskStatus.UPDATE_AVAILABLE and state.update_version_unknown:
         return copy_text("install_available", chinese=chinese)
     status_key = {
@@ -228,6 +253,8 @@ def _error_copy_key(state: PanelState) -> str | None:
     if state.status is TaskStatus.UPDATE_AVAILABLE:
         if state.error_code is ErrorCode.OFFLINE:
             return "update_offline_forced" if state.offline_override else "offline"
+        if state.error_code is ErrorCode.IN_USE:
+            return "in_use"
         return "update_source_unavailable" if state.error_code is ErrorCode.NO_PACKAGE else None
     return _install_error_copy_key(state)
 
@@ -380,6 +407,8 @@ def _accent_color(state: PanelState) -> Color:
 
 def _button_specs(state: PanelState, *, chinese: bool) -> tuple[tuple[str, str, bool], ...]:
     specs = _base_button_specs(state, chinese=chinese)
+    if state.macos_approval_pending and state.failure_location is not None:
+        return (_action_spec("open_location_action", chinese=chinese), *specs)
     if state.status is TaskStatus.ERROR and state.failure_reason is not None:
         extra: tuple[tuple[str, str, bool], ...] = (_action_spec("details_action", chinese=chinese),)
         if state.failure_location is not None:
@@ -434,7 +463,13 @@ def _error_buttons(
         return _action_spec(key, chinese=chinese, primary=primary)
 
     code = state.error_code
-    if code in (ErrorCode.OFFLINE, ErrorCode.NETWORK, ErrorCode.NO_PACKAGE):
+    if code in (
+        ErrorCode.OFFLINE,
+        ErrorCode.NETWORK,
+        ErrorCode.NO_PACKAGE,
+        ErrorCode.INVALID_MANIFEST,
+        ErrorCode.INCOMPATIBLE,
+    ):
         return (action("local_action", False), action("retry_action", True))
     if code is ErrorCode.INVALID_PACKAGE:
         if state.source is JobSource.LOCAL:

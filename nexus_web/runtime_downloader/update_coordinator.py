@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from ..runtime.availability.package.public_runtime import read_current_pointer
 from .compatible_update import compatible_update_pending
 from .controller_contracts import RuntimeServiceGateway
 from .job_runtime import WorkerHandle, WorkerLauncher
-from .model import ErrorCode, RuntimeArtifactTarget, RuntimeCompatibilityIdentity, generate_job_id
+from .model import ErrorCode, HostRequirement, RuntimeArtifactTarget, generate_job_id
 from .transfer import source_key_for_manifest_url
 from .update_check import (
     UpdateCheckRequest,
@@ -34,7 +35,7 @@ from .update_check import (
     read_check_result,
     write_check_request,
 )
-from .update_model import compatibility_identity
+from .update_model import accepts_artifact, compatibility_identity
 
 
 class UpdateCoordinator:
@@ -44,7 +45,7 @@ class UpdateCoordinator:
         self,
         *,
         cache_root: Path,
-        identity: RuntimeCompatibilityIdentity,
+        identity: HostRequirement,
         python_launch: tuple[str, ...],
         launcher: WorkerLauncher,
         services: RuntimeServiceGateway,
@@ -57,10 +58,11 @@ class UpdateCoordinator:
         self._check_handle: WorkerHandle | None = None
         self._check_dir: Path | None = None
         self._check_request: UpdateCheckRequest | None = None
-        self._checked_keys: set[tuple[RuntimeCompatibilityIdentity, str]] = set()
-        self._dismissed_keys: set[tuple[RuntimeCompatibilityIdentity, str]] = set()
+        self._checked_keys: set[tuple[HostRequirement, str]] = set()
+        self._dismissed_keys: set[tuple[HostRequirement, str]] = set()
         self._target: RuntimeArtifactTarget | None = None
-        self._target_key: tuple[RuntimeCompatibilityIdentity, str] | None = None
+        self._target_key: tuple[HostRequirement, str] | None = None
+        self._retry_after: dict[tuple[HostRequirement, str], float] = {}
         self._show_start_error = False
         self.version_unknown = False
         self.current_version: str | None = None
@@ -71,7 +73,15 @@ class UpdateCoordinator:
 
     @property
     def has_active_work(self) -> bool:
-        return self._check_handle is not None or self._target is not None
+        if self._check_handle is not None or self._target is not None:
+            return True
+        if not self._retry_after or not self._services.has_active_plugin_bindings():
+            return False
+        manifest_url = self._services.manifest_url()
+        if manifest_url is None or not self._services.online_state().allowed:
+            return False
+        key = (self._identity, source_key_for_manifest_url(manifest_url))
+        return self._retry_after.get(key, float("inf")) != float("inf") and key not in self._dismissed_keys
 
     def target_matches_manifest(self, manifest_url: str) -> bool:
         return self._target_key == (self._identity, source_key_for_manifest_url(manifest_url))
@@ -108,13 +118,12 @@ class UpdateCoordinator:
     def restart_for_changed_target(
         self,
         *,
-        identity: RuntimeCompatibilityIdentity,
-        manifest_url: str | None,
         binding_observed: bool,
         active_job_id: str | None,
     ) -> None:
+        manifest_url = self._services.manifest_url()
         if manifest_url is not None:
-            self._checked_keys.discard((identity, source_key_for_manifest_url(manifest_url)))
+            self._checked_keys.discard((self._identity, source_key_for_manifest_url(manifest_url)))
         self.start_if_ready(binding_observed=binding_observed, active_job_id=active_job_id)
 
     def _retire_changed_offer(self) -> None:
@@ -141,15 +150,22 @@ class UpdateCoordinator:
         try:
             result = read_check_result(check_result_path(check_dir))
             if self._result_is_current(request, result):
-                if result.target is not None:
-                    offered = self.accept_target(result.target, key=(result.identity, result.source_key))
-                elif result.error is not None:
-                    self._services.report_error(f"runtime compatible update check skipped: {result.error}")
+                offered = self._handle_result(result)
         except (OSError, ValueError, RuntimeError) as exc:
             self._services.report_error(f"runtime compatible update check failed: {exc}")
         finally:
             shutil.rmtree(check_dir, ignore_errors=True)
         return offered
+
+    def _handle_result(self, result: UpdateCheckResult) -> bool:
+        key = (result.identity, result.source_key)
+        if result.target is not None:
+            return self.accept_target(result.target, key=key)
+        if result.error is not None:
+            self._services.report_error(f"runtime compatible update check skipped: {result.error}")
+            if result.error.startswith(f"{ErrorCode.NETWORK.value}:"):
+                self._retry_after.setdefault(key, time.monotonic() + 60)
+        return False
 
     def start_if_ready(self, *, binding_observed: bool, active_job_id: str | None) -> bool:
         check_dir: Path | None = None
@@ -160,6 +176,9 @@ class UpdateCoordinator:
             if manifest_url is None:
                 return False
             key = (self._identity, source_key_for_manifest_url(manifest_url))
+            if key in self._retry_after and time.monotonic() >= self._retry_after[key]:
+                self._checked_keys.discard(key)
+                self._retry_after[key] = float("inf")
             if key in self._checked_keys or key in self._dismissed_keys:
                 return False
             self._checked_keys.add(key)
@@ -195,20 +214,19 @@ class UpdateCoordinator:
         self,
         target: RuntimeArtifactTarget,
         *,
-        key: tuple[RuntimeCompatibilityIdentity, str],
+        key: tuple[HostRequirement, str],
     ) -> bool:
-        if compatibility_identity(target) != self._identity:
+        if not accepts_artifact(self._identity, compatibility_identity(target)):
             return False
         self.current_version = self._current_release_version()
-        if self.current_version is not None:
-            if target.runtime_release_version is None or release_version_key(
-                target.runtime_release_version
-            ) <= release_version_key(self.current_version):
-                return False
         origin = self._current_origin()
-        if origin is None or origin.source is not RuntimeOriginSource.ONLINE_ZIP:
-            if origin is not None and origin.zip_sha256 == target.sha256:
-                return False
+        if self._known_or_conflicting(origin, target, key[1]) or not self._release_can_advance(origin, target):
+            return False
+        if (
+            origin is None
+            or origin.source is not RuntimeOriginSource.ONLINE_ZIP
+            or compatibility_identity(origin) != compatibility_identity(target)
+        ):
             return self._offer_target(
                 target, key=key, version_unknown=self.current_version is None or target.runtime_release_version is None
             )
@@ -218,14 +236,40 @@ class UpdateCoordinator:
                 "runtime compatible update skipped because the current release revision is unavailable"
             )
             return False
-        if origin.zip_sha256 == target.sha256:
-            return self._accept_same_artifact(
-                origin,
-                target,
-                current_revision=current_revision,
-                manifest_source_key=key[1],
-            )
         return self._accept_changed_artifact(origin, target, current_revision=current_revision, key=key)
+
+    def _known_or_conflicting(
+        self, origin: RuntimePackageOrigin | None, target: RuntimeArtifactTarget, source_key: str
+    ) -> bool:
+        if origin is None:
+            return False
+        same_bytes = origin.zip_sha256 == target.sha256
+        if (
+            same_bytes
+            and self.current_version is not None
+            and target.runtime_release_version not in (None, self.current_version)
+        ):
+            self._services.report_error("runtime manifest changed the installed ZIP's component version")
+            return True
+        if origin.source is RuntimeOriginSource.ONLINE_ZIP:
+            if same_bytes:
+                self._accept_same_artifact(
+                    origin, target, current_revision=origin.runtime_revision or 0, manifest_source_key=source_key
+                )
+            elif origin.artifact_id == target.artifact_id or origin.artifact_url == target.url:
+                self._services.report_error(
+                    "runtime manifest reused an immutable artifact identity with a different SHA-256"
+                )
+                return True
+        return same_bytes
+
+    def _release_can_advance(self, origin: RuntimePackageOrigin | None, target: RuntimeArtifactTarget) -> bool:
+        current, candidate = self.current_version, target.runtime_release_version
+        if current is None:
+            return True
+        if current == candidate and origin is not None and origin.zip_sha256:
+            self._services.report_error("the same runtime release version identifies two different ZIPs")
+        return candidate is not None and release_version_key(candidate) > release_version_key(current)
 
     def _accept_same_artifact(
         self,
@@ -234,10 +278,14 @@ class UpdateCoordinator:
         *,
         current_revision: int,
         manifest_source_key: str,
-    ) -> bool:
-        if origin.artifact_id != target.artifact_id or origin.artifact_url != target.url:
+    ) -> None:
+        if (
+            compatibility_identity(origin) != compatibility_identity(target)
+            or origin.artifact_id != target.artifact_id
+            or origin.artifact_url != target.url
+        ):
             self._services.report_error("runtime manifest changed immutable artifact metadata without changing SHA-256")
-            return False
+            return
         if target.runtime_revision < current_revision:
             self._services.report_error("runtime manifest attempted to roll back the current release revision")
         elif target.runtime_revision > current_revision:
@@ -247,7 +295,6 @@ class UpdateCoordinator:
                 self._services.report_error(
                     "runtime manifest advanced the release revision without changing the artifact"
                 )
-        return False
 
     def _accept_changed_artifact(
         self,
@@ -255,13 +302,8 @@ class UpdateCoordinator:
         target: RuntimeArtifactTarget,
         *,
         current_revision: int,
-        key: tuple[RuntimeCompatibilityIdentity, str],
+        key: tuple[HostRequirement, str],
     ) -> bool:
-        if origin.artifact_id == target.artifact_id or origin.artifact_url == target.url:
-            self._services.report_error(
-                "runtime manifest reused an immutable artifact identity with a different SHA-256"
-            )
-            return False
         if target.runtime_revision < current_revision:
             self._services.report_error("runtime manifest attempted to roll back the current release revision")
             return False
@@ -276,7 +318,7 @@ class UpdateCoordinator:
         self,
         target: RuntimeArtifactTarget,
         *,
-        key: tuple[RuntimeCompatibilityIdentity, str],
+        key: tuple[HostRequirement, str],
         version_unknown: bool,
     ) -> bool:
         self.clear_offer()
@@ -375,7 +417,7 @@ class UpdateCoordinator:
             return None
 
     def _origin_matches_identity(self, origin: RuntimePackageOrigin) -> bool:
-        return compatibility_identity(origin) == self._identity
+        return accepts_artifact(self._identity, compatibility_identity(origin))
 
     def _install_recovery_pending(self) -> bool:
         layout = public_runtime_layout(self._identity.platform, self._identity.arch)

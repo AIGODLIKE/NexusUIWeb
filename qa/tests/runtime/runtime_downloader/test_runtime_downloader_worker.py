@@ -169,3 +169,56 @@ def test_worker_pause_and_resume_across_processes(http_server: _ScriptedHTTPServ
     assert zip_path.read_bytes() == body
     ranged = [request for request in script.requests if "Range" in request]
     assert ranged, "resume must send a Range request"
+
+
+def test_repair_remembers_selected_bytes_across_restarts(tmp_path: Path) -> None:
+    from nexus_web.runtime_downloader.prepared_package import PackageError
+    from nexus_web.runtime_downloader.selection import remember_selection
+
+    request = model.JobRequest(
+        job_id=model.generate_job_id(),
+        created_at_unix_ms=1,
+        source=model.JobSource.LOCAL,
+        identity=_identity(),
+        manifest_url=None,
+        local_zip_path=str(tmp_path / "runtime.zip"),
+        supersedes_job_id=None,
+    )
+    paths = model.JobPaths(tmp_path)
+    record = tmp_path / "selection.json"
+    remember_selection(request, paths, "1" * 64)
+    remember_selection(request, paths, "1" * 64)
+    original = record.read_bytes()
+    with pytest.raises(PackageError) as changed:
+        remember_selection(request, paths, "2" * 64)
+    assert changed.value.code is model.ErrorCode.TARGET_CHANGED and record.read_bytes() == original
+    for corrupt in (b"null", b'{"selection":1,"selection":2}', b"[" * 3000 + b"]" * 3000, b"x" * 65537):
+        record.write_bytes(corrupt)
+        with pytest.raises(PackageError) as invalid:
+            remember_selection(request, paths, "2" * 64)
+        assert invalid.value.code is model.ErrorCode.INVALID_PACKAGE and record.read_bytes() == corrupt
+
+
+def test_withdrawn_repair_target_requires_a_fresh_selection(tmp_path: Path) -> None:
+    from nexus_web.runtime_downloader.selection import select_job_artifact
+    from nexus_web.runtime_downloader.transfer import RuntimeManifest, TransferError
+
+    request = model.JobRequest(
+        job_id=model.generate_job_id(),
+        created_at_unix_ms=1,
+        source=model.JobSource.ONLINE,
+        identity=_identity(),
+        manifest_url="https://example.test/current.json",
+        local_zip_path=None,
+        supersedes_job_id=None,
+    )
+    paths = model.JobPaths(tmp_path)
+    empty = RuntimeManifest(3, ())
+    with pytest.raises(TransferError) as missing:
+        select_job_artifact(request, paths, empty)
+    assert missing.value.code is model.ErrorCode.NO_PACKAGE
+    artifact = _artifact()
+    assert select_job_artifact(request, paths, RuntimeManifest(3, (artifact,))) == artifact
+    with pytest.raises(TransferError) as withdrawn:
+        select_job_artifact(request, paths, empty)
+    assert withdrawn.value.code is model.ErrorCode.TARGET_CHANGED

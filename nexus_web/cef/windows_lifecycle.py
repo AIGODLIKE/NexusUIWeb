@@ -374,6 +374,24 @@ def create_kill_on_close_job_for_process(process_id: int) -> WindowsKillOnCloseJ
     return job_wrapper
 
 
+def windows_process_executable(pid: int) -> str | None:
+    """Return the running process image, including long paths, without opening it for writing."""
+    if pid <= 0 or os.name != "nt":
+        return None
+    kernel = _kernel32()
+    query = kernel.QueryFullProcessImageNameW
+    query.argtypes = (ctypes.c_void_p, ctypes.c_uint32, ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_uint32))
+    handle = kernel.OpenProcess(0x1000, 0, pid)
+    if not handle:
+        return None
+    try:
+        buffer = ctypes.create_unicode_buffer(32768)
+        length = ctypes.c_uint32(len(buffer))
+        return buffer.value if query(handle, 0, buffer, ctypes.byref(length)) else None
+    finally:
+        kernel.CloseHandle(handle)
+
+
 def _kernel32() -> ctypes.CDLL:
     win_dll_factory = getattr(ctypes, "WinDLL", None)
     if not callable(win_dll_factory):

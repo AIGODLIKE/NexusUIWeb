@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..backend.runtime_downloader.blender import blender_online_state, blender_python_launch
 from ..contracts.availability import WebHelperStatus
@@ -24,8 +26,29 @@ from ..runtime_downloader.transfer import resolve_manifest_url
 _WEB_ROOT = Path(__file__).resolve().parent.parent
 
 
+if TYPE_CHECKING:
+    from .update_confirmation import UpdateConfirmation
+
+
 class WebHostRuntimeDownloaderServices:
     """RuntimeServiceGateway composed by the active Web Host."""
+
+    def __init__(self) -> None:
+        self._confirmation: UpdateConfirmation | None = None
+
+    def poll_update_confirmation(self, job_id: str, pid: int) -> bool:
+        from .update_confirmation import UpdateConfirmation
+
+        if self._confirmation is None:
+            self._confirmation = UpdateConfirmation(job_id, pid)
+        if (self._confirmation.job_id, self._confirmation.pid) != (job_id, pid):
+            raise RuntimeError("Runtime process changed during confirmation")
+        return self._confirmation.poll(self.preferred_panel_trigger())
+
+    def close_update_confirmation(self) -> None:
+        if self._confirmation is not None:
+            self._confirmation.close()
+            self._confirmation = None
 
     def has_active_web_sessions(self) -> bool:
         from ..runtime.gateway.sessions import list_active_sessions
@@ -77,6 +100,19 @@ class WebHostRuntimeDownloaderServices:
         from ..runtime.gateway.helper import start_helper
 
         return start_helper().status is WebHelperStatus.RUNNING
+
+    def macos_execution_denied(self, app: Path) -> bool:
+        # Query only after an explicit retry failed for a marked, still-pending installation.
+        try:
+            verdict = subprocess.run(
+                ("/usr/sbin/spctl", "--assess", "--type", "execute", str(app)),
+                capture_output=True,
+                timeout=3,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return verdict.returncode == 3
 
     def helper_process_identity(self) -> tuple[int | None, str | None]:
         from ..runtime.gateway.helper import get_helper_status

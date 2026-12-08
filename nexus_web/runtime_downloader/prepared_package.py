@@ -38,7 +38,14 @@ from ..runtime.availability.package.windows import (
 )
 from .model import ErrorCode, JobSource, RuntimeCompatibilityIdentity, WorkStage, write_json_text_atomic
 from .transfer import TransferError, strict_pairs
-from .update_model import compatibility_identity, identity_payload, parse_identity, validate_identity
+from .update_model import (
+    HostRequirement,
+    accepts_artifact,
+    compatibility_identity,
+    identity_payload,
+    parse_identity,
+    validate_identity,
+)
 
 _PREPARED_SCHEMA_VERSION: Final = 3
 _PREPARED_V2_KEYS: Final = frozenset(
@@ -191,7 +198,7 @@ def validate_prepared_runtime_package(
     source: JobSource,
     layout: PublicRuntimePackageLayout,
     job_id: str,
-    identity: RuntimeCompatibilityIdentity,
+    identity: HostRequirement,
     hooks: PackageHooks,
 ) -> PreparedRuntimePackage:
     """Revalidate one persisted prepared tree before a resumed install."""
@@ -268,7 +275,7 @@ def _validate_prepared_context(
     source: JobSource,
     layout: PublicRuntimePackageLayout,
     job_id: str,
-    identity: RuntimeCompatibilityIdentity,
+    identity: HostRequirement,
 ) -> None:
     _validate_prepared_fields(prepared)
     if filesystem_path(prepared.staging_path) != filesystem_path(layout.staging_path(job_id)):
@@ -276,7 +283,7 @@ def _validate_prepared_context(
     expected_prefix = f"{PACKAGE_ID_PREFIX}{layout.platform_name}-{layout.arch}-"
     if not prepared.package_id.startswith(expected_prefix):
         raise PackageError(ErrorCode.INVALID_PACKAGE, "prepared.json package_id does not match this platform")
-    if prepared.identity != identity:
+    if not accepts_artifact(identity, prepared.identity):
         raise PackageError(ErrorCode.INVALID_PACKAGE, "prepared.json identity does not match this job")
     if prepared.source is not source:
         raise PackageError(ErrorCode.INVALID_PACKAGE, "prepared.json source does not match this job source")

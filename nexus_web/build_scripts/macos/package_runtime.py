@@ -48,6 +48,7 @@ from nexus_web.runtime.availability.package.install import public_runtime_layout
 from nexus_web.runtime.availability.package.macos import (  # noqa: E402
     MacOSRuntimeIdentity,
     MacOSRuntimeIdentityError,
+    expected_macos_runtime_identity,
     load_macos_runtime_identity,
     macos_runtime_identity_path,
     validate_macos_runtime_app_icon,
@@ -201,7 +202,9 @@ def _validate_source_app(app: Path) -> MacOSRuntimeIdentity:
         raise MacOSRuntimePackagingError(f"macOS runtime must be an existing {MACOS_RUNTIME_APP_NAME}: {app}")
     _assert_source_tree_has_no_metadata_payload(app)
     try:
-        identity = load_macos_runtime_identity(macos_runtime_identity_path(app))
+        identity = load_macos_runtime_identity(
+            macos_runtime_identity_path(app), expectation=expected_macos_runtime_identity()
+        )
         validate_macos_runtime_package(app, identity, verify_hashes=True)
     except MacOSRuntimeIdentityError as exc:
         raise MacOSRuntimePackagingError(f"macOS runtime identity validation failed: {exc}") from exc

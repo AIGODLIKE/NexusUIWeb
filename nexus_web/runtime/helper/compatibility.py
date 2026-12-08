@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 
 from ...contracts.availability import WebRuntimePackageInfo
 from ...identity.paths import WebDataScope, WebHelperDataPaths, runtime_helper_data_paths_for_scope
@@ -24,6 +25,7 @@ def data_paths_match(
     *,
     runtime_id: str,
     current_helper_paths: WebHelperDataPaths | None,
+    package_path: str | None,
     data_scope: WebDataScope | None,
 ) -> bool:
     """Return whether the current helper data root matches the requested scope."""
@@ -32,6 +34,7 @@ def data_paths_match(
         return False
     expected_helper_paths = runtime_helper_data_paths_for_scope(
         effective_data_scope(runtime_id, data_scope),
+        package_path=Path(package_path).expanduser() if package_path else None,
     )
     return current_helper_paths == expected_helper_paths
 

@@ -287,8 +287,8 @@ def test_manifest_check_offers_locked_target_without_downloading(
         artifact_id="artifact-1",
         platform=request.identity.platform,
         arch=request.identity.arch,
-        cef_version=request.identity.cef_version,
-        chromium_version=request.identity.chromium_version,
+        cef_version=_identity().cef_version,
+        chromium_version=_identity().chromium_version,
         web_protocol=request.identity.web_protocol,
         bridge_abi=request.identity.bridge_abi,
         runtime_revision=1,
@@ -554,6 +554,7 @@ def test_changed_accepted_target_is_rechecked_instead_of_downloaded(
     controller.notify_client_bound()
     check_dir = launcher.job_dirs[0]
     check_request = read_check_request(check_dir / "request.json")
+    assert isinstance(check_request.identity, model.RuntimeCompatibilityIdentity)
     target = model.RuntimeArtifactTarget(
         artifact_id="artifact-1",
         platform=check_request.identity.platform,

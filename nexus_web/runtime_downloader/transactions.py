@@ -15,15 +15,16 @@ from .compatible_update import read_compatible_update_marker, rollback_transacti
 from .controller_contracts import DownloaderError
 from .model import (
     ErrorCode,
+    HostRequirement,
     JobFileError,
     JobPaths,
     JobPurpose,
     JobRequest,
     JobSource,
-    RuntimeCompatibilityIdentity,
     read_job_request,
 )
 from .prepared_package import PackageError, PreparedRuntimePackage, _load_tree_identity, read_prepared_package
+from .update_model import accepts_artifact, compatibility_identity
 
 
 def recover_transaction_package(
@@ -49,7 +50,7 @@ def recover_transaction_package(
     if prepared is None:
         prepared = _published_prepared(layout, pending)
     if (
-        prepared.identity != request.identity
+        not accepts_artifact(request.identity, prepared.identity)
         or prepared.source is not request.source
         or prepared.staging_path != layout.staging_path(request.job_id)
     ):
@@ -82,7 +83,7 @@ def _published_prepared(layout: PublicRuntimePackageLayout, pending: InstallPend
     )
 
 
-def cleanup_job_material(identity: RuntimeCompatibilityIdentity, paths: JobPaths) -> None:
+def cleanup_job_material(identity: HostRequirement, paths: JobPaths) -> None:
     """Discard temporary material only after its public references are gone."""
     layout = public_runtime_layout(identity.platform, identity.arch)
     if not layout.root.exists():
@@ -95,9 +96,7 @@ def cleanup_job_material(identity: RuntimeCompatibilityIdentity, paths: JobPaths
         remove_runtime_staging_path(layout, layout.staging_path(job_id))
 
 
-def _retire_empty_windows_setup(
-    layout: PublicRuntimePackageLayout, paths: JobPaths, identity: RuntimeCompatibilityIdentity
-) -> None:
+def _retire_empty_windows_setup(layout: PublicRuntimePackageLayout, paths: JobPaths, identity: HostRequirement) -> None:
     """Older workers could create a rollback directory before their first recovery marker."""
     job_id = paths.job_dir.name
     try:
@@ -112,14 +111,16 @@ def _retire_empty_windows_setup(
         request.job_id == job_id
         and request.purpose is JobPurpose.COMPATIBLE_UPDATE
         and request.target is not None
-        and prepared.identity == request.identity == identity
+        and accepts_artifact(request.identity, prepared.identity)
+        and accepts_artifact(identity, prepared.identity)
+        and prepared.identity == compatibility_identity(request.target)
         and prepared.zip_sha256 == request.target.sha256
         and prepared.staging_path == layout.staging_path(job_id)
     ):
         root.rmdir()
 
 
-def assert_job_unreferenced(identity: RuntimeCompatibilityIdentity, job_id: str) -> None:
+def assert_job_unreferenced(identity: HostRequirement, job_id: str) -> None:
     layout = public_runtime_layout(identity.platform, identity.arch)
     pending = read_install_pending_marker(layout)
     update = read_compatible_update_marker(layout)
@@ -129,7 +130,7 @@ def assert_job_unreferenced(identity: RuntimeCompatibilityIdentity, job_id: str)
         raise DownloaderError("The runtime transaction still references this job; recovery must finish first")
 
 
-def cleanup_failed_preparation(identity: RuntimeCompatibilityIdentity, job_id: str) -> None:
+def cleanup_failed_preparation(identity: HostRequirement, job_id: str) -> None:
     layout = public_runtime_layout(identity.platform, identity.arch)
     if read_install_pending_marker(layout) is None and read_compatible_update_marker(layout) is None:
         remove_runtime_staging_path(layout, layout.staging_path(job_id))

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from ...runtime.availability.package.file_operations import nearest_existing_parent
 from ...runtime_downloader.controller import DownloaderOnlineState
 from ...runtime_downloader.diagnostics import redact_detail
+from ...runtime_downloader.job_runtime import DownloaderTrigger
 from .. import environment
+from ..viewport.area import find_bindable_area_by_key, find_window_by_pointer
 
 
 def show_install_failure(*, location: str | None, detail: str | None) -> None:
@@ -19,6 +23,21 @@ def show_install_failure(*, location: str | None, detail: str | None) -> None:
         path = nearest_existing_parent(Path(location))
         if path.is_absolute():
             bpy.ops.wm.path_open(filepath=str(path if path.is_dir() else path.parent))
+
+
+@contextmanager
+def probe_area_context(trigger: DownloaderTrigger) -> Iterator[bool]:
+    bpy = environment.require_bpy_module()
+    window = find_window_by_pointer(trigger.window_pointer)
+    area = find_bindable_area_by_key(
+        bpy.context, window_pointer=trigger.window_pointer, area_pointer=trigger.area_pointer
+    )
+    region = next((r for r in getattr(area, "regions", ()) if r.type == "WINDOW"), None)
+    if window is None or area is None or region is None:
+        yield False
+        return
+    with bpy.context.temp_override(window=window, area=area, region=region):
+        yield True
 
 
 def blender_online_state() -> DownloaderOnlineState:

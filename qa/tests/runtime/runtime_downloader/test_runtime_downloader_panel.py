@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -65,6 +66,8 @@ _COPY_KEYS = (
     "offline",
     "offline_forced",
     "network",
+    "incompatible",
+    "invalid_manifest",
     "no_package",
     "target_changed",
     "space",
@@ -74,6 +77,7 @@ _COPY_KEYS = (
     "preparing_install",
     "install_error",
     "start_error",
+    "frame_confirmation",
     "macos_approval",
     "worker",
     "download_action",
@@ -227,8 +231,8 @@ def test_status_stage_and_error_copy_mapping() -> None:
         .status_lines[0]
         .startswith("Installed, but the runtime could not start.")
     )
-    assert _model(_state(TaskStatus.ERROR, error_code=ErrorCode.WORKER)).status_lines == (
-        "The background installer stopped unexpectedly. Please retry.",
+    assert " ".join(_model(_state(TaskStatus.ERROR, error_code=ErrorCode.WORKER)).status_lines) == (
+        "The background installer stopped unexpectedly. Please retry."
     )
     zh_model = _model(_state(TaskStatus.RUNNING, WorkStage.DOWNLOAD), chinese=True)
     assert zh_model.status_lines == ("正在下载运行组件…",)
@@ -418,6 +422,20 @@ def test_scaled_layout_and_hit_share_the_same_values() -> None:
         cx = resume.rect[0] + resume.rect[2] / 2
         cy = resume.rect[1] + resume.rect[3] / 2
         assert panel_hit_button(model, cx, cy) == "resume_action"
+
+
+@pytest.mark.parametrize("chinese", [False, True])
+@pytest.mark.parametrize("scale", [1.0, 1.25, 2.0])
+def test_confirmation_text_fits_inside_the_card(chinese: bool, scale: float) -> None:
+    def width(text: str, size: int) -> float:
+        return sum(size if ord(ch) > 127 else size * 0.63 for ch in text) * scale
+
+    state = replace(_state(TaskStatus.WAITING, WorkStage.START), frame_confirmation_pending=True)
+    model = _model(state, scale=scale, chinese=chinese, measure=width)
+    limit = model.card_rect[2] - 2 * PADDING * scale
+    assert all(width(line, FONT_BODY) <= limit for line in model.status_lines)
+    source = copy_text("frame_confirmation", chinese=chinese)
+    assert "".join(model.status_lines).replace(" ", "") == "".join(source.split())
 
 
 def test_tall_card_when_download_info_is_present() -> None:

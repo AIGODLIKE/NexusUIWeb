@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from ..identity.runtime import MACOS_RUNTIME_EXECUTABLE_NAME
@@ -11,7 +10,7 @@ from ..runtime.availability.package.file_operations import filesystem_path
 from ..runtime.availability.package.install import public_runtime_layout
 from ..runtime.availability.package.install_model import read_install_pending_marker
 from ..runtime.availability.package.macos import read_macos_download_marker
-from ..runtime.availability.package.origin import RuntimeOriginSource, read_runtime_origin
+from ..runtime.availability.package.origin import RuntimeOriginSource, RuntimePackageOrigin, read_runtime_origin
 from ..runtime.availability.package.ownership import runtime_transaction_lock
 from ..runtime.availability.package.public_runtime import read_current_pointer
 from ..runtime.availability.package.windows import WINDOWS_HELPER_EXE_NAME
@@ -20,20 +19,42 @@ from .compatible_update import (
     compatible_update_confirmation_committed,
     compatible_update_pending,
     confirm_compatible_update,
+    installed_runtime_matches_target,
     read_compatible_update_marker,
     recover_pending_compatible_update,
     rollback_compatible_update,
-    runtime_origin_matches_target,
 )
 from .controller_contracts import DownloaderError, InstallGate, JobBusyError, JobNotFoundError, RuntimeServiceGateway
 from .job_manager import DownloaderJobManager
-from .model import ErrorCode, JobPurpose, JobRequest, JobSource, RuntimeCompatibilityIdentity, TaskStatus, WorkStage
+from .model import ErrorCode, HostRequirement, JobPurpose, JobRequest, JobSource, TaskStatus, WorkStage
 from .prepared_package import PackageError
-from .update_model import compatibility_identity
+from .update_model import RuntimeCompatibilityIdentity, accepts_artifact, compatibility_identity
 
 
 def _requires_start_confirmation(request: JobRequest) -> bool:
     return request.confirm_start or request.purpose is JobPurpose.COMPATIBLE_UPDATE
+
+
+def _matches_process_image(platform: str, pid: int, reported: str, expected: Path) -> bool:
+    from ..cef.process_control import macos_process_executable
+    from ..cef.windows_lifecycle import windows_process_executable
+
+    image = macos_process_executable(pid) if platform == "macos" else windows_process_executable(pid)
+    if image is None:
+        return False
+    try:
+        # A signed macOS clone can be another hard link to the selected executable.
+        return filesystem_path(Path(reported)).resolve() == filesystem_path(expected).resolve() and filesystem_path(
+            Path(image)
+        ).samefile(filesystem_path(expected))
+    except OSError:
+        return False
+
+
+def _matches_installed_identity(
+    request: JobRequest, installed: RuntimeCompatibilityIdentity, origin: RuntimePackageOrigin
+) -> bool:
+    return installed == compatibility_identity(origin) and accepts_artifact(request.identity, installed)
 
 
 class InstallOrchestrator:
@@ -43,7 +64,7 @@ class InstallOrchestrator:
         self,
         *,
         jobs: DownloaderJobManager,
-        identity: RuntimeCompatibilityIdentity,
+        identity: HostRequirement,
         services: RuntimeServiceGateway,
     ) -> None:
         self._jobs = jobs
@@ -53,8 +74,9 @@ class InstallOrchestrator:
         self._broker_stop_ledger: set[str] = set()
         self._service_failures: dict[str, str] = {}
         self._service_reasons: dict[str, str] = {}
-        self._macos_approval_jobs: set[str] = set()
+        self._macos_approval_jobs: dict[str, Path] = {}
         self._macos_confirmation_jobs: dict[str, bool] = {}
+        self._frame_job: str | None = None
         self._transaction_owner: SystemFileLock | None = None
         self._owner_job: str | None = None
 
@@ -86,7 +108,7 @@ class InstallOrchestrator:
             return self._record_gate(job_id, InstallGate.WORKER_NOT_READY)
         request = self._jobs.read_request(job_id)
         if not self.claim_transaction(job_id):
-            return self._record_gate(job_id, InstallGate.WORKER_NOT_READY)
+            return self._wait_for_other_coordinator(job_id)
         if self._can_reuse_without_service_snapshot(request):
             self._jobs.allow_install(job_id)
             return self._record_gate(job_id, InstallGate.ALLOWED)
@@ -111,7 +133,15 @@ class InstallOrchestrator:
         self._jobs.allow_install(job_id)
         return self._record_gate(job_id, InstallGate.ALLOWED)
 
+    def _wait_for_other_coordinator(self, job_id: str) -> InstallGate:
+        # The lock holder may be waiting for this process's warm, idle Helper lease.
+        if self._owner_job is None and not self._services.has_active_web_sessions():
+            self._services.stop_helper()
+        return self._record_gate(job_id, InstallGate.WAITING_FOR_USAGE)
+
     def _can_reuse_without_service_snapshot(self, request: JobRequest) -> bool:
+        if request.purpose is JobPurpose.COMPATIBLE_UPDATE:
+            return self.confirmed_target_is_current(request)
         return (
             request.purpose is JobPurpose.REPAIR
             and not request.confirm_start
@@ -143,10 +173,18 @@ class InstallOrchestrator:
 
         return job_id in self._macos_approval_jobs
 
-    def has_unconfirmed_macos_start(self, job_id: str) -> bool:
-        """Return whether cancellation must restore the unconfirmed Mac transaction."""
+    def approval_app(self, job_id: str) -> Path | None:
+        return self._macos_approval_jobs.get(job_id)
 
-        return job_id in self._macos_approval_jobs or job_id in self._macos_confirmation_jobs
+    def waiting_for_frame(self, job_id: str) -> bool:
+        return self._frame_job == job_id
+
+    def has_unconfirmed_start(self, job_id: str) -> bool:
+        """Return whether cancellation must restore an unconfirmed transaction."""
+
+        return (
+            job_id in self._macos_approval_jobs or job_id in self._macos_confirmation_jobs or self._frame_job == job_id
+        )
 
     def finalize_service_start(self, job_id: str, *, retry: bool = False) -> bool:
         """Refresh availability, activate platform services, and start the helper."""
@@ -165,13 +203,19 @@ class InstallOrchestrator:
             return False
         if self.waiting_for_macos_approval(job_id) and not retry:
             return False
-        self._macos_approval_jobs.discard(job_id)
         request = self._jobs.read_request(job_id)
-        if job_id not in self._macos_confirmation_jobs and not self._start_services(job_id, request, retry=retry):
+        if self._service_reasons.get(job_id) == "cleanup":
+            return self._finish_update(job_id, request, cleanup_only=True)
+        if (
+            self._frame_job != job_id
+            and job_id not in self._macos_confirmation_jobs
+            and not self._start_services(job_id, request, retry=retry)
+        ):
             return False
         return self._confirm_started_runtime(job_id, request)
 
     def _start_services(self, job_id: str, request: JobRequest, *, retry: bool) -> bool:
+        approval_app = self._macos_approval_jobs.pop(job_id, None)
         self.clear_service_failure(job_id)
         self._services.invalidate_availability_cache()
         self._broker_stop_ledger.discard(job_id)
@@ -179,7 +223,9 @@ class InstallOrchestrator:
             self._record_start_failure(job_id, request)
             return False
         if not self._services.start_helper():
-            if not retry and self._wait_for_macos_approval(job_id, request):
+            if (
+                not retry or (approval_app is not None and self._services.macos_execution_denied(approval_app))
+            ) and self._wait_for_macos_approval(job_id, request):
                 return False
             self._record_start_failure(job_id, request)
             return False
@@ -192,21 +238,40 @@ class InstallOrchestrator:
         return True
 
     def _confirm_started_runtime(self, job_id: str, request: JobRequest) -> bool:
-        if not self._started_helper_matches_current(request):
+        process = self._services.helper_process_identity()
+        if not self._started_helper_matches_current(request, process):
             if self._macos_confirmation_jobs.get(job_id) is False:
                 # The first kernel path query can itself race the code-sign clone's removal.
                 # Recheck once on the next pump; neither path nor identity requirements change.
                 self._macos_confirmation_jobs[job_id] = True
                 return False
             self._macos_confirmation_jobs.pop(job_id, None)
+            self._close_confirmation()
             self._services.stop_helper()
             self._record_start_failure(job_id, request)
             return False
         self._macos_confirmation_jobs.pop(job_id, None)
-        if not self._confirm_update(job_id, request):
-            return False
-        self._complete_job(job_id)
-        return True
+        if request.purpose is JobPurpose.COMPATIBLE_UPDATE:
+            self._frame_job = job_id
+            pid, _ = process
+            try:
+                if pid is None:
+                    raise DownloaderError("Runtime disappeared during frame confirmation")
+                if not self._services.poll_update_confirmation(job_id, pid):
+                    return False
+                self._close_confirmation()
+            except (OSError, ValueError, RuntimeError) as exc:
+                self._services.report_error(f"Runtime frame confirmation failed: {exc}")
+                self._close_confirmation()
+                self._services.stop_helper()
+                self._record_start_failure(job_id, request)
+                return False
+        return self._finish_update(job_id, request)
+
+    def _close_confirmation(self) -> None:
+        if self._frame_job is not None:
+            self._services.close_update_confirmation()
+            self._frame_job = None
 
     @staticmethod
     def _ready_to_start(status: TaskStatus, stage: WorkStage, worker_alive: bool) -> bool:
@@ -229,7 +294,7 @@ class InstallOrchestrator:
         except (OSError, ValueError, RuntimeError) as exc:
             self._services.report_error(f"Cannot check the installed Mac runtime's download marker: {exc}")
             return False
-        self._macos_approval_jobs.add(job_id)
+        self._macos_approval_jobs[job_id] = layout.package_root(package_id)
         self._service_failures[job_id] = "runtime startup needs macOS approval; approve this copy and retry"
         return True
 
@@ -269,15 +334,22 @@ class InstallOrchestrator:
             self._service_reasons[job_id] = "rolled_back"
             self.release_transaction()
 
-    def _confirm_update(self, job_id: str, request: JobRequest) -> bool:
-        if not _requires_start_confirmation(request):
-            return True
+    def _finish_update(self, job_id: str, request: JobRequest, *, cleanup_only: bool = False) -> bool:
+        if _requires_start_confirmation(request) and not self._confirm_update(
+            job_id, request, cleanup_only=cleanup_only
+        ):
+            return False
+        self._complete_job(job_id)
+        return True
+
+    def _confirm_update(self, job_id: str, request: JobRequest, *, cleanup_only: bool) -> bool:
         layout = public_runtime_layout(request.identity.platform, request.identity.arch)
         try:
             confirmed = confirm_compatible_update(
                 layout,
                 transaction_id=request.job_id,
                 expected_target=request.target,
+                cleanup_only=cleanup_only,
             )
             if not confirmed and not self.confirmed_target_is_current(request):
                 # With no update marker, an uncommitted repair reused worker-verified current.
@@ -297,7 +369,7 @@ class InstallOrchestrator:
                 )
             except (OSError, ValueError, RuntimeError):
                 committed = False
-            if committed or isinstance(exc, ConfirmedUpdateCleanupError):
+            if cleanup_only or committed or isinstance(exc, ConfirmedUpdateCleanupError):
                 self._service_reasons[job_id] = "cleanup"
                 self._service_failures[job_id] = (
                     f"runtime update is active, but confirmation cleanup is incomplete and will be retried: {exc}"
@@ -313,10 +385,10 @@ class InstallOrchestrator:
             return False
         return True
 
-    def _started_helper_matches_current(self, request: JobRequest) -> bool:
+    def _started_helper_matches_current(self, request: JobRequest, process: tuple[int | None, str | None]) -> bool:
         if request.identity.platform not in {"windows", "macos"}:
             return True
-        pid, executable = self._services.helper_process_identity()
+        pid, executable = process
         if not isinstance(pid, int) or pid <= 0 or not isinstance(executable, str) or not executable:
             return False
         layout = public_runtime_layout(request.identity.platform, request.identity.arch)
@@ -329,25 +401,10 @@ class InstallOrchestrator:
             if request.identity.platform == "macos"
             else WINDOWS_HELPER_EXE_NAME
         )
-        if request.identity.platform == "macos":
-            from ..cef.process_control import macos_process_executable
-
-            actual_process = macos_process_executable(pid)
-            try:
-                # Chromium's signing clone hard-links the selected executable.
-                return (
-                    Path(executable).resolve() == expected.resolve()
-                    and actual_process is not None
-                    and Path(actual_process).samefile(expected)
-                )
-            except OSError:
-                return False
-        actual_key = os.path.normcase(os.path.abspath(str(filesystem_path(Path(executable)))))
-        expected_key = os.path.normcase(os.path.abspath(str(filesystem_path(expected))))
-        return actual_key == expected_key
+        return _matches_process_image(request.identity.platform, pid, executable, expected)
 
     def _complete_job(self, job_id: str) -> None:
-        self._macos_approval_jobs.discard(job_id)
+        self._macos_approval_jobs.pop(job_id, None)
         self._macos_confirmation_jobs.pop(job_id, None)
         self._service_failures.pop(job_id, None)
         self._service_reasons.pop(job_id, None)
@@ -393,7 +450,7 @@ class InstallOrchestrator:
             package_id = read_current_pointer(layout).package_id
             origin = read_runtime_origin(layout, package_id)
             if target is not None:
-                if not runtime_origin_matches_target(origin, target):
+                if not installed_runtime_matches_target(layout, origin, target):
                     return False
                 if not original_install:
                     return True
@@ -404,7 +461,7 @@ class InstallOrchestrator:
             return (
                 package_id == prepared.package_id
                 and prepared.staging_path == layout.staging_path(request.job_id)
-                and prepared.identity == request.identity == compatibility_identity(origin)
+                and _matches_installed_identity(request, prepared.identity, origin)
                 and prepared.source is request.source
                 and (
                     origin.source,
@@ -475,7 +532,7 @@ class InstallOrchestrator:
             else:
                 self._services.activate_frame_broker()
         self._broker_stop_ledger.discard(job_id)
-        if snapshot.status is TaskStatus.ERROR and not self.has_unconfirmed_macos_start(job_id):
+        if snapshot.status is TaskStatus.ERROR and not self.has_unconfirmed_start(job_id):
             self.release_transaction()
 
     def _recover_interrupted_worker(self, job_id: str, request: JobRequest) -> None:
@@ -497,11 +554,12 @@ class InstallOrchestrator:
 
         if not self.claim_transaction(job_id):
             raise JobBusyError("Another coordinator owns the runtime installation")
-        if self.has_unconfirmed_macos_start(job_id):
+        if self.has_unconfirmed_start(job_id):
+            self._close_confirmation()
             self._services.stop_helper()
             if not self._record_start_failure(job_id, self._jobs.read_request(job_id)):
-                raise DownloaderError("Mac runtime installation could not be cancelled; rollback still needs recovery.")
-            self._macos_approval_jobs.discard(job_id)
+                raise DownloaderError("Runtime installation could not be cancelled; rollback still needs recovery.")
+            self._macos_approval_jobs.pop(job_id, None)
             self._macos_confirmation_jobs.pop(job_id, None)
         try:
             snapshot = self._jobs.snapshot(job_id)

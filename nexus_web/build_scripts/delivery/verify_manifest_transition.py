@@ -22,6 +22,7 @@ from nexus_web.runtime_downloader.transfer import RemoteArtifact, RuntimeManifes
 from nexus_web.runtime_downloader.update_model import (  # noqa: E402
     RuntimeCompatibilityIdentity,
     compatibility_identity,
+    runtime_requirement,
 )
 
 
@@ -39,10 +40,8 @@ def validate_manifest_transition(
 ) -> None:
     """Require a versioned candidate whose retained compatibility streams only move forward."""
 
-    if candidate.schema_version not in (2, 3):
-        raise RuntimeManifestTransitionError("candidate manifest must use schema_version 2 or 3")
     _validate_manifest_uniqueness(previous, label="previous")
-    _validate_manifest_uniqueness(candidate, label="candidate")
+    _validate_candidate(candidate)
     previous_by_key = {compatibility_identity(artifact): artifact for artifact in previous.packages}
     known_by_key = _validated_history(history, previous)
     candidate_by_key = {compatibility_identity(artifact): artifact for artifact in candidate.packages}
@@ -54,6 +53,7 @@ def validate_manifest_transition(
         raise RuntimeManifestTransitionError(f"candidate manifest removed compatibility streams: {removed!r}")
     for key, artifact in candidate_by_key.items():
         old = known_by_key.get(key)
+        _validate_platform_release(artifact, known_artifacts, previous)
         if old is None:
             if artifact.runtime_revision != 1:
                 raise RuntimeManifestTransitionError(
@@ -65,6 +65,33 @@ def validate_manifest_transition(
         _validate_stream_transition(old, artifact, previous_schema=schema)
         if artifact.sha256 != old.sha256:
             _reject_reused_previous_identity(artifact, previous_ids=previous_ids, previous_urls=previous_urls)
+
+
+def _validate_platform_release(
+    candidate: RemoteArtifact, known: tuple[RemoteArtifact, ...], previous: RuntimeManifest
+) -> None:
+    reused = any(old.sha256 == candidate.sha256 for old in known)
+    if reused and any(
+        old.sha256 == candidate.sha256 and compatibility_identity(old) != compatibility_identity(candidate)
+        for old in known
+    ):
+        raise RuntimeManifestTransitionError("the same ZIP cannot represent different build series")
+    # Retained interfaces may legitimately keep their older package alongside a newer interface.
+    compared = (
+        tuple(old for old in previous.packages if runtime_requirement(old) == runtime_requirement(candidate))
+        if reused
+        else known
+    )
+    for old in compared:
+        if old.sha256 == candidate.sha256:
+            continue
+        if (old.platform, old.arch) != (candidate.platform, candidate.arch) or old.runtime_release_version is None:
+            continue
+        release = candidate.runtime_release_version
+        if release is None or release_version_key(release) <= release_version_key(old.runtime_release_version):
+            raise RuntimeManifestTransitionError(
+                "changed artifact must increase runtime_release_version across build series"
+            )
 
 
 def _validated_history(
@@ -111,10 +138,10 @@ def supported_release_manifest(
         ("windows", "x64"),
     }:
         raise RuntimeManifestTransitionError("release requires one macOS arm64 and one Windows x64 package")
-    selected_keys = {compatibility_identity(p) for p in selected}
+    selected_keys = {runtime_requirement(p) for p in selected}
     # A package built during 0.x may still serve 1.x. Its build version is not a retirement signal.
     retained = (
-        tuple(p for p in previous.packages if compatibility_identity(p) not in selected_keys) if preserve_stable else ()
+        tuple(p for p in previous.packages if runtime_requirement(p) not in selected_keys) if preserve_stable else ()
     )
     candidate = RuntimeManifest(schema_version=3, packages=retained + selected)
     retired = frozenset(compatibility_identity(p) for p in previous.packages) - frozenset(
@@ -140,6 +167,21 @@ def _release_number(value: str) -> tuple[int, int, int]:
         raise RuntimeManifestTransitionError("release must be a three-part version")
     major, minor, patch = value.split(".")
     return int(major), int(minor), int(patch)
+
+
+def _validate_candidate(manifest: RuntimeManifest) -> None:
+    if manifest.schema_version not in (2, 3):
+        raise RuntimeManifestTransitionError("candidate manifest must use schema_version 2 or 3")
+    _validate_manifest_uniqueness(manifest, label="candidate")
+    if len({runtime_requirement(item) for item in manifest.packages}) != len(manifest.packages):
+        raise RuntimeManifestTransitionError("candidate manifest offers multiple artifacts for the same host interface")
+    releases = [
+        (item.platform, item.arch, item.runtime_release_version)
+        for item in manifest.packages
+        if item.runtime_release_version is not None
+    ]
+    if len(releases) != len(set(releases)):
+        raise RuntimeManifestTransitionError("different packages share the same platform runtime_release_version")
 
 
 def _validate_manifest_uniqueness(manifest: RuntimeManifest, *, label: str) -> None:

@@ -44,8 +44,13 @@ _COPY: Final = {
         "Forced offline. Choose a local package.",
     ),
     "network": ("下载失败，请检查网络后重试。", "Download failed. Check connection and retry."),
+    "incompatible": (
+        "当前插件与该平台提供的组件不兼容。",
+        "The available component is incompatible with this plug-in.",
+    ),
+    "invalid_manifest": ("组件清单无效，请联系维护者。", "The component manifest is invalid. Contact the maintainer."),
     "no_package": ("没有可用于此电脑的运行组件。", "No compatible runtime is available."),
-    "target_changed": ("更新目标已变化，正在重新检查…", "The update changed. Checking again…"),
+    "target_changed": ("原先选择的组件已变化，请重新选择。", "The selected component changed. Choose a package again."),
     "space": ("磁盘空间不足，请清理空间后重试。", "Not enough disk space. Free space and retry."),
     "invalid_package": (
         "安装包无效，请重新下载或选择其他安装包。",
@@ -62,9 +67,13 @@ _COPY: Final = {
     "preparing_install": ("正在准备安装…", "Preparing installation…"),
     "install_error": ("安装失败，请重试。", "Installation failed. Please retry."),
     "start_error": ("安装完成，但运行组件未能启动。", "Installed, but the runtime could not start."),
+    "frame_confirmation": (
+        "验证期间请保持当前区域打开。\n关闭卡片可取消。",
+        "Keep this area open during verification.\nClose the card to cancel.",
+    ),
     "macos_approval": (
-        "运行组件未能启动。若被 macOS 拦截：\n系统设置 → 隐私与安全 → 仍要打开。\n确认打开后回此处点“重试”；\n关闭此卡片会取消安装并恢复原状。",
-        "If macOS blocked the runtime, open:\nSystem Settings → Privacy & Security →\nOpen Anyway. Confirm Open, then click Retry.\nClose this card to cancel and restore.",
+        "若 macOS 拦截，请在系统提示中确认。\n也可在“隐私与安全性”中选择“仍要打开”。\n系统放行后点“重试”。关闭卡片可取消。",
+        "If macOS blocked the app, confirm its system prompt or use Open Anyway in Privacy & Security.\nRetry after approval. Close this card to cancel.",
     ),
     "worker": ("后台安装进程意外结束，请重试。", "The background installer stopped unexpectedly. Please retry."),
     "download_action": ("下载并安装", "Download & Install"),

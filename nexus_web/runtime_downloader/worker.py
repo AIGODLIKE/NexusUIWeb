@@ -37,7 +37,6 @@ from .model import (
     ErrorCode,
     JobFileError,
     JobPaths,
-    JobPurpose,
     JobRequest,
     JobSource,
     JobState,
@@ -62,16 +61,16 @@ from .package import (
     validate_prepared_runtime_package,
     write_prepared_package,
 )
+from .selection import check_prepared_selection, remember_selection, select_job_artifact
 from .transactions import cleanup_failed_preparation, recover_transaction_package
 from .transfer import (
     RemoteArtifact,
     TransferError,
     TransferHooks,
     fetch_manifest,
-    runtime_artifact_target,
-    select_artifact,
     source_key_for_manifest_url,
 )
+from .update_model import compatibility_identity
 
 _EXIT_OK = 0
 _EXIT_REQUEST_INVALID = 3
@@ -376,6 +375,7 @@ def _run_pipeline(
                 artifact=PackageArtifactInput(
                     online_artifact=online_artifact,
                     zip_sha256=zip_sha256,
+                    remember_local=lambda digest: remember_selection(request, paths, digest),
                     manifest_source_key=(
                         None if request.manifest_url is None else source_key_for_manifest_url(request.manifest_url)
                     ),
@@ -387,7 +387,7 @@ def _run_pipeline(
             write_prepared_package(paths.prepared_path, prepared)
         except OSError as exc:
             raise PackageError(ErrorCode.INSTALL, f"The prepared runtime could not be persisted: {exc}") from exc
-    _validate_prepared_manifest_source(request, prepared)
+    check_prepared_selection(request, paths, prepared, layout)
     reporter.prepared(prepared.staging_path)
     wait_for_install_allowed(control_path=paths.control_path, parent_pid=parent_pid, stage=WorkStage.NONE)
     run_install_stage(
@@ -417,12 +417,6 @@ def _install_hooks(paths: JobPaths, reporter: _PipelineReporter, parent_pid: int
     )
 
 
-def _validate_prepared_manifest_source(request: JobRequest, prepared: PreparedRuntimePackage) -> None:
-    expected_source_key = None if request.manifest_url is None else source_key_for_manifest_url(request.manifest_url)
-    if prepared.manifest_source_key != expected_source_key:
-        raise PackageError(ErrorCode.INVALID_PACKAGE, "prepared runtime manifest source no longer matches this job")
-
-
 def _fetch_and_download(
     request: JobRequest,
     paths: JobPaths,
@@ -448,26 +442,31 @@ def _fetch_and_download(
         monotonic=time.monotonic,
     )
     manifest = fetch_manifest(request.manifest_url, hooks)
-    artifact = select_artifact(manifest, request.identity)
-    if request.purpose is JobPurpose.COMPATIBLE_UPDATE and runtime_artifact_target(artifact) != request.target:
-        raise TransferError(ErrorCode.TARGET_CHANGED, "the compatible update target changed before download")
+    artifact = select_job_artifact(request, paths, manifest)
     cache_root = runtime_cache_root()
     source_key = source_key_for_manifest_url(request.manifest_url)
     reporter.begin_download(artifact)
-    result = download_artifact(
-        artifact=artifact,
-        identity=request.identity,
-        cache_root=cache_root,
-        source_key=source_key,
-        hooks=hooks,
-        check_space=lambda remaining: assert_online_transfer_space(
+    try:
+        result = download_artifact(
+            artifact=artifact,
+            identity=compatibility_identity(artifact),
             cache_root=cache_root,
-            public_root=public_root,
-            remaining_download_bytes=remaining,
-            unpacked_size_bytes=artifact.unpacked_size_bytes,
-        ),
-        retain_lock=True,
-    )
+            source_key=source_key,
+            hooks=hooks,
+            check_space=lambda remaining: assert_online_transfer_space(
+                cache_root=cache_root,
+                public_root=public_root,
+                remaining_download_bytes=remaining,
+                unpacked_size_bytes=artifact.unpacked_size_bytes,
+            ),
+            retain_lock=True,
+        )
+    except TransferError as exc:
+        if exc.http_status in (404, 410):
+            refreshed = fetch_manifest(request.manifest_url, hooks)
+            if artifact not in refreshed.packages:
+                raise TransferError(ErrorCode.TARGET_CHANGED, "The accepted runtime was withdrawn") from exc
+        raise
     if result.lease is not None:
         leases.callback(result.lease.release)
     return result.zip_path, artifact, result.sha256

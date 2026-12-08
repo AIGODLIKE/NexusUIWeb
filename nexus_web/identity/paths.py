@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from dataclasses import dataclass
@@ -154,7 +155,7 @@ def _safe_path_parts(value: str, *, label: str) -> tuple[str, ...]:
     return parts
 
 
-def runtime_helper_data_paths_for_scope(scope: WebDataScope) -> WebHelperDataPaths:
+def runtime_helper_data_paths_for_scope(scope: WebDataScope, *, package_path: Path | None = None) -> WebHelperDataPaths:
     """Return helper-level paths for one scoped helper launch."""
 
     helper_parts = _safe_path_parts(scope.helper_key, label="helper_key")
@@ -168,6 +169,14 @@ def runtime_helper_data_paths_for_scope(scope: WebDataScope) -> WebHelperDataPat
         process_parts = _safe_path_parts(scope.process_token, label="process_token")
         root = runtime_data_root().joinpath("processes", *process_parts, "helpers", *helper_parts)
         cef_root_dir = runtime_cache_root().joinpath("processes", *process_parts, HELPER_CEF_ROOT_DIR_NAME)
+    if package_path is not None:
+        # The selected installation directory is immutable for this package. Keep a failed
+        # candidate from upgrading a Chromium profile that the rollback process will reopen.
+        scope_bytes = os.fsencode(os.path.normcase(cef_root_dir))
+        package_bytes = os.fsencode(os.path.normcase(package_path))
+        profile = hashlib.sha256(scope_bytes + b"\0" + package_bytes).hexdigest()[:32]
+        # Chromium on Windows uses legacy path limits for some per-profile files.
+        cef_root_dir = runtime_cache_root() / "profiles" / profile
     return WebHelperDataPaths(
         root=root,
         control_dir=root / HELPER_CONTROL_DIR_NAME,
@@ -198,10 +207,12 @@ def timing_log_path_for_scope(scope: WebDataScope) -> Path:
     return runtime_helper_data_paths_for_scope(scope).timing_log_path
 
 
-def ensure_runtime_helper_data_paths_for_scope(scope: WebDataScope) -> WebHelperDataPaths:
+def ensure_runtime_helper_data_paths_for_scope(
+    scope: WebDataScope, *, package_path: Path | None = None
+) -> WebHelperDataPaths:
     """Create and return writable helper-level Web directories."""
 
-    paths = runtime_helper_data_paths_for_scope(scope)
+    paths = runtime_helper_data_paths_for_scope(scope, package_path=package_path)
     for directory in (
         paths.root,
         paths.control_dir,
