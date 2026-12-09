@@ -6,7 +6,6 @@ from .controller_contracts import JobBusyError, RuntimeServiceGateway
 from .install_orchestration import InstallOrchestrator
 from .job_manager import DownloaderJobManager
 from .job_runtime import RecoveredJob
-from .model import JobPurpose
 
 
 class DownloaderRecovery:
@@ -71,18 +70,17 @@ class DownloaderRecovery:
 
         request, state = job.request, job.last_state
         try:
-            requires_confirmation = request.confirm_start or request.purpose is JobPurpose.COMPATIBLE_UPDATE
             committed = state is not None and state.commit_started
-            if requires_confirmation and (
+            if request.requires_start_confirmation and (
                 request.job_id == confirmed_job_id
                 or (committed and self._install.confirmed_target_is_current(request, original_install=True))
             ):
                 self._jobs.complete(request.job_id)
                 self._pending = True
                 return None
-            if requires_confirmation and committed:
+            if request.requires_start_confirmation and committed:
                 self._jobs.record_install_retry(request.job_id)
-            if request.confirm_start:
+            if request.snapshots_macos_service:
                 self._services.restore_frame_broker(request.job_id)
         except (OSError, ValueError, RuntimeError) as exc:
             self._services.report_error(f"runtime installation recovery failed: {exc}")

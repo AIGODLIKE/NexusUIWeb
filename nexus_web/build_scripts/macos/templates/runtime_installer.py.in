@@ -241,7 +241,7 @@ def load_identity(app: Path) -> dict[str, object]:
     if not identity_path.is_file():
         fail(f"Mac 运行包缺少身份文件：{identity_path}")
     try:
-        payload = json.loads(identity_path.read_text(encoding="utf-8-sig"))
+        payload = json.loads(identity_path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_fields)
     except (OSError, json.JSONDecodeError) as exc:
         fail(f"Mac 运行包身份文件无法读取：{exc}")
     if not isinstance(payload, dict):
@@ -288,6 +288,49 @@ def validate_identity(app: Path) -> None:
             fail(f"Mac 运行包身份文件缺少摘要：{entry}")
         if file_sha256(app / entry) != expected_hash:
             fail(f"Mac 运行包摘要不匹配：{entry}")
+
+RELEASE_PATH = "Contents/Resources/nexus_runtime_release.json"
+
+
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            fail(f"运行组件记录含有重复字段：{key}")
+        result[key] = value
+    return result
+
+
+def verified_release(app: Path) -> tuple[int, int, int] | None:
+    hashes = load_identity(app).get("file_sha256")
+    if not isinstance(hashes, dict):
+        fail("无法核验组件身份。请核对安装包或联系维护者。")
+    path = app / RELEASE_PATH
+    digests = [digest for name, digest in hashes.items() if Path(name.replace("\\", "/")).as_posix() == RELEASE_PATH]
+    if not digests and not path.exists() and not path.is_symlink():
+        return None
+    if not path.is_file() or path.is_symlink():
+        fail("组件发行记录不是可读取的常规文件。")
+    data = path.read_bytes()
+    if digests != [hashlib.sha256(data).hexdigest()]:
+        fail("组件发行号与身份文件不符。请核对安装包或联系维护者。")
+    return parse_release(data)
+
+
+def parse_release(data: bytes) -> tuple[int, int, int]:
+    try:
+        record = json.loads(data.decode("utf-8"), object_pairs_hook=unique_fields)
+    except (OSError, ValueError, RecursionError):
+        fail("无法读取组件发行记录。请核对安装包或联系维护者。")
+    if (not isinstance(record, dict) or set(record) != {"schema_version", "version"}
+            or not is_json_int(record["schema_version"]) or record["schema_version"] != 1):
+        fail("无法识别组件发行记录。")
+    version = record["version"]
+    if not isinstance(version, str) or len(version) > 64 or not re.fullmatch(r"(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}", version):
+        fail("无法识别组件发行号。")
+    major, minor, patch = version.split(".")
+    return int(major), int(minor), int(patch)
+
 
 def directory_size_bytes(root: Path) -> int:
     total = 0
@@ -363,7 +406,7 @@ def fsync_directory(path: Path) -> None:
 def available_current_package_id(root: Path) -> str | None:
     try:
         payload = json.loads((root / "current.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, RecursionError):
         return None
     if not isinstance(payload, dict):
         return None
@@ -425,13 +468,10 @@ def validate_kept_runtime_version(root: Path, versions_dir: Path, keep_version_d
 def classify_inactive_runtime_entries(
     root: Path,
     versions_dir: Path,
-    keep_version_dir: Path,
 ) -> tuple[list[Path], list[Path]]:
     inactive_dirs: list[Path] = []
     metadata_files: list[Path] = []
     for entry in sorted(versions_dir.iterdir(), key=lambda path: path.name):
-        if entry == keep_version_dir:
-            continue
         if entry.name in IGNORABLE_VERSION_METADATA_FILES and not entry.is_symlink() and entry.is_file():
             metadata_files.append(entry)
             continue
@@ -446,11 +486,13 @@ def classify_inactive_runtime_entries(
 
 def remove_classified_runtime_entries(root: Path, inactive_dirs: list[Path], metadata_files: list[Path]) -> None:
     for metadata_file in metadata_files:
+        validate_tree_path(metadata_file, root=root)
         try:
             metadata_file.unlink()
         except OSError as exc:
             fail(f"新运行包已激活，但版本目录元数据清理失败：{metadata_file}：{exc}")
     for inactive_dir in inactive_dirs:
+        validate_tree_path(inactive_dir, root=root)
         ensure_runtime_not_in_use(root)
         try:
             shutil.rmtree(inactive_dir)
@@ -464,12 +506,25 @@ def require_single_runtime_version(versions_dir: Path, keep_version_dir: Path) -
         fail(f"新运行包已激活，但 versions 目录没有收敛为单版本：{remaining}")
 
 
-def remove_inactive_runtime_versions(root: Path, versions_dir: Path, keep_version_dir: Path) -> int:
+def remove_inactive_runtime_versions(root: Path, versions_dir: Path, keep_version_dir: Path,
+                                     previous: tuple[list[Path], list[Path]]) -> int:
     validate_kept_runtime_version(root, versions_dir, keep_version_dir)
-    inactive_dirs, metadata_files = classify_inactive_runtime_entries(root, versions_dir, keep_version_dir)
+    inactive_dirs, metadata_files = previous
     remove_classified_runtime_entries(root, inactive_dirs, metadata_files)
     require_single_runtime_version(versions_dir, keep_version_dir)
     return len(inactive_dirs)
+
+
+def check_installed_releases(root: Path, previous: list[Path], staging_app: Path) -> None:
+    candidate = verified_release(staging_app)
+    for entry in previous:
+        app = entry / APP_NAME
+        validate_tree_path(app / IDENTITY_RELATIVE_PATH, root=root)
+        validate_tree_path(app / RELEASE_PATH, root=root)
+        if app.exists():
+            installed = verified_release(app)
+            if installed is not None and (candidate is None or candidate <= installed):
+                fail("保留已装运行组件。请选择更高版本；同版本修复请参阅随包说明。")
 
 
 def install_runtime(source_app: Path) -> Path:
@@ -493,21 +548,23 @@ def install_runtime(source_app: Path) -> Path:
     tx_lock_fd = acquire_exclusive_lock(tx_lock_path, root=root)
     try:
         lock_fd = acquire_exclusive_lock(lock_path, root=root)
-        version_published = False
+        owns_staging = False
+        owns_unpublished_version = False
         try:
             ensure_runtime_not_in_use(root)
-            current_package_id = available_current_package_id(root)
-            if current_package_id is not None:
-                remove_inactive_runtime_versions(root, versions_dir, versions_dir / current_package_id)
             ensure_disk_space(root, package_bytes)
             if version_dir.exists():
                 fail(f"运行包版本目录已存在：{version_dir}")
-            if staging_path.exists():
-                shutil.rmtree(staging_path)
-            staging_path.parent.mkdir(parents=True, exist_ok=True)
+            staging_path.mkdir(parents=True)
+            owns_staging = True
             shutil.copytree(source_app, staging_app, symlinks=True)
             version_dir.parent.mkdir(parents=True, exist_ok=True)
+            validate_runtime_source(staging_app)
+            previous = classify_inactive_runtime_entries(root, versions_dir)
+            check_installed_releases(root, previous[0], staging_app)
             staging_path.rename(version_dir)
+            owns_staging = False
+            owns_unpublished_version = True
             atomic_write_json(
                 version_dir / "ready.json",
                 {
@@ -526,14 +583,14 @@ def install_runtime(source_app: Path) -> Path:
                     "written_at_unix_ms": unix_ms(),
                 },
             )
-            version_published = True
-            removed_versions = remove_inactive_runtime_versions(root, versions_dir, version_dir)
+            owns_unpublished_version = False
+            removed_versions = remove_inactive_runtime_versions(root, versions_dir, version_dir, previous)
             if removed_versions:
                 print(f"已清理旧运行包版本：{removed_versions} 个。")
         finally:
-            if not version_published:
+            if owns_unpublished_version:
                 remove_unpublished_version_dir(root, version_dir, package_id_value)
-            if staging_path.exists():
+            if owns_staging:
                 shutil.rmtree(staging_path)
             release_exclusive_lock(lock_fd)
     finally:
@@ -543,7 +600,6 @@ def install_runtime(source_app: Path) -> Path:
 
 def main() -> int:
     source_app = Path(sys.argv[1]).expanduser()
-    validate_runtime_source(source_app)
     installed_app = install_runtime(source_app)
     print(f"运行包已安装：{installed_app}")
     print(f"current.json 已更新：{runtime_root() / 'current.json'}")

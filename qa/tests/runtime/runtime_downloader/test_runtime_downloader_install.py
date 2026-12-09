@@ -176,6 +176,100 @@ def _install_repair_archive(layout: public_runtime.PublicRuntimePackageLayout, a
     return prepared.package_id
 
 
+@pytest.mark.parametrize(
+    "pointer_state,outcome",
+    [
+        ("valid", "start_failure"),
+        ("absent", "start_failure"),
+        ("invalid", "start_failure"),
+        ("invalid", "restart"),
+        ("absent", "frame_failure"),
+        ("valid", "confirmed"),
+    ],
+)
+def test_windows_blender_repair_waits_for_confirmation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, skip_codesign: None, pointer_state: str, outcome: str
+) -> None:
+    from nexus_web.runtime.availability.package import windows
+    from nexus_web.runtime_downloader.compatible_update import read_compatible_update_marker
+    from nexus_web.runtime_downloader.update_model import runtime_requirement
+
+    _layout(monkeypatch, tmp_path)
+    layout = public_install.public_runtime_layout("windows", "x64")
+    with monkeypatch.context() as old_host:
+        old_host.setattr(windows, "CURRENT_WEB_PROTOCOL", windows.CURRENT_WEB_PROTOCOL - 1)
+        archive = _repair_archive(tmp_path / "previous", layout, "0.2.20")
+        previous = _install_repair_archive(layout, archive, "0123456789abcdef")
+    path = layout.current_pointer_path
+    if pointer_state == "absent":
+        path.unlink()
+    elif pointer_state == "invalid":
+        path.write_bytes(b"\xffbroken")
+    original_pointer = path.read_bytes() if path.exists() else None
+    exe = layout.package_root(previous) / windows.WINDOWS_HELPER_EXE_NAME
+    original_exe = exe.read_bytes()
+
+    candidate = _repair_archive(tmp_path / "candidate", layout, "0.2.21")
+    launcher, services = _RecordingLauncher(), _FakeServices()
+    ctl = _controller(tmp_path, launcher, services, identity=runtime_requirement(_windows_identity()))
+    legacy_request = None
+    if outcome == "restart":
+        legacy = ctl._jobs.create(source=JobSource.LOCAL, local_zip_path=candidate)
+        legacy_request = ctl._jobs.read_request(legacy)
+    assert ctl.request_local_install(candidate) is None
+    job = ctl.active_job_id
+    assert job is not None and ctl._jobs.read_request(job).confirm_start
+    if legacy_request is not None:
+        assert ctl._jobs.read_request(job) == replace(legacy_request, confirm_start=True)
+    paths = model.job_paths_for(tmp_path / "jobs", job)
+    model.write_job_control(paths.control_path, model.JobControl(model.ControlCommand.INSTALL_ALLOWED))
+    worker.run_worker(paths.job_dir, os.getpid(), allow_network=False)
+    launcher.handle.exit_code = 0
+    assert ctl._job_snapshot(job).commit_started
+    assert public_runtime.read_current_pointer(layout).package_id != previous
+    assert read_compatible_update_marker(layout) is not None
+    if outcome == "restart":
+        ctl._install_orchestrator.release_transaction()
+        restarted = _controller(
+            tmp_path, _RecordingLauncher(), services, identity=runtime_requirement(_windows_identity())
+        )
+        restarted._install_orchestrator.recover_pending_update()
+    elif outcome == "start_failure":
+        services.start_helper_ok = False
+        assert not ctl.finalize_service_start(job)
+    else:
+        services.helper_executable = str(
+            layout.package_root(public_runtime.read_current_pointer(layout).package_id)
+            / windows.WINDOWS_HELPER_EXE_NAME
+        )
+
+        def correct_image(_platform: str, _pid: int, reported: str, expected: Path) -> bool:
+            return Path(reported) == expected
+
+        def waiting_for_frame(_job: str, _pid: int) -> bool:
+            return False
+
+        monkeypatch.setattr("nexus_web.runtime_downloader.install_orchestration._matches_process_image", correct_image)
+        monkeypatch.setattr(services, "poll_update_confirmation", waiting_for_frame)
+        assert not ctl.finalize_service_start(job)
+        assert read_compatible_update_marker(layout) is not None
+        if outcome == "confirmed":
+            monkeypatch.setattr(services, "poll_update_confirmation", _FakeServices().poll_update_confirmation)
+            assert ctl.finalize_service_start(job)
+            assert read_compatible_update_marker(layout) is None
+            assert _single_version_id(layout) != previous
+            return
+
+        def failed_frame(_job: str, _pid: int) -> bool:
+            raise RuntimeError("could not draw a frame")
+
+        monkeypatch.setattr(services, "poll_update_confirmation", failed_frame)
+        assert not ctl.finalize_service_start(job)
+    assert (path.read_bytes() if path.exists() else None) == original_pointer
+    assert _single_version_id(layout) == previous and exe.read_bytes() == original_exe
+    assert read_compatible_update_marker(layout) is None
+
+
 @pytest.mark.parametrize("platform", ["macos", "windows"])
 @pytest.mark.parametrize("candidate_version", ["0.2.20", None, "0.2.21"])
 def test_repair_keeps_shared_release_across_interface_change(
@@ -1500,6 +1594,29 @@ def test_discard_windows_update_retires_only_its_proven_empty_directory(
     assert list(other.iterdir()) == []
     assert not job.prepared.staging_path.exists() and not job.paths.job_dir.exists()
     assert job.layout.current_pointer_path.read_bytes() == pointer
+
+
+def test_windows_repair_keeps_existing_candidate_directory(windows_update: _WindowsUpdate) -> None:
+    from qa.tests.runtime._runtime_fixtures import _write_windows_runtime
+
+    job = windows_update
+    candidate = job.prepared.package_id
+    _write_windows_runtime(job.layout.package_root(candidate))
+    public_runtime.write_ready_sentinel(job.layout, candidate)
+    pointer = job.layout.current_pointer_path.read_bytes()
+    ready = job.layout.ready_path(candidate).read_bytes()
+
+    with pytest.raises(PackageError, match="already exists"):
+        run_install_stage(
+            layout=job.layout,
+            prepared=job.prepared,
+            transaction_id=job.job_id,
+            confirm_start=True,
+            hooks=_HooksRecorder().hooks(),
+        )
+    assert job.layout.ready_path(candidate).read_bytes() == ready
+    assert job.layout.current_pointer_path.read_bytes() == pointer
+    assert job.prepared.staging_path.is_dir()
 
 
 def test_windows_update_refuses_another_jobs_staging(windows_update: _WindowsUpdate) -> None:

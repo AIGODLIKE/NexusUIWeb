@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import json
 import shutil
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Final, cast
 
 from ..runtime.availability.package.cleanup_snapshot import cleanup_snapshot_count, retire_cleanup_snapshots
 from ..runtime.availability.package.file_lock import SystemFileLock
-from ..runtime.availability.package.file_operations import fsync_directory, fsync_tree
+from ..runtime.availability.package.file_operations import fsync_directory, fsync_tree, write_bytes_atomic
 from ..runtime.availability.package.install import (
     PublicRuntimeInstallHooks,
     native_layout_for_public_runtime,
@@ -21,9 +21,11 @@ from ..runtime.availability.package.install import (
 )
 from ..runtime.availability.package.install_model import (
     UPDATE_PENDING_FILENAME,
+    CompatibleUpdateMarker,
     InstallPendingMarker,
     PublicRuntimeInstallError,
     RepairPointerSnapshot,
+    WindowsRepairPointer,
     read_install_pending_marker,
     read_repair_pointer_snapshot,
     remove_install_pending_marker,
@@ -49,8 +51,6 @@ from .selection import installed_runtime_matches_target, runtime_origin_matches_
 
 _ROLLBACK_DIRNAME: Final = "rollback"
 _SCHEMA_VERSION: Final = 1
-_MARKER_KEYS: Final = frozenset({"schema_version", "transaction_id", "old_package_id", "new_package_id", "phase"})
-_PHASES: Final = frozenset({"prepared", "old_stashed", "switched", "confirmed", "rolling_back", "rolled_back"})
 
 
 class ConfirmedUpdateCleanupError(PublicRuntimeInstallError):
@@ -63,16 +63,6 @@ class CompatibleUpdateRecovery(StrEnum):
     NONE = "none"
     ROLLED_BACK = "rolled_back"
     CONFIRMED = "confirmed"
-
-
-@dataclass(frozen=True, slots=True)
-class CompatibleUpdateMarker:
-    """Minimum durable facts needed to restore either side of a switch."""
-
-    transaction_id: str
-    old_package_id: str | None
-    new_package_id: str
-    phase: str
 
 
 def compatible_update_pending(layout: PublicRuntimePackageLayout) -> bool:
@@ -95,14 +85,15 @@ def commit_compatible_update(
     package_id = validate_runtime_package_id(package_id)
     validate_runtime_install_location(layout, package_id)
     inspect_runtime_versions(layout).require_clear()
-    if allow_missing_current and layout.platform_name != "macos":
-        raise PublicRuntimeInstallError("repair rollback snapshots are supported only on macOS")
     if layout.platform_name == "windows" and (
         install_id != transaction_id or staging_path != layout.staging_path(transaction_id)
     ):
         raise PublicRuntimeInstallError("Windows update staging does not belong to this transaction")
     if compatible_update_pending(layout):
         raise PublicRuntimeInstallError("another compatible runtime update awaits startup confirmation")
+    destination = layout.version_dir(package_id)
+    if destination.exists() or destination.is_symlink():
+        raise PublicRuntimeInstallError(f"Candidate runtime directory already exists: {destination}")
     _validate_staged_candidate(layout, staging_path, hooks)
     fsync_tree(staging_path)
     marker = _prepare_rollback(layout, transaction_id, package_id, allow_missing_current)
@@ -169,7 +160,7 @@ def _old_package_for_rollback(layout: PublicRuntimePackageLayout, allow_missing_
     try:
         old_package_id = read_current_pointer(layout).package_id
     except (OSError, ValueError):
-        if not allow_missing_current or layout.platform_name != "macos":
+        if not allow_missing_current:
             raise
         old_package_id = None
     if old_package_id is not None:
@@ -190,7 +181,11 @@ def _prepare_rollback(
     if old_package_id == package_id:
         raise PublicRuntimeInstallError("compatible update package_id must differ from the current package")
     transaction_root = rollback_transaction_path(layout, transaction_id)
+    windows_pointer = None
     if layout.platform_name == "windows":
+        if allow_missing_current:
+            pointer = validate_runtime_install_tree_path(layout.current_pointer_path, root=layout.root)
+            windows_pointer = WindowsRepairPointer.capture(pointer)
         # An earlier worker may have left this job's empty directory before journaling.
         validate_rollback_contents(layout, transaction_root, old_package_id=None)
     else:
@@ -202,7 +197,7 @@ def _prepare_rollback(
         fsync_directory(transaction_root.parent)
         if allow_missing_current:
             _snapshot_repair_pointer(layout, transaction_root)
-    return CompatibleUpdateMarker(transaction_id, old_package_id, package_id, "prepared")
+    return CompatibleUpdateMarker(transaction_id, old_package_id, package_id, "prepared", windows_pointer)
 
 
 def confirm_compatible_update(
@@ -305,22 +300,7 @@ def read_compatible_update_marker(layout: PublicRuntimePackageLayout) -> Compati
     if not isinstance(raw, dict):
         raise PublicRuntimeInstallError("compatible update marker must be an object")
     payload = cast(dict[str, object], raw)
-    schema = payload.get("schema_version")
-    if frozenset(payload) != _MARKER_KEYS or type(schema) is not int or schema != _SCHEMA_VERSION:
-        raise PublicRuntimeInstallError("compatible update marker fields are invalid")
-    transaction_id = payload.get("transaction_id")
-    old_package_id = payload.get("old_package_id")
-    new_package_id = payload.get("new_package_id")
-    phase = payload.get("phase")
-    _validate_marker_identities(transaction_id, old_package_id, new_package_id, layout.platform_name)
-    if not isinstance(phase, str) or phase not in _PHASES:
-        raise PublicRuntimeInstallError("compatible update marker phase is invalid")
-    return CompatibleUpdateMarker(
-        transaction_id=validate_runtime_package_id(cast(str, transaction_id)),
-        old_package_id=None if old_package_id is None else validate_runtime_package_id(cast(str, old_package_id)),
-        new_package_id=validate_runtime_package_id(cast(str, new_package_id)),
-        phase=phase,
-    )
+    return CompatibleUpdateMarker.from_payload(payload, layout.platform_name)
 
 
 def _rollback_locked(layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker | None) -> None:
@@ -382,7 +362,7 @@ def _only_rollback_metadata_remains(
 
 def _rollback_pointer_snapshot(
     layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMarker, root: Path
-) -> RepairPointerSnapshot | None:
+) -> RepairPointerSnapshot | WindowsRepairPointer | None:
     if layout.platform_name == "windows":
         stashed = None if marker.phase == "rolled_back" else marker.old_package_id
         validate_rollback_contents(layout, root, old_package_id=stashed)
@@ -393,7 +373,7 @@ def _rollback_pointer_snapshot(
         current = None
     if _only_rollback_metadata_remains(layout, marker, current):
         return None
-    snapshot = read_repair_pointer_snapshot(
+    snapshot = marker.windows_pointer or read_repair_pointer_snapshot(
         root, platform_name=layout.platform_name, old_package_id=marker.old_package_id
     )
     if marker.phase in {"old_stashed", "switched", "rolling_back"} and current == marker.new_package_id:
@@ -426,7 +406,8 @@ def _restore_prepared_windows_update(
     if layout.platform_name != "windows" or marker.phase != "prepared":
         return False
     if marker.old_package_id is None:
-        raise PublicRuntimeInstallError("Windows update is missing its original package")
+        _clear_rollback_records(layout, marker)
+        return True
     saved = root / marker.old_package_id
     if saved.exists():
         if runtime_package_in_use(layout):
@@ -474,10 +455,14 @@ def _snapshot_repair_pointer(layout: PublicRuntimePackageLayout, root: Path) -> 
     write_json_text_atomic(root / "pointer-state.json", json.dumps({"existed": exists}), durable=True)
 
 
-def _restore_repair_pointer(layout: PublicRuntimePackageLayout, snapshot: RepairPointerSnapshot) -> None:
+def _restore_repair_pointer(
+    layout: PublicRuntimePackageLayout, snapshot: RepairPointerSnapshot | WindowsRepairPointer
+) -> None:
     from ..runtime.helper.frame_broker_service import _replace_service_file
 
-    if snapshot.saved_file is not None:
+    if isinstance(snapshot, WindowsRepairPointer) and snapshot.data is not None:
+        write_bytes_atomic(layout.current_pointer_path, snapshot.data, durable=True)
+    elif isinstance(snapshot, RepairPointerSnapshot) and snapshot.saved_file is not None:
         _replace_service_file(snapshot.saved_file, layout.current_pointer_path)
     else:
         layout.current_pointer_path.unlink(missing_ok=True)
@@ -589,6 +574,9 @@ def _write_marker(layout: PublicRuntimePackageLayout, marker: CompatibleUpdateMa
         "new_package_id": marker.new_package_id,
         "phase": marker.phase,
     }
+    if marker.windows_pointer is not None:
+        data = marker.windows_pointer.data
+        payload["windows_repair_pointer"] = data.hex() if data is not None else None
     encoded = json.dumps(payload, ensure_ascii=True, indent=2, sort_keys=True) + "\n"
     write_json_text_atomic(_marker_path(layout), encoded, durable=True)
 
@@ -623,15 +611,3 @@ __all__ = [
     "installed_runtime_matches_target",
     "runtime_origin_matches_target",
 ]
-
-
-def _validate_marker_identities(
-    transaction_id: object, old_package_id: object, new_package_id: object, platform_name: str
-) -> None:
-    if not all(isinstance(value, str) and value for value in (transaction_id, new_package_id)):
-        raise PublicRuntimeInstallError("compatible update marker identities are invalid")
-    if old_package_id is None:
-        if platform_name != "macos":
-            raise PublicRuntimeInstallError("compatible update marker identities are invalid")
-    elif not isinstance(old_package_id, str) or old_package_id == new_package_id:
-        raise PublicRuntimeInstallError("compatible update marker identities are invalid")

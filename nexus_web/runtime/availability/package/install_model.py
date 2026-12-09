@@ -15,6 +15,7 @@ from .file_operations import filesystem_path, fsync_directory
 from .public_runtime import (
     PublicRuntimePackageLayout,
     atomic_write_json,
+    parse_runtime_pointer_bytes,
     read_runtime_pointer_file,
     validate_runtime_install_id,
     validate_runtime_package_id,
@@ -76,6 +77,100 @@ class RepairPointerSnapshot:
         if self.saved_file is None:
             return not current.exists()
         return current.is_file() and current.read_bytes() == self.saved_file.read_bytes()
+
+
+_MAX_POINTER_BYTES: Final = 64 * 1024
+
+
+@dataclass(frozen=True, slots=True)
+class WindowsRepairPointer:
+    """A repair can start with an unreadable or absent current.json."""
+
+    data: bytes | None
+
+    @classmethod
+    def capture(cls, path: Path) -> WindowsRepairPointer:
+        try:
+            with path.open("rb") as stream:
+                data = stream.read(_MAX_POINTER_BYTES + 1)
+        except FileNotFoundError:
+            return cls(None)
+        if len(data) > _MAX_POINTER_BYTES:
+            raise PublicRuntimeInstallError("Original runtime pointer is too large to journal safely", path=path)
+        return cls(data)
+
+    @classmethod
+    def decode(cls, value: object, old_id: str | None) -> WindowsRepairPointer:
+        if value is None and old_id is None:
+            return cls(None)
+        if not isinstance(value, str) or len(value) > 2 * _MAX_POINTER_BYTES:
+            raise ValueError("invalid saved repair pointer")
+        data = bytes.fromhex(value)
+        if data.hex() != value:
+            raise ValueError("invalid saved repair pointer encoding")
+        if old_id is not None and parse_runtime_pointer_bytes(data).package_id != old_id:
+            raise ValueError("saved repair pointer selects a different package")
+        return cls(data)
+
+    def matches(self, current: Path) -> bool:
+        return self == self.capture(current)
+
+
+_MARKER_KEYS: Final = frozenset({"schema_version", "transaction_id", "old_package_id", "new_package_id", "phase"})
+_PHASES: Final = frozenset({"prepared", "old_stashed", "switched", "confirmed", "rolling_back", "rolled_back"})
+
+
+@dataclass(frozen=True, slots=True)
+class CompatibleUpdateMarker:
+    """Minimum durable facts needed to restore either side of a switch."""
+
+    transaction_id: str
+    old_package_id: str | None
+    new_package_id: str
+    phase: str
+    windows_pointer: WindowsRepairPointer | None = None
+
+    @classmethod
+    def from_payload(cls, payload: Mapping[str, object], platform: str) -> CompatibleUpdateMarker:
+        schema = payload.get("schema_version")
+        has_pointer = platform == "windows" and "windows_repair_pointer" in payload
+        expected_keys = _MARKER_KEYS | {"windows_repair_pointer"} if has_pointer else _MARKER_KEYS
+        if frozenset(payload) != expected_keys or type(schema) is not int or schema != 1:
+            raise PublicRuntimeInstallError("compatible update marker fields are invalid")
+        transaction_id = payload.get("transaction_id")
+        old_package_id = payload.get("old_package_id")
+        new_package_id = payload.get("new_package_id")
+        phase = payload.get("phase")
+        _validate_marker_identities(transaction_id, old_package_id, new_package_id, platform == "macos" or has_pointer)
+        try:
+            pointer = (
+                WindowsRepairPointer.decode(payload["windows_repair_pointer"], cast(str | None, old_package_id))
+                if has_pointer
+                else None
+            )
+        except (ValueError, RecursionError) as exc:
+            raise PublicRuntimeInstallError(f"Invalid Windows repair pointer: {exc}") from exc
+        if not isinstance(phase, str) or phase not in _PHASES:
+            raise PublicRuntimeInstallError("compatible update marker phase is invalid")
+        return cls(
+            transaction_id=validate_runtime_package_id(cast(str, transaction_id)),
+            old_package_id=None if old_package_id is None else validate_runtime_package_id(cast(str, old_package_id)),
+            new_package_id=validate_runtime_package_id(cast(str, new_package_id)),
+            phase=phase,
+            windows_pointer=pointer,
+        )
+
+
+def _validate_marker_identities(
+    transaction_id: object, old_package_id: object, new_package_id: object, allow_missing: bool
+) -> None:
+    if not all(isinstance(value, str) and value for value in (transaction_id, new_package_id)):
+        raise PublicRuntimeInstallError("compatible update marker identities are invalid")
+    if old_package_id is None:
+        if not allow_missing:
+            raise PublicRuntimeInstallError("compatible update marker identities are invalid")
+    elif not isinstance(old_package_id, str) or old_package_id == new_package_id:
+        raise PublicRuntimeInstallError("compatible update marker identities are invalid")
 
 
 def read_repair_pointer_snapshot(

@@ -6,9 +6,7 @@ import json
 import os
 import re
 import secrets
-import threading
 from collections.abc import Mapping
-from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,7 +24,7 @@ from ....contracts.json import (
 from ....identity.paths import user_web_runtime_root
 from ....identity.runtime import MACOS_RUNTIME_APP_NAME, PACKAGE_ID_PREFIX, PRODUCT_NAME, WINDOWS_RUNTIME_DIR_NAME
 from ....native.platforms import NativeBridgePlatform
-from .file_operations import filesystem_path, fsync_directory, replace_json_file
+from .file_operations import filesystem_path, write_bytes_atomic
 
 PUBLIC_RUNTIME_PACKAGE_SCHEMA_VERSION: Final = 1
 PUBLIC_RUNTIME_PACKAGE_CHANNEL: Final = "v1"
@@ -219,21 +217,7 @@ def ready_sentinel_payload(package_id: str, *, written_at_unix_ms: int | None = 
 def atomic_write_json(path: Path, payload: Mapping[str, JSONValue]) -> None:
     """Atomically write a small JSON object with file and directory fsync."""
 
-    parent = path.parent
-    parent.mkdir(parents=True, exist_ok=True)
-    text = _validated_json_text(payload)
-    temp_path = parent / f".{path.name}.tmp.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(4)}"
-    try:
-        with temp_path.open("w", encoding="utf-8") as handle:
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        replace_json_file(temp_path, path)
-        fsync_directory(parent)
-    except OSError:
-        with suppress(OSError):
-            temp_path.unlink()
-        raise
+    write_bytes_atomic(path, _validated_json_text(payload).encode("utf-8"), durable=True)
 
 
 def read_current_pointer(layout: PublicRuntimePackageLayout) -> RuntimePackagePointer:
@@ -248,7 +232,12 @@ def read_runtime_pointer_file(path: Path) -> RuntimePackagePointer:
     if not path.is_file():
         path.lstat()  # Preserve FileNotFoundError only for an absent entry.
         raise RuntimePackagePointerError("current.json 不是普通文件。")
-    payload = _read_json_object(path)
+    return parse_runtime_pointer_bytes(path.read_bytes())
+
+
+def parse_runtime_pointer_bytes(data: bytes) -> RuntimePackagePointer:
+    """Parse a live pointer or the exact bytes journaled before repair."""
+    payload = _pointer_json_object(data)
     schema_version = expect_int(payload, "schema_version", error=_pointer_field_error)
     if schema_version != PUBLIC_RUNTIME_PACKAGE_SCHEMA_VERSION:
         raise RuntimePackagePointerError("current.json schema_version 不受支持。")
@@ -442,9 +431,9 @@ def _validated_json_text(payload: Mapping[str, JSONValue]) -> str:
     return text
 
 
-def _read_json_object(path: Path) -> dict[str, object]:
+def _pointer_json_object(data: bytes) -> dict[str, object]:
     try:
-        parsed: object = json.loads(path.read_text(encoding="utf-8"))
+        parsed: object = json.loads(data.decode("utf-8"))
     except (ValueError, RecursionError) as exc:
         raise RuntimePackagePointerError(f"current.json 内容无效：{exc}") from exc
     if not is_object_mapping(parsed):

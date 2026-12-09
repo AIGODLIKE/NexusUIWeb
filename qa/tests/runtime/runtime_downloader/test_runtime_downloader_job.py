@@ -289,8 +289,10 @@ def test_atomic_json_write_retries_short_windows_replace_contention(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
+    from nexus_web.runtime.availability.package import file_operations
+
     path = tmp_path / "state.json"
-    real_replace = model.os.replace
+    real_replace = file_operations.os.replace
     attempts = 0
     sleeps: list[float] = []
 
@@ -301,9 +303,7 @@ def test_atomic_json_write_retries_short_windows_replace_contention(
             raise PermissionError("injected Windows sharing violation")
         real_replace(source, destination)
 
-    monkeypatch.setattr(model.os, "replace", replace_after_contention)
-    from nexus_web.runtime.availability.package import file_operations
-
+    monkeypatch.setattr(file_operations.os, "replace", replace_after_contention)
     monkeypatch.setattr(file_operations.time, "sleep", sleeps.append)
 
     model.write_json_text_atomic(path, '{"status": "ok"}\n', durable=False)

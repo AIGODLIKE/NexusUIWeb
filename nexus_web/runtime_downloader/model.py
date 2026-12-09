@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import secrets
-import threading
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -20,7 +18,7 @@ from ..contracts.json import (
     expect_str,
 )
 from ..identity.paths import runtime_data_root
-from ..runtime.availability.package.file_operations import filesystem_path, fsync_directory, replace_json_file
+from ..runtime.availability.package.file_operations import filesystem_path, write_bytes_atomic
 from ..runtime.availability.package.public_runtime import validate_runtime_install_id
 from .update_model import (
     HostRequirement,
@@ -179,6 +177,14 @@ class JobRequest:
     target: RuntimeArtifactTarget | None = None
     confirm_start: bool = False
 
+    @property
+    def requires_start_confirmation(self) -> bool:
+        return self.confirm_start or self.purpose is JobPurpose.COMPATIBLE_UPDATE
+
+    @property
+    def snapshots_macos_service(self) -> bool:
+        return self.confirm_start and self.identity.platform == "macos"
+
 
 @dataclass(frozen=True, slots=True)
 class JobControl:
@@ -307,7 +313,6 @@ def read_job_request(path: Path) -> JobRequest:
     purpose = _parse_enum(payload, "purpose", JobPurpose)
     target_raw = payload.get("target")
     confirm_start = payload.get("confirm_start", False)
-    _validate_start_confirmation(confirm_start, identity)
     if schema_version == 1:
         if purpose is not JobPurpose.REPAIR or target_raw is not None:
             raise JobFileError("request.json v1 兼容更新目标缺少运行组件发布序号，不能恢复。")
@@ -360,23 +365,7 @@ def write_job_state(path: Path, state: JobState, *, durable: bool) -> None:
 def write_json_text_atomic(path: Path, text: str, *, durable: bool) -> None:
     """Atomically replace one small JSON file; durable writes also fsync the directory."""
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = path.parent / f".{path.name}.tmp.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(4)}"
-    try:
-        with temp_path.open("w", encoding="utf-8") as handle:
-            handle.write(text)
-            handle.flush()
-            if durable:
-                os.fsync(handle.fileno())
-        replace_json_file(temp_path, path)
-        if durable:
-            fsync_directory(path.parent)
-    except OSError:
-        try:
-            temp_path.unlink()
-        except OSError:
-            pass
-        raise
+    write_bytes_atomic(path, text.encode("utf-8"), durable=durable)
 
 
 def read_job_state(path: Path) -> JobState:
@@ -453,7 +442,7 @@ def _state_json_text(state: JobState) -> str:
 
 def _validate_job_request(request: JobRequest) -> None:
     _validate_job_id_field(request.job_id, "job_id")
-    _validate_start_confirmation(request.confirm_start, request.identity)
+    _validate_start_confirmation(request)
     if isinstance(request.created_at_unix_ms, bool) or request.created_at_unix_ms < 0:
         raise _field_error("created_at_unix_ms")
     if request.supersedes_job_id is not None:
@@ -634,6 +623,9 @@ __all__ = [
 ]
 
 
-def _validate_start_confirmation(value: object, identity: HostRequirement) -> None:
-    if type(value) is not bool or (value and identity.platform != "macos"):
+def _validate_start_confirmation(request: JobRequest) -> None:
+    supported = request.identity.platform == "macos" or (
+        request.identity.platform == "windows" and request.purpose is JobPurpose.REPAIR
+    )
+    if type(request.confirm_start) is not bool or (request.confirm_start and not supported):
         raise _field_error("confirm_start")

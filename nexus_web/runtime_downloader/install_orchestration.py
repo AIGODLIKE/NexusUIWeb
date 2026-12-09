@@ -31,10 +31,6 @@ from .prepared_package import PackageError, require_original_repair_identity
 from .update_model import RuntimeCompatibilityIdentity, accepts_artifact, compatibility_identity
 
 
-def _requires_start_confirmation(request: JobRequest) -> bool:
-    return request.confirm_start or request.purpose is JobPurpose.COMPATIBLE_UPDATE
-
-
 def _matches_process_image(platform: str, pid: int, reported: str, expected: Path) -> bool:
     from ..cef.process_control import macos_process_executable
     from ..cef.windows_lifecycle import windows_process_executable
@@ -120,11 +116,11 @@ class InstallOrchestrator:
         if job_id in self._broker_stop_ledger:
             self._jobs.allow_install(job_id)
             return self._record_gate(job_id, InstallGate.ALLOWED)
-        if request.confirm_start:
+        if request.snapshots_macos_service:
             self._services.snapshot_frame_broker(job_id)
         self._broker_stop_ledger.add(job_id)
         if not self._services.stop_frame_broker():
-            if request.confirm_start:
+            if request.snapshots_macos_service:
                 self._services.restore_frame_broker(job_id)
             else:
                 self._services.activate_frame_broker()
@@ -144,7 +140,7 @@ class InstallOrchestrator:
             return self.confirmed_target_is_current(request)
         return (
             request.purpose is JobPurpose.REPAIR
-            and not request.confirm_start
+            and not request.snapshots_macos_service
             and self._services.public_runtime_available()
         )
 
@@ -232,7 +228,7 @@ class InstallOrchestrator:
                 return False
             self._record_start_failure(job_id, request)
             return False
-        if request.identity.platform == "macos" and request.confirm_start:
+        if request.snapshots_macos_service:
             # AMFI may still report its temporary code-sign clone at launch.
             # Verify the executable file on the next pump without restarting or relaxing its identity.
             self._macos_confirmation_jobs[job_id] = False
@@ -260,7 +256,7 @@ class InstallOrchestrator:
             and not self._verify_original_repair(request)
         ):
             return False
-        if request.purpose is JobPurpose.COMPATIBLE_UPDATE:
+        if self._requires_frame_confirmation(request):
             self._frame_job = job_id
             pid, _ = process
             try:
@@ -276,6 +272,13 @@ class InstallOrchestrator:
                 self._record_start_failure(job_id, request)
                 return False
         return self._finish_update(job_id, request)
+
+    def _requires_frame_confirmation(self, request: JobRequest) -> bool:
+        return request.purpose is JobPurpose.COMPATIBLE_UPDATE or (
+            request.confirm_start
+            and request.identity.platform == "windows"
+            and self._jobs.snapshot(request.job_id).commit_started
+        )
 
     def _verify_original_repair(self, request: JobRequest) -> bool:
         layout = public_runtime_layout(request.identity.platform, request.identity.arch)
@@ -306,7 +309,7 @@ class InstallOrchestrator:
         return status is TaskStatus.WAITING and stage is WorkStage.START and not worker_alive
 
     def _wait_for_macos_approval(self, job_id: str, request: JobRequest) -> bool:
-        if request.identity.platform != "macos" or not request.confirm_start:
+        if not request.snapshots_macos_service:
             return False
         layout = public_runtime_layout(request.identity.platform, request.identity.arch)
         try:
@@ -327,7 +330,7 @@ class InstallOrchestrator:
         return True
 
     def _record_start_failure(self, job_id: str, request: JobRequest) -> bool:
-        if not _requires_start_confirmation(request):
+        if not request.requires_start_confirmation:
             self._service_failures[job_id] = "runtime installed, but platform services or helper did not start"
             return False
         layout = public_runtime_layout(request.identity.platform, request.identity.arch)
@@ -363,9 +366,7 @@ class InstallOrchestrator:
             self.release_transaction()
 
     def _finish_update(self, job_id: str, request: JobRequest, *, cleanup_only: bool = False) -> bool:
-        if _requires_start_confirmation(request) and not self._confirm_update(
-            job_id, request, cleanup_only=cleanup_only
-        ):
+        if request.requires_start_confirmation and not self._confirm_update(job_id, request, cleanup_only=cleanup_only):
             return False
         self._complete_job(job_id)
         return True
@@ -462,7 +463,9 @@ class InstallOrchestrator:
         if not restored:
             return False
         self._services.invalidate_availability_cache()
-        if request.identity.platform == "macos":
+        if request.identity.platform == "macos" or (
+            request.purpose is JobPurpose.REPAIR and not self._services.public_runtime_available()
+        ):
             return True
         if not (self._services.activate_frame_broker() and self._services.start_helper()):
             self._services.report_error("Previous runtime files were restored, but its services did not start.")
@@ -561,7 +564,7 @@ class InstallOrchestrator:
 
     def _recover_interrupted_worker(self, job_id: str) -> None:
         request = self._jobs.read_request(job_id)
-        if not _requires_start_confirmation(request):
+        if not request.requires_start_confirmation:
             return
         layout = public_runtime_layout(request.identity.platform, request.identity.arch)
         try:
@@ -599,7 +602,7 @@ class InstallOrchestrator:
 
     def _restore_precommit_broker(self, job_id: str, *, committed: bool) -> None:
         if job_id in self._broker_stop_ledger and not committed:
-            if self._jobs.read_request(job_id).confirm_start:
+            if self._jobs.read_request(job_id).snapshots_macos_service:
                 self._services.restore_frame_broker(job_id)
             else:
                 self._services.activate_frame_broker()

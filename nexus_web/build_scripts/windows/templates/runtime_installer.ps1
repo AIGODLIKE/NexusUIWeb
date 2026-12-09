@@ -319,10 +319,6 @@ function Package-EntryPath([string]$Root, [string]$RelativePath) {
     return (Join-Path $Root ($RelativePath.Replace("/", [System.IO.Path]::DirectorySeparatorChar)))
 }
 
-function File-Sha256([string]$Path) {
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
-}
-
 function Validate-RuntimeSource([string]$RuntimePath) {
     if ((Split-Path -Leaf $RuntimePath) -ne $RuntimeDirName -or -not (Test-Path -LiteralPath $RuntimePath -PathType Container)) {
         Fail "Windows 运行包必须是 $RuntimeDirName：$RuntimePath"
@@ -380,6 +376,8 @@ function Validate-RuntimeSource([string]$RuntimePath) {
         }
     }
 }
+
+__RELEASE_GUARD__
 
 function Directory-SizeBytes([string]$Root) {
     $total = 0L
@@ -492,7 +490,7 @@ function Write-AtomicJson([string]$Path, [hashtable]$Payload) {
     }
 }
 
-function Remove-InactiveRuntimeVersions([string]$VersionsDir, [string]$KeepVersionDir, [string]$Root) {
+function Remove-InactiveRuntimeVersions([string]$VersionsDir, [string]$KeepVersionDir, [string]$Root, $Previous) {
     if (-not (Test-Path -LiteralPath $VersionsDir)) {
         Fail "运行包 versions 目录不存在：$VersionsDir"
     }
@@ -517,37 +515,17 @@ function Remove-InactiveRuntimeVersions([string]$VersionsDir, [string]$KeepVersi
         Fail "当前运行包版本缺少 ready 哨兵：$readyPath"
     }
 
-    $inactive = @()
-    $metadataFiles = @()
-    foreach ($entry in (Get-ChildItem -LiteralPath $VersionsDir -Force)) {
-        $candidateFull = [System.IO.Path]::GetFullPath($entry.FullName).TrimEnd([System.IO.Path]::DirectorySeparatorChar)
-        if ($candidateFull.Equals($keepFull, [System.StringComparison]::OrdinalIgnoreCase)) {
-            continue
-        }
-        if ((@(".DS_Store", "Thumbs.db", "desktop.ini") -contains $entry.Name) -and (-not $entry.PSIsContainer)) {
-            Assert-SafeRuntimePath $entry.FullName $Root
-            $metadataFiles += $entry
-            continue
-        }
-        if (-not $entry.Name.StartsWith("nexus-web-ui-runtime-windows-x64-", [System.StringComparison]::OrdinalIgnoreCase)) {
-            Fail "存在无法识别的条目，停止清理旧运行包：$($entry.FullName)"
-        }
-        if (-not $entry.PSIsContainer) {
-            Fail "旧运行包不是目录，停止清理：$($entry.FullName)"
-        }
+    foreach ($entry in $Previous.Metadata) {
         Assert-SafeRuntimePath $entry.FullName $Root
-        $inactive += $entry
-    }
-
-    foreach ($entry in $metadataFiles) {
         try {
             Remove-Item -LiteralPath $entry.FullName -Force -ErrorAction Stop
         } catch {
             Fail "新运行包已激活，但版本目录元数据清理失败：$($entry.FullName)"
         }
     }
-    foreach ($entry in $inactive) {
+    foreach ($entry in $Previous.Versions) {
         Assert-RuntimeNotInUse $Root
+        Assert-SafeRuntimePath $entry.FullName $Root
         try {
             Remove-Item -LiteralPath $entry.FullName -Recurse -Force -ErrorAction Stop
         } catch {
@@ -563,7 +541,7 @@ function Remove-InactiveRuntimeVersions([string]$VersionsDir, [string]$KeepVersi
     if (-not $remainingFull.Equals($keepFull, [System.StringComparison]::OrdinalIgnoreCase)) {
         Fail "新运行包已激活，但 versions 目录保留的不是 current.json 指向版本。"
     }
-    return $inactive.Count
+    return $Previous.Versions.Count
 }
 
 function Install-Runtime([string]$SourceDir) {
@@ -587,22 +565,26 @@ function Install-Runtime([string]$SourceDir) {
     $txLockStream = Open-ExclusiveLock $txLockPath $root
     try {
         $lockStream = Open-ExclusiveLock $lockPath $root
-        $versionPublished = $false
+        $ownsStaging = $false
+        $ownsUnpublishedVersion = $false
         try {
             Assert-RuntimeNotInUse $root
             Ensure-DiskSpace $root $packageBytes
             if (Test-Path -LiteralPath $versionDir) {
                 Fail "运行包版本目录已存在：$versionDir"
             }
-            if (Test-Path -LiteralPath $stagingPath) {
-                Remove-Item -LiteralPath $stagingPath -Recurse -Force
-            }
-            New-Item -ItemType Directory -Force -Path $stagingPath | Out-Null
+            New-Item -ItemType Directory -Force -Path $stagingDir | Out-Null
+            New-Item -ItemType Directory -Path $stagingPath -ErrorAction Stop | Out-Null
+            $ownsStaging = $true
             Copy-Item -LiteralPath $SourceDir -Destination $stagingPath -Recurse -Force
             Validate-RuntimeSource $stagingRuntime
             New-Item -ItemType Directory -Force -Path $versionsDir | Out-Null
+            $previous = Get-PreviousRuntimeEntries $versionsDir $root
+            Assert-InstalledReleases $stagingRuntime $previous.Versions $root
             try {
-                Move-Item -LiteralPath $stagingPath -Destination $versionDir
+                [IO.Directory]::Move($stagingPath, $versionDir)
+                $ownsStaging = $false
+                $ownsUnpublishedVersion = $true
                 & icacls.exe $versionRuntime /grant "*S-1-15-2-2:(OI)(CI)(RX)" | Out-Null
                 if ($LASTEXITCODE -ne 0) {
                     throw "无法准备 Windows 运行组件沙箱读取权限。"
@@ -619,19 +601,19 @@ function Install-Runtime([string]$SourceDir) {
                     "schema_version" = $SchemaVersion
                     "written_at_unix_ms" = Unix-Milliseconds
                 }
-                $versionPublished = $true
+                $ownsUnpublishedVersion = $false
             } catch {
-                if ((-not $versionPublished) -and (Test-Path -LiteralPath $versionDir)) {
+                if ($ownsUnpublishedVersion) {
                     Remove-Item -LiteralPath $versionDir -Recurse -Force
                 }
                 throw
             }
-            $removedVersions = Remove-InactiveRuntimeVersions $versionsDir $versionDir $root
+            $removedVersions = Remove-InactiveRuntimeVersions $versionsDir $versionDir $root $previous
             if ($removedVersions -gt 0) {
                 Write-Host "已清理旧运行包版本：$removedVersions 个。"
             }
         } finally {
-            if (Test-Path -LiteralPath $stagingPath) {
+            if ($ownsStaging) {
                 Remove-Item -LiteralPath $stagingPath -Recurse -Force
             }
             Close-ExclusiveLock $lockStream

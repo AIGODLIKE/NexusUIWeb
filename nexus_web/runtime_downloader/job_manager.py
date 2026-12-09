@@ -51,7 +51,7 @@ from .model import (
     write_job_state,
 )
 from .prepared_package import PackageError, PreparedRuntimePackage, read_prepared_package
-from .transactions import assert_job_unreferenced, cleanup_job_material
+from .transactions import assert_job_unreferenced, cleanup_job_material, job_has_pending_transaction
 
 
 class DownloaderJobManager:
@@ -197,6 +197,7 @@ class DownloaderJobManager:
             # Only the file-only installer may replay an orphaned handoff, under its public lock.
             if handoff_owner is None or not handoff_owner.acquire(blocking=False):
                 raise JobBusyError("The installation is waiting for its startup coordinator")
+        self._bind_start_coordinator(paths, state, file_only=handoff_owner is not None)
         write_job_control(paths.control_path, JobControl(ControlCommand.NONE))
         argv = build_worker_argv(
             python_launch=self._python_launch,
@@ -209,6 +210,20 @@ class DownloaderJobManager:
         self._accepted_states.pop(job_id, None)
         self._workers[job_id] = handle
         self._last_exit_codes.pop(job_id, None)
+
+    def _bind_start_coordinator(self, paths: JobPaths, state: JobState | None, *, file_only: bool) -> None:
+        request = self.read_request(paths.job_dir.name)
+        if file_only:
+            if request.requires_start_confirmation:
+                raise JobBusyError("The installation requires its Blender startup coordinator")
+            return
+        if request.identity.platform != "windows" or request.requires_start_confirmation:
+            return
+        if state is not None and state.commit_started:
+            return
+        if not job_has_pending_transaction(request.identity, request.job_id):
+            # An older file-only repair is now resumed in Blender. Keep the selected input and job ID.
+            write_job_request(paths.request_path, replace(request, confirm_start=True))
 
     def discard(self, job_id: str) -> None:
         """Delete one safely abandoned job and all of its in-memory facts."""

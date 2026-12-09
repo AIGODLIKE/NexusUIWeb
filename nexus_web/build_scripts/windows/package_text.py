@@ -36,7 +36,7 @@ def windows_readme_text(*, version: str, distribution: bool = False) -> str:
 授权与安装边界：
 
 - 运行包会安装到当前用户的公共 `{PRODUCT_NAME}` 目录。
-- 安装脚本使用 `staging -> versions -> current.json` 指针模型，成功后会清理旧版本。
+- 安装脚本使用 `staging -> versions -> current.json` 指针模型，成功后会清理旧版本。已装组件有发行号时，只接受更高版本。同版本修复需要 Blender 保存的原 ZIP 安装记录。通过独立脚本安装的组件，请使用更高版本或联系维护者。
 - 本项目不要求购买 Windows 代码签名证书；系统可能把新下载的文件标记为未知程序。
 - 只有在确认文件来源可信且系统允许继续时，才按系统提示手动运行。
 - 启用了严格应用控制或受单位管理的电脑可能禁止运行无签名程序，安装脚本不会绕过该限制。
@@ -58,7 +58,7 @@ def windows_readme_text(*, version: str, distribution: bool = False) -> str:
 授权与安装边界：
 
 - 运行包会安装到当前用户的公共 `{PRODUCT_NAME}` 目录。
-- 安装脚本使用 `staging -> versions -> current.json` 指针模型，成功后会清理旧版本。
+- 安装脚本使用 `staging -> versions -> current.json` 指针模型，成功后会清理旧版本。已装组件有发行号时，只接受更高版本。同版本修复需要 Blender 保存的原 ZIP 安装记录。通过独立脚本安装的组件，请使用更高版本或联系维护者。
 - 本项目不要求购买 Windows 代码签名证书；系统可能把新下载的文件标记为未知程序。
 - 只有在确认文件来源可信且系统允许继续时，才按系统提示手动运行。
 - 启用了严格应用控制或受单位管理的电脑可能禁止运行无签名程序，安装脚本不会绕过该限制。
@@ -71,6 +71,7 @@ def windows_install_bat_text() -> str:
     powershell_source = render_template(
         load_template(_TEMPLATE_ROOT, _WINDOWS_INSTALLER_POWERSHELL_TEMPLATE_NAME),
         {
+            "__RELEASE_GUARD__": load_template(_TEMPLATE_ROOT, "release_guard.ps1").rstrip(),
             "__EXPECTED_PROTOCOL__": str(CURRENT_WEB_PROTOCOL),
             "__EXPECTED_BRIDGE_ABI__": str(current_windows_bridge_abi()),
             "__EXPECTED_CEF_VERSION__": _powershell_single_quoted_text(expected_identity.cef_version),

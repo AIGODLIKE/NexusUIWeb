@@ -582,6 +582,7 @@ def test_current_bridge_artifacts_are_not_runtime_package_materials(source_tree:
         "nexus_web/build_scripts/windows/package_text.py",
         "nexus_web/build_scripts/windows/templates/runtime_installer.bat",
         "nexus_web/build_scripts/windows/templates/runtime_installer.ps1",
+        "nexus_web/build_scripts/windows/templates/release_guard.ps1",
         "nexus_web/build_scripts/_shared/template_source.py",
     ],
 )

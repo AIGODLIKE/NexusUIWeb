@@ -63,7 +63,7 @@ class DownloaderController:
     ) -> None:
         self._cache_root = storage.cache_root
         self._services = services
-        self._confirm_start = identity.platform == "macos"
+        self._platform = identity.platform
         self._jobs = DownloaderJobManager(
             jobs_root=storage.jobs_root,
             identity=identity,
@@ -242,7 +242,7 @@ class DownloaderController:
                 local_zip_path=zip_path,
                 supersedes_job_id=superseded,
                 target=target,
-                confirm_start=self._confirm_start,
+                confirm_start=self._platform == "macos" or (self._platform == "windows" and target is None),
                 before_supersede=self._install_orchestrator.abandon_job,
             )
             self._adopt_job(job_id)
@@ -486,7 +486,11 @@ class DownloaderController:
         if self._repair_source_changed(snapshot):
             self._restart_changed_update_job(job_id)
             return True
-        if self._confirm_start and snapshot.error_code is ErrorCode.INSTALL and not snapshot.worker_alive:
+        if (
+            snapshot.error_code is ErrorCode.INSTALL
+            and not snapshot.worker_alive
+            and self._jobs.read_request(job_id).confirm_start
+        ):
             self._install_orchestrator.abandon_job(job_id)
         self._start_worker(job_id, offline_recovery=not self._services.online_state().allowed)
         return True

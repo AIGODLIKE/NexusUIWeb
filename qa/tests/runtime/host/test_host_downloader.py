@@ -37,6 +37,11 @@ from qa.tests.runtime._runtime_fixtures import (
 from qa.tests.runtime.host._host_fakes import _FakeLoopBackend, _FakeLoopRuntime
 
 
+@pytest.fixture(autouse=True)
+def isolated_runtime_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setenv("NEXUS_WEB_UI_HOME", str(tmp_path / "home"))
+
+
 class _FakeBlenderEvent:
     def __init__(self, *, type: str, value: str) -> None:
         self.type = type

@@ -120,13 +120,17 @@ def _retire_empty_windows_setup(layout: PublicRuntimePackageLayout, paths: JobPa
         root.rmdir()
 
 
-def assert_job_unreferenced(identity: HostRequirement, job_id: str) -> None:
+def job_has_pending_transaction(identity: HostRequirement, job_id: str) -> bool:
     layout = public_runtime_layout(identity.platform, identity.arch)
     pending = read_install_pending_marker(layout)
     update = read_compatible_update_marker(layout)
-    if (pending is not None and pending.transaction_id == job_id) or (
+    return (pending is not None and pending.transaction_id == job_id) or (
         update is not None and update.transaction_id == job_id
-    ):
+    )
+
+
+def assert_job_unreferenced(identity: HostRequirement, job_id: str) -> None:
+    if job_has_pending_transaction(identity, job_id):
         raise DownloaderError("The runtime transaction still references this job; recovery must finish first")
 
 

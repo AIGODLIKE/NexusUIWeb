@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import secrets
+import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -39,6 +41,27 @@ def replace_json_file(temp_path: Path, path: Path) -> None:
             if os.name != "nt" or delay is None:
                 raise
             time.sleep(delay)
+
+
+def write_bytes_atomic(path: Path, data: bytes, *, durable: bool) -> None:
+    """Atomically replace a record, preserving its exact bytes across platforms."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = path.parent / f".{path.name}.tmp.{os.getpid()}.{threading.get_ident()}.{secrets.token_hex(4)}"
+    try:
+        with temp_path.open("wb") as handle:
+            handle.write(data)
+            handle.flush()
+            if durable:
+                os.fsync(handle.fileno())
+        replace_json_file(temp_path, path)
+        if durable:
+            fsync_directory(path.parent)
+    except OSError:
+        try:
+            temp_path.unlink()
+        except OSError:
+            pass
+        raise
 
 
 def fsync_tree(root: Path) -> None:

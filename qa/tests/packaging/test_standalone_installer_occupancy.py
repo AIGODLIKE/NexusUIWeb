@@ -194,6 +194,48 @@ def _build_platform_installer(tmp_path: Path) -> tuple[Path, Path, str]:
     return result.install_script_path, Path("runtime/packages/windows-x64/v1"), "nexus-web-ui-runtime-windows-x64-"
 
 
+@pytest.mark.skipif(sys.platform not in {"darwin", "win32"}, reason="Requires a native installer.")
+def test_offline_kit_checks_every_installed_release_before_switch(tmp_path: Path) -> None:
+    from nexus_web.build_scripts.macos.package_text import macos_install_command_text
+    from nexus_web.build_scripts.windows.package_text import windows_install_bat_text
+    from nexus_web.runtime.availability.package.install import public_runtime_layout
+    from nexus_web.runtime.availability.package.metadata import runtime_release_relative_path
+    from qa.tests.runtime._runtime_fixtures import _repair_archive
+
+    windows = sys.platform == "win32"
+    layout = public_runtime_layout("windows", "x64") if windows else public_runtime_layout("macos", "arm64")
+    public_home = tmp_path / "public"
+    pointer = public_home / "runtime" / "packages" / f"{layout.platform_name}-{layout.arch}" / "v1" / "current.json"
+
+    def install(label: str, version: str | None) -> subprocess.CompletedProcess[str]:
+        source = tmp_path / label
+        _repair_archive(source, layout, version)
+        script = source / ("install.bat" if windows else "install.command")
+        build_package._write_text_file(script, windows_install_bat_text() if windows else macos_install_command_text())
+        return _run_installer(script, public_home=public_home, data_dir=tmp_path / "data")
+
+    _assert_install_ok(install("first", "0.2.9"))
+    _assert_install_ok(install("upgrade", "0.2.10"))
+    versions = pointer.parent / "versions"
+    installed = versions / json.loads(pointer.read_bytes())["package_id"]
+    before = pointer.read_bytes()
+    unknown = versions / "unrecognized"
+    unknown.mkdir()
+    assert install("unknown-entry", "0.2.11").returncode != 0
+    assert pointer.read_bytes() == before and unknown.is_dir() and installed.is_dir()
+    unknown.rmdir()
+
+    pointer.write_bytes(b"unreadable")
+    for label, version in (("older", "0.2.9"), ("unnumbered", None), ("same", "0.2.10")):
+        assert install(label, version).returncode != 0
+        assert pointer.read_bytes() == b"unreadable" and list(versions.iterdir()) == [installed]
+
+    release = installed / layout.package_leaf_name / runtime_release_relative_path(layout.platform_name)
+    release.write_bytes(b"damaged")
+    assert install("damaged", "0.2.11").returncode != 0
+    assert release.read_bytes() == b"damaged" and pointer.read_bytes() == b"unreadable"
+
+
 @pytest.mark.skipif(sys.platform not in {"darwin", "win32"}, reason="Standalone installers target macOS and Windows.")
 def test_standalone_installer_protects_live_usage_lock_and_allows_retry_after_release(tmp_path: Path) -> None:
     script, rel_root, prefix = _build_platform_installer(tmp_path)
