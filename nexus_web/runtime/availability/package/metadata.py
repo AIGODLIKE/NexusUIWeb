@@ -14,8 +14,8 @@ from typing import Final, cast
 CURRENT_WEB_PROTOCOL: Final = 36
 DEBUG_RUNTIME_VERSION: Final = "debug-candidate"
 # Windows retains its independent release and package-input representation.
-RUNTIME_RELEASE_VERSION: Final = "0.2.20"
-MACOS_RUNTIME_RELEASE_VERSION: Final = "0.2.22"
+RUNTIME_RELEASE_VERSION: Final = "0.2.23"
+MACOS_RUNTIME_RELEASE_VERSION: Final = "0.2.25"
 RUNTIME_RELEASE_FILENAME: Final = "nexus_runtime_release.json"
 _RELEASE_VERSION_RE: Final = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 

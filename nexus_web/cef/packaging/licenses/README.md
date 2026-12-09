@@ -51,8 +51,7 @@ Chromium FFmpeg source with its platform configurations. Cache their exact
 tarballs in the repository's ignored `CEF/upstream/` directory before
 assembly. Use the CEF GitHub archive for the commit named in the platform
 notice and the Chromium FFmpeg Gitiles archive for the specified revision.
-The packagers verify the pinned SHA-256 for each file. An existing verified
-runtime contains the same files under its licenses directory.
+The packagers verify the pinned SHA-256 for each file. For CEF 154 also cache the exact GodwinMix build-script archive from the commit in the notice. The names and SHA-256 values of all three archives are pinned in `nexus_web/build_scripts/_shared/runtime_licenses.py`. The two declarations and the release-specific Windows records are in `godwinmix/`. Install both `GODWINMIX_CEF_NOTICE_zh.md` and `GODWINMIX_CEF_NOTICE_en.md` with the runtime. The original CEF 150 records remain available for checking older packages.
 
 The Windows packager installs `WINDOWS_PROJECT_NOTICE.txt` as
 `NEXUS_UI_WEB_NOTICE.txt`. The company download service distributes the

@@ -82,7 +82,7 @@ Runtime installation still uses the framework's fixed manifest endpoint and plat
 
 ## Runtime component installation
 
-Windows CEF 150 runtime packages use the official Chromium sandbox. Install through the existing installer so the component payload receives its required read/execute permissions; do not disable the sandbox or grant access to user configuration, scenes or credentials. This does not sandbox plugin Python code.
+Windows runtime packages use the official Chromium sandbox. Install through the existing installer so the component payload receives its required read/execute permissions; do not disable the sandbox or grant access to user configuration, scenes or credentials. This does not sandbox plugin Python code.
 
 On Windows, long ZIP inputs and package-data paths are supported without changing system policy. The current component still needs a sufficiently short executable location. If installation explicitly reports that its destination is too long, first check for an unnecessarily deep `NEXUS_WEB_UI_HOME` override. Use a shorter user-owned runtime home consistently for Blender and the installer, with all runtime users stopped, and install through an existing entry below. New installation and recovery of older tasks both reject unlaunchable locations while preserving the installed components and recovery records. Do not manually move live versions, rewrite `current.json`, change package identities, or weaken validation.
 

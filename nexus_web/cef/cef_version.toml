@@ -2,11 +2,11 @@ schema_version = 1
 status = "local_build_reference"
 
 [macos.arm64]
-cef_version = "150.0.21+ga61e9a5+chromium-150.0.7871.255"
-download_url = "https://cef-builds.spotifycdn.com/cef_binary_150.0.21+ga61e9a5+chromium-150.0.7871.255_macosarm64.tar.bz2"
-sha256 = "89fb3ee318f253d2fb82d18d9e9d5a910479de795da455cf1713e2c3b06ec398"
+cef_version = "154.0.34+g14c5a08+chromium-154.0.8037.98"
+download_url = "https://github.com/psmux/godwinmix-cef/releases/download/cef-154.0.34/cef_binary_154.0.34%2Bg14c5a08%2Bchromium-154.0.8037.98_macosarm64_minimal.tar.bz2"
+sha256 = "c81e0ad863984d5f7e48705400e39bc3af52d272c3cc3c83a72a9307e5bd3b8a"
 
 [windows.x64]
-cef_version = "150.0.22+gc1a097e+chromium-150.0.7871.256"
-download_url = "https://cef-builds.spotifycdn.com/cef_binary_150.0.22%2Bgc1a097e%2Bchromium-150.0.7871.256_windows64.tar.bz2"
-sha256 = "1dd4b114cdfb82b84909911b2ddecd09bd38bfd629c218b1b5e9cbd0cc24ced1"
+cef_version = "154.0.34+g14c5a08+chromium-154.0.8037.98"
+download_url = "https://github.com/psmux/godwinmix-cef/releases/download/cef-154.0.34/cef_binary_154.0.34%2Bg14c5a08%2Bchromium-154.0.8037.98_windows64_minimal.tar.bz2"
+sha256 = "af1f188711b4e9220c87e2a90377d5bddd70e163909070dd81f6f3bb2fc884ce"

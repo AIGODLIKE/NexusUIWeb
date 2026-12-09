@@ -16,7 +16,7 @@ verified component into the user-level runtime store and updates `current.json`:
 
 `%LOCALAPPDATA%\Nexus UI Web\runtime\packages\windows-x64\v1\versions\<package_id>\nexus_web_ui_runtime\`
 
-The Windows runtime uses the official CEF bootstrap executable, renamed to
+The Windows runtime uses the pinned GodwinMix SDK’s CEF bootstrap executable, renamed to
 `NexusWebUIRuntime.exe` without changing its content, and the project-built
 `NexusWebUIRuntime.dll`. Both use the same directory as the CEF payload. The
 Chromium sandbox is required; no unsandboxed executable is built. Installation

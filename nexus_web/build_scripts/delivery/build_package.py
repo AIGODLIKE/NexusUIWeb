@@ -486,7 +486,7 @@ def _validate_windows_runtime_source(runtime_dir: Path) -> None:
     try:
         validate_windows_runtime_legal_sources(runtime_dir / WINDOWS_RUNTIME_LICENSE_DIR, repo_root=_REPO_ROOT)
     except WindowsRuntimeComponentError as exc:
-        raise PackageBuildError(f"Windows runtime legal source validation failed: {exc}") from exc
+        raise PackageBuildError(f"Windows runtime source validation failed: {exc}") from exc
 
 
 def _read_macos_info_plist(path: Path) -> Mapping[str, object]:

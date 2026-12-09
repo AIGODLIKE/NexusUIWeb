@@ -270,7 +270,8 @@ def _write_fake_windows_runtime_dir(path: Path, *, release_version: str = WEB_VE
         else:
             entry.parent.mkdir(parents=True, exist_ok=True)
             entry.write_bytes(relative_path.encode("utf-8"))
-    _write_repository_legal_files(path / "licenses")
+    # This fixture exercises the unnumbered legacy runtime with its original licenses.
+    _write_repository_legal_files(path / "licenses", godwinmix=False)
     (path / "licenses" / PROJECT_GPL_FILENAME).write_bytes((REPO_ROOT / "COPYING").read_bytes())
     source_identity = "abc123+sha256:" + "a" * 64
     helper_sha256 = sha256_file(path / WINDOWS_HELPER_EXE_NAME)

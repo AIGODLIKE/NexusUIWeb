@@ -352,7 +352,7 @@ wheels = [
 
 [[package]]
 name = "nexus-web-ui"
-version = "0.2.9"
+version = "0.2.11"
 source = { virtual = "." }
 
 [package.dev-dependencies]

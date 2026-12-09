@@ -21,7 +21,11 @@ from nexus_web.cef.version_config import WINDOWS_CEF_PLATFORM_KEY, load_cef_buil
 from nexus_web.runtime.availability.package.file_operations import sha256_file
 from nexus_web.runtime.availability.package.metadata import RUNTIME_RELEASE_FILENAME
 from qa.tests._paths import REPO_ROOT
-from qa.tests.packaging.test_windows_runtime_package import _REPOSITORY_LEGAL_FILES, _write_runtime_zip
+from qa.tests.packaging.test_windows_runtime_package import (
+    _LEGACY_LEGAL_FILES,
+    _REPOSITORY_LEGAL_FILES,
+    _write_runtime_zip,
+)
 
 
 @pytest.mark.parametrize(
@@ -32,7 +36,7 @@ def test_gpl_only_package_uses_its_versioned_sources(tmp_path: Path, release: st
     legal = tmp_path / "runtime/licenses"
     legal.mkdir(parents=True)
     (legal.parent / RUNTIME_RELEASE_FILENAME).write_text(json.dumps({"schema_version": 1, "version": release}))
-    for path, name in (*_REPOSITORY_LEGAL_FILES, ("COPYING", PROJECT_GPL_FILENAME)):
+    for path, name in (*_LEGACY_LEGAL_FILES, ("COPYING", PROJECT_GPL_FILENAME)):
         if name == PROJECT_APACHE_FILENAME:
             continue
         content = (REPO_ROOT / path).read_bytes()
@@ -145,6 +149,29 @@ def test_windows_runtime_components_reject_missing_notice_coverage(tmp_path: Pat
         )
 
 
+def test_windows_runtime_rejects_dll_left_by_previous_sdk(tmp_path: Path) -> None:
+    cef_root, package_root, license_dir, manifest_path = _write_component_fixture(tmp_path)
+    (package_root / "libEGL.dll").write_bytes(b"previous SDK")
+    with pytest.raises(WindowsRuntimeComponentError, match="Unlisted Windows runtime DLL.*libEGL"):
+        validate_windows_runtime_components(
+            cef_root=cef_root, package_root=package_root, license_dir=license_dir, manifest_path=manifest_path
+        )
+
+
+@pytest.mark.usefixtures("runtime_source_archives")
+def test_new_runtime_rejects_source_archive_left_by_previous_sdk(tmp_path: Path) -> None:
+    from qa.tests.packaging.test_windows_runtime_package import _write_repository_legal_files
+
+    legal = tmp_path / "licenses"
+    _write_repository_legal_files(legal)
+    for name in ("LICENSE.txt", "CREDITS.html"):
+        (legal / name).write_bytes(b"upstream")
+    (tmp_path / RUNTIME_RELEASE_FILENAME).write_text(json.dumps({"schema_version": 1, "version": "0.2.23"}))
+    (legal / "ffmpeg.tar.gz").write_bytes(b"previous SDK")
+    with pytest.raises(WindowsRuntimeComponentError, match="CEF 150 source archive"):
+        validate_windows_runtime_legal_sources(legal, repo_root=REPO_ROOT)
+
+
 @pytest.mark.usefixtures("runtime_source_archives")
 @pytest.mark.parametrize("filename", [filename for _source, filename in _REPOSITORY_LEGAL_FILES])
 @pytest.mark.parametrize("boundary", ("zip", "delivery"))
@@ -174,3 +201,24 @@ def test_maintainer_reuse_rejects_stale_repository_materials(tmp_path: Path, fil
             build_package.build_windows_distribution_package(output_root=tmp_path / "out", runtime_package_root=runtime)
         assert not (tmp_path / "out").exists()
     assert archive.read_bytes() == original
+
+
+@pytest.mark.usefixtures("runtime_source_archives", "windows_component_manifest")
+@pytest.mark.parametrize("boundary", ("zip", "delivery"))
+def test_maintainer_reuse_checks_components_against_pinned_sdk(tmp_path: Path, boundary: str) -> None:
+    from nexus_web.build_scripts.delivery import build_package
+    from nexus_web.build_scripts.windows.runtime_zip import WindowsRuntimePackagingError, validate_windows_runtime_zip
+    from nexus_web.identity.runtime import WINDOWS_RUNTIME_DIR_NAME
+
+    archive = tmp_path / "runtime.zip"
+    _write_runtime_zip(archive, component_overrides={"dxil.dll": b"old-data"})
+    if boundary == "zip":
+        with pytest.raises(WindowsRuntimePackagingError, match="SHA-256 mismatch for dxil.dll"):
+            validate_windows_runtime_zip(archive)
+    else:
+        with zipfile.ZipFile(archive) as package:
+            package.extractall(tmp_path)
+        with pytest.raises(build_package.PackageBuildError, match="SHA-256 mismatch for dxil.dll"):
+            build_package.build_windows_distribution_package(
+                output_root=tmp_path / "out", runtime_package_root=tmp_path / WINDOWS_RUNTIME_DIR_NAME
+            )

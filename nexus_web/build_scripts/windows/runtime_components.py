@@ -18,12 +18,14 @@ from nexus_web.build_scripts._shared.runtime_licenses import (
     RuntimeLicensePackagingError,
     install_runtime_legal_files,
     third_party_archives,
+    uses_godwinmix_materials,
     validate_runtime_legal_files,
 )
 from nexus_web.cef.version_config import WINDOWS_CEF_PLATFORM_KEY, load_cef_build_config
 from nexus_web.runtime.availability.package.file_operations import sha256_file
 from nexus_web.runtime.availability.package.metadata import read_runtime_release, release_version_key
 from nexus_web.runtime.availability.package.windows import (
+    WINDOWS_HELPER_DLL_NAME,
     WINDOWS_RUNTIME_COMPONENTS_FILE,
     WINDOWS_RUNTIME_DXC_LICENSE_FILE,
     WINDOWS_RUNTIME_DXC_NOTICES_FILE,
@@ -31,9 +33,10 @@ from nexus_web.runtime.availability.package.windows import (
 )
 
 _WEB_ROOT: Final = Path(__file__).resolve().parents[2]
-_WINDOWS_LICENSE_SOURCE_DIR: Final = _WEB_ROOT / "cef" / "packaging" / "licenses"
-_WINDOWS_PROJECT_NOTICE: Final = _WINDOWS_LICENSE_SOURCE_DIR / "WINDOWS_PROJECT_NOTICE.txt"
-WINDOWS_COMPONENT_MANIFEST_SOURCE: Final = _WEB_ROOT / "cef" / "packaging" / "windows" / "runtime_components.json"
+_LICENSE_SOURCES: Final = Path("nexus_web/cef/packaging/licenses")
+_GODWINMIX_DIR: Final = _WEB_ROOT.parent / _LICENSE_SOURCES / "godwinmix"
+_WINDOWS_PROJECT_NOTICE: Final = "WINDOWS_PROJECT_NOTICE.txt"
+WINDOWS_COMPONENT_MANIFEST_SOURCE: Final = _GODWINMIX_DIR / WINDOWS_RUNTIME_COMPONENTS_FILE
 WINDOWS_RUNTIME_COMPONENT_PATHS: Final[tuple[str, ...]] = (
     "NexusWebUIRuntime.exe",
     "chrome_100_percent.pak",
@@ -44,8 +47,6 @@ WINDOWS_RUNTIME_COMPONENT_PATHS: Final[tuple[str, ...]] = (
     "dxil.dll",
     "icudtl.dat",
     "libcef.dll",
-    "libEGL.dll",
-    "libGLESv2.dll",
     "resources.pak",
     "v8_context_snapshot.bin",
     "vk_swiftshader.dll",
@@ -58,15 +59,13 @@ _COMPONENT_KEYS: Final = frozenset(
     {"package_path", "source_path", "size", "sha256", "version", "authenticode", "license_coverage"}
 )
 _HEX_DIGITS: Final = frozenset("0123456789abcdef")
-_WINDOWS_LEGAL_SOURCES: Final[tuple[tuple[Path, str], ...]] = (
-    (_WINDOWS_LICENSE_SOURCE_DIR / "WINDOWS_THIRD_PARTY_NOTICES.txt", WINDOWS_RUNTIME_NOTICE_FILE),
-    (_WINDOWS_LICENSE_SOURCE_DIR / "DIRECTX_SHADER_COMPILER_LICENSE.txt", WINDOWS_RUNTIME_DXC_LICENSE_FILE),
-    (
-        _WINDOWS_LICENSE_SOURCE_DIR / "DIRECTX_SHADER_COMPILER_THIRD_PARTY_NOTICES.txt",
-        WINDOWS_RUNTIME_DXC_NOTICES_FILE,
-    ),
-    (WINDOWS_COMPONENT_MANIFEST_SOURCE, WINDOWS_RUNTIME_COMPONENTS_FILE),
-)
+
+
+def _windows_legal_sources(directory: Path, manifest: Path) -> tuple[tuple[Path, str], ...]:
+    names = (WINDOWS_RUNTIME_NOTICE_FILE, WINDOWS_RUNTIME_DXC_LICENSE_FILE, WINDOWS_RUNTIME_DXC_NOTICES_FILE)
+    return (*((directory / name, name) for name in names), (manifest, WINDOWS_RUNTIME_COMPONENTS_FILE))
+
+
 WINDOWS_RUNTIME_LEGAL_FILENAMES: Final[tuple[str, ...]] = (
     *COMMON_LEGAL_FILENAMES,
     WINDOWS_RUNTIME_NOTICE_FILE,
@@ -134,13 +133,13 @@ def install_windows_runtime_legal_files(*, cef_root: Path, license_dir: Path) ->
     try:
         install_runtime_legal_files(
             repo_root=_WEB_ROOT.parent,
-            project_notice=_WINDOWS_PROJECT_NOTICE,
+            project_notice=_GODWINMIX_DIR / _WINDOWS_PROJECT_NOTICE,
             cef_root=cef_root,
             license_dir=license_dir,
         )
     except RuntimeLicensePackagingError as exc:
         raise WindowsRuntimeComponentError(str(exc)) from exc
-    for source, destination_name in _WINDOWS_LEGAL_SOURCES:
+    for source, destination_name in _windows_legal_sources(_GODWINMIX_DIR, WINDOWS_COMPONENT_MANIFEST_SOURCE):
         if not source.is_file() or source.stat().st_size == 0:
             raise WindowsRuntimeComponentError(f"Windows runtime legal source is missing or empty: {source}")
         shutil.copy2(source, license_dir / destination_name)
@@ -151,7 +150,15 @@ def validate_windows_runtime_legal_sources(license_dir: Path, *, repo_root: Path
     release = read_runtime_release(license_dir.parent, "windows")
     version = release_version_key(release) if release is not None else (0, 0, 0)
     uses_apache_license = version >= (0, 2, 13)
-    notice = repo_root / _WINDOWS_PROJECT_NOTICE.relative_to(_WEB_ROOT.parent)
+    godwinmix = uses_godwinmix_materials("windows", release)
+    base = repo_root / _LICENSE_SOURCES
+    if godwinmix:
+        directory = base / "godwinmix"
+        manifest = directory / WINDOWS_RUNTIME_COMPONENTS_FILE
+    else:
+        directory = base
+        manifest = base.parent / "windows/runtime_components.json"
+    notice = directory / _WINDOWS_PROJECT_NOTICE
     gpl = repo_root / "COPYING"
     historical_layout = not uses_apache_license and not gpl.exists()
     if historical_layout:
@@ -168,23 +175,26 @@ def validate_windows_runtime_legal_sources(license_dir: Path, *, repo_root: Path
         _require_historical_notice(license_dir, PROJECT_NOTICE_FILENAME, _HISTORICAL_PROJECT_NOTICES[version])
     try:
         if version >= (0, 2, 15):
-            third_party_archives(license_dir, "windows")
+            third_party_archives(license_dir, "windows", godwinmix=godwinmix)
         validate_runtime_legal_files(
             license_dir,
             cef_root=cef_root,
             apache_repo_root=repo_root if uses_apache_license else None,
             project_notice=selected_notice,
             project_licenses=licenses,
+            godwinmix_notice_dir=notice.parent if godwinmix else None,
         )
     except RuntimeLicensePackagingError as exc:
         raise WindowsRuntimeComponentError(str(exc)) from exc
     if not uses_apache_license:
         _compare_windows_legal_sources(license_dir, ((gpl, PROJECT_GPL_FILENAME),))
-    _validate_platform_notices(license_dir, repo_root, version)
+    _validate_distribution_materials(license_dir, directory, manifest, version, godwinmix=godwinmix)
 
 
-def _validate_platform_notices(license_dir: Path, repo_root: Path, version: tuple[int, int, int]) -> None:
-    sources = tuple((repo_root / source.relative_to(_WEB_ROOT.parent), name) for source, name in _WINDOWS_LEGAL_SOURCES)
+def _validate_distribution_materials(
+    license_dir: Path, directory: Path, manifest: Path, version: tuple[int, int, int], *, godwinmix: bool
+) -> None:
+    sources = _windows_legal_sources(directory, manifest)
     original_notice = _matches_notice(license_dir / WINDOWS_RUNTIME_NOTICE_FILE, {_HISTORICAL_WINDOWS_NOTICE})
     if version in _HISTORICAL_PROJECT_NOTICES and not original_notice:
         raise WindowsRuntimeComponentError(
@@ -193,6 +203,10 @@ def _validate_platform_notices(license_dir: Path, repo_root: Path, version: tupl
     if version < (0, 2, 15) and original_notice:
         sources = tuple((path, name) for path, name in sources if name != WINDOWS_RUNTIME_NOTICE_FILE)
     _compare_windows_legal_sources(license_dir, sources)
+    if godwinmix:
+        validate_windows_runtime_components(
+            package_root=license_dir.parent, license_dir=license_dir, manifest_path=manifest, cef_root=None
+        )
 
 
 def _compare_windows_legal_sources(license_dir: Path, sources: tuple[tuple[Path, str], ...]) -> None:
@@ -288,15 +302,11 @@ def _validate_notice_coverage(record: _ComponentRecord, license_dir: Path) -> No
             )
 
 
-def _validate_component_files(record: _ComponentRecord, cef_root: Path, package_root: Path) -> None:
-    for role, path in (
-        ("CEF source", cef_root / record.source_path),
-        ("runtime package", package_root / record.package_path),
-    ):
-        if not path.is_file() or path.stat().st_size != record.size:
-            raise WindowsRuntimeComponentError(f"{role} size mismatch for {record.package_path_text}: {path}")
-        if sha256_file(path) != record.sha256:
-            raise WindowsRuntimeComponentError(f"{role} SHA-256 mismatch for {record.package_path_text}: {path}")
+def _validate_component_file(record: _ComponentRecord, path: Path, role: str) -> None:
+    if not path.is_file() or path.stat().st_size != record.size:
+        raise WindowsRuntimeComponentError(f"{role} size mismatch for {record.package_path_text}: {path}")
+    if sha256_file(path) != record.sha256:
+        raise WindowsRuntimeComponentError(f"{role} SHA-256 mismatch for {record.package_path_text}: {path}")
 
 
 def _validate_component_file_set(seen_paths: set[str]) -> None:
@@ -309,9 +319,16 @@ def _validate_component_file_set(seen_paths: set[str]) -> None:
     raise WindowsRuntimeComponentError(f"Windows runtime component manifest file set mismatch: {detail}")
 
 
+def _validate_runtime_dlls(package_root: Path) -> None:
+    allowed = {name.casefold() for name in (*WINDOWS_RUNTIME_COMPONENT_PATHS, WINDOWS_HELPER_DLL_NAME)}
+    for path in package_root.iterdir():
+        if path.suffix.lower() == ".dll" and path.name.casefold() not in allowed:
+            raise WindowsRuntimeComponentError(f"Unlisted Windows runtime DLL in the package: {path.name}")
+
+
 def validate_windows_runtime_components(
     *,
-    cef_root: Path,
+    cef_root: Path | None,
     package_root: Path,
     license_dir: Path,
     manifest_path: Path = WINDOWS_COMPONENT_MANIFEST_SOURCE,
@@ -320,6 +337,7 @@ def validate_windows_runtime_components(
 
     manifest = _load_manifest(manifest_path)
     _validate_distribution(manifest)
+    _validate_runtime_dlls(package_root)
     seen_paths: set[str] = set()
     for index, raw_component in enumerate(_expect_component_list(manifest)):
         record = _parse_component(raw_component, index)
@@ -327,7 +345,9 @@ def validate_windows_runtime_components(
             raise WindowsRuntimeComponentError(f"Duplicate Windows runtime component: {record.package_path_text}")
         seen_paths.add(record.package_path_text)
         _validate_notice_coverage(record, license_dir)
-        _validate_component_files(record, cef_root, package_root)
+        if cef_root is not None:
+            _validate_component_file(record, cef_root / record.source_path, "CEF source")
+        _validate_component_file(record, package_root / record.package_path, "runtime package")
     _validate_component_file_set(seen_paths)
 
 

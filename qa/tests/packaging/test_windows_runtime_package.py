@@ -52,10 +52,10 @@ from nexus_web.runtime.availability.package.windows_build_proof import (
     windows_build_id,
 )
 
-pytestmark = pytest.mark.usefixtures("runtime_source_archives")
+pytestmark = pytest.mark.usefixtures("runtime_source_archives", "windows_component_manifest")
 
 _IDENTITY_FIXTURE_RELEASE_VERSION = "9.9.9"
-_REPOSITORY_LEGAL_FILES = (
+_LEGACY_LEGAL_FILES = (
     ("nexus_web/LICENSE", PROJECT_APACHE_FILENAME),
     ("nexus_web/cef/packaging/licenses/WINDOWS_PROJECT_NOTICE.txt", PROJECT_NOTICE_FILENAME),
     ("nexus_web/cef/packaging/licenses/WINDOWS_THIRD_PARTY_NOTICES.txt", WINDOWS_RUNTIME_NOTICE_FILE),
@@ -66,15 +66,31 @@ _REPOSITORY_LEGAL_FILES = (
     ),
     ("nexus_web/cef/packaging/windows/runtime_components.json", WINDOWS_RUNTIME_COMPONENTS_FILE),
 )
+_GODWINMIX_LICENSE_DIR = "nexus_web/cef/packaging/licenses/godwinmix"
+_REPOSITORY_LEGAL_FILES = (
+    ("nexus_web/LICENSE", PROJECT_APACHE_FILENAME),
+    (f"{_GODWINMIX_LICENSE_DIR}/WINDOWS_PROJECT_NOTICE.txt", PROJECT_NOTICE_FILENAME),
+    *(
+        (f"{_GODWINMIX_LICENSE_DIR}/{name}", name)
+        for name in (
+            WINDOWS_RUNTIME_NOTICE_FILE,
+            WINDOWS_RUNTIME_DXC_LICENSE_FILE,
+            WINDOWS_RUNTIME_DXC_NOTICES_FILE,
+            WINDOWS_RUNTIME_COMPONENTS_FILE,
+            "GODWINMIX_CEF_NOTICE_zh.md",
+            "GODWINMIX_CEF_NOTICE_en.md",
+        )
+    ),
+)
 
 
-def _write_repository_legal_files(license_dir: Path) -> None:
+def _write_repository_legal_files(license_dir: Path, *, godwinmix: bool = True) -> None:
     license_dir.mkdir(parents=True, exist_ok=True)
     from nexus_web.build_scripts._shared import runtime_licenses
 
-    for archive in runtime_licenses.third_party_archives(REPO_ROOT / "CEF/upstream", "windows"):
+    for archive in runtime_licenses.third_party_archives(REPO_ROOT / "CEF/upstream", "windows", godwinmix=godwinmix):
         (license_dir / archive.name).write_bytes(archive.read_bytes())
-    for source, filename in _REPOSITORY_LEGAL_FILES:
+    for source, filename in _REPOSITORY_LEGAL_FILES if godwinmix else _LEGACY_LEGAL_FILES:
         (license_dir / filename).write_bytes((REPO_ROOT / source).read_bytes())
 
 
@@ -169,6 +185,7 @@ def _write_runtime_zip(
     include_project_notice: bool = True,
     project_notice_content: bytes | None = None,
     legal_overrides: dict[str, bytes] | None = None,
+    component_overrides: dict[str, bytes] | None = None,
     framework_version: str = WEB_VERSION_TEXT,
 ) -> None:
     if prefix is None:
@@ -177,6 +194,8 @@ def _write_runtime_zip(
     with tempfile.TemporaryDirectory() as temp_dir:
         package_root = Path(temp_dir) / WINDOWS_RUNTIME_DIR_NAME
         _write_required_windows_runtime_files(package_root)
+        for filename, content in (component_overrides or {}).items():
+            (package_root / filename).write_bytes(content)
         _write_build_proof(package_root, framework_version=framework_version)
         write_runtime_release(package_root, "windows")
         _write_repository_legal_files(package_root / "licenses")
@@ -376,6 +395,8 @@ def test_windows_runtime_metadata_sync_writes_identity_and_licenses(
     _write_required_windows_runtime_files(helper_dir)
     original_proof = (helper_dir / WINDOWS_BUILD_PROOF_FILENAME).read_bytes()
     (helper_dir / "licenses" / PROJECT_GPL_FILENAME).write_bytes((REPO_ROOT / "COPYING").read_bytes())
+    old_archive = helper_dir / "licenses" / "ffmpeg.tar.gz"
+    old_archive.write_bytes(old_archive.name.encode())
     monkeypatch.setattr(package_runtime, "_release_version_text", lambda: framework_release)
     (helper_dir / "licenses" / "LICENSE.txt").write_text("stale license", encoding="utf-8")
     (helper_dir / "licenses" / "CREDITS.html").write_text("stale credits", encoding="utf-8")
@@ -395,24 +416,9 @@ def test_windows_runtime_metadata_sync_writes_identity_and_licenses(
     assert (helper_dir / "licenses" / "LICENSE.txt").read_text(encoding="utf-8") == "cef license"
     assert (helper_dir / "licenses" / "CREDITS.html").read_text(encoding="utf-8") == "cef credits"
     assert not (helper_dir / "licenses" / PROJECT_GPL_FILENAME).exists()
-    assert (helper_dir / "licenses" / PROJECT_APACHE_FILENAME).read_bytes() == (
-        REPO_ROOT / "nexus_web/LICENSE"
-    ).read_bytes()
-    assert (helper_dir / "licenses" / PROJECT_NOTICE_FILENAME).read_bytes() == (
-        Path("nexus_web/cef/packaging/licenses/WINDOWS_PROJECT_NOTICE.txt").read_bytes()
-    )
-    expected_windows_legal_sources = {
-        WINDOWS_RUNTIME_NOTICE_FILE: "WINDOWS_THIRD_PARTY_NOTICES.txt",
-        WINDOWS_RUNTIME_DXC_LICENSE_FILE: "DIRECTX_SHADER_COMPILER_LICENSE.txt",
-        WINDOWS_RUNTIME_DXC_NOTICES_FILE: "DIRECTX_SHADER_COMPILER_THIRD_PARTY_NOTICES.txt",
-    }
-    for destination_name, source_name in expected_windows_legal_sources.items():
-        assert (helper_dir / "licenses" / destination_name).read_bytes() == (
-            Path("nexus_web/cef/packaging/licenses", source_name).read_bytes()
-        )
-    assert (helper_dir / "licenses" / WINDOWS_RUNTIME_COMPONENTS_FILE).read_bytes() == (
-        Path("nexus_web/cef/packaging/windows/runtime_components.json").read_bytes()
-    )
+    assert not old_archive.exists()
+    for source, filename in _REPOSITORY_LEGAL_FILES:
+        assert (helper_dir / "licenses" / filename).read_bytes() == (REPO_ROOT / source).read_bytes()
     identity = load_windows_runtime_identity(result.identity_path)
     validate_windows_runtime_package(helper_dir, identity, verify_hashes=True)
     assert identity.nexus_web_ui_version == "0.2.0"

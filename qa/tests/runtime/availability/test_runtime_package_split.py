@@ -93,6 +93,26 @@ def test_macos_runtime_identity_and_explicit_hash_check(tmp_path: Path) -> None:
         macos_package.validate_macos_runtime_package(app, identity, verify_hashes=True)
 
 
+@pytest.mark.parametrize("major", (150, 154, 999))
+@pytest.mark.parametrize("field", ("required_entries", "file_sha256"))
+def test_macos_identity_resource_coverage_depends_on_known_sdk_layout(tmp_path: Path, major: int, field: str) -> None:
+    app = tmp_path / macos_package.MACOS_RUNTIME_APP_BUNDLE_NAME
+    _write_macos_runtime_app(app)
+    payload = json.loads(macos_package.macos_runtime_identity_path(app).read_bytes())
+    payload["cef_version"] = f"{major}.0+chromium-{major}.0"
+    payload["chromium_version"] = f"{major}.0"
+    resource = next(path for path in payload["required_entries"] if path.endswith("/resources.pak"))
+    if field == "required_entries":
+        payload[field].remove(resource)
+    else:
+        del payload[field][resource]
+    if major in (150, 154):
+        with pytest.raises(macos_package.MacOSRuntimeIdentityError, match="missing.*resources.pak"):
+            macos_package.parse_macos_runtime_identity_payload(payload)
+    else:
+        macos_package.parse_macos_runtime_identity_payload(payload)
+
+
 def test_macos_runtime_icon_validation_requires_declared_readable_resource(tmp_path: Path) -> None:
     app = tmp_path / macos_package.MACOS_RUNTIME_APP_BUNDLE_NAME
     _write_macos_runtime_app(app)

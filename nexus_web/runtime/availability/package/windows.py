@@ -63,8 +63,6 @@ WINDOWS_RUNTIME_REQUIRED_ENTRIES: Final[tuple[str, ...]] = (
     "d3dcompiler_47.dll",
     "dxcompiler.dll",
     "dxil.dll",
-    "libEGL.dll",
-    "libGLESv2.dll",
     "vk_swiftshader.dll",
     "vk_swiftshader_icd.json",
     "vulkan-1.dll",
@@ -75,6 +73,7 @@ WINDOWS_RUNTIME_REQUIRED_ENTRIES: Final[tuple[str, ...]] = (
     f"{WINDOWS_RUNTIME_LICENSE_DIR}/{WINDOWS_RUNTIME_DXC_LICENSE_FILE}",
     f"{WINDOWS_RUNTIME_LICENSE_DIR}/{WINDOWS_RUNTIME_DXC_NOTICES_FILE}",
 )
+_CEF_150_REQUIRED_ENTRIES: Final = (*WINDOWS_RUNTIME_REQUIRED_ENTRIES, "libEGL.dll", "libGLESv2.dll")
 # These binaries are covered by explicit digest checks and identity validation.
 # Runtime discovery disables payload hashing; maintenance uses deep validation.
 WINDOWS_RUNTIME_HASH_CHECK_ENTRIES: Final = WINDOWS_RUNTIME_START_ENTRIES
@@ -187,7 +186,9 @@ def create_windows_runtime_identity_payload(
         "kind": WINDOWS_RUNTIME_KIND,
         "nexus_web_ui_version": nexus_web_ui_version,
         "platform": WINDOWS_RUNTIME_PLATFORM,
-        "required_entries": list(WINDOWS_RUNTIME_REQUIRED_ENTRIES),
+        "required_entries": list(
+            _CEF_150_REQUIRED_ENTRIES if expected.cef_version.startswith("150.") else WINDOWS_RUNTIME_REQUIRED_ENTRIES
+        ),
         "schema_version": WINDOWS_RUNTIME_SCHEMA_VERSION,
         "status": _READY_STATUS,
         "web_protocol": expected.web_protocol,
@@ -271,9 +272,11 @@ def _require_identity_match(matches: bool, code: str, message: str) -> None:
 
 
 def _validate_identity_coverage(identity: WindowsRuntimeIdentity) -> None:
-    minimum = (
-        WINDOWS_RUNTIME_REQUIRED_ENTRIES if identity.cef_version.startswith("150.") else WINDOWS_RUNTIME_START_ENTRIES
-    )
+    minimum = WINDOWS_RUNTIME_START_ENTRIES
+    if identity.cef_version.startswith("150."):
+        minimum = _CEF_150_REQUIRED_ENTRIES
+    elif identity.cef_version.startswith("154."):
+        minimum = WINDOWS_RUNTIME_REQUIRED_ENTRIES
     missing_entries = tuple(required for required in minimum if required not in identity.required_entries)
     if missing_entries:
         raise WindowsRuntimeIdentityError(

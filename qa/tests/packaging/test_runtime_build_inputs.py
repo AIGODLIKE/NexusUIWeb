@@ -53,6 +53,26 @@ def test_public_file_lists_invalidate_only_their_platform_checks(tmp_path: Path)
     assert mac == runtime_inputs.freeze_runtime_inputs(tmp_path, "macos").digests()
 
 
+def test_godwinmix_notices_are_in_the_platform_package_inputs() -> None:
+    from qa.tests.packaging.test_windows_runtime_package import _GODWINMIX_LICENSE_DIR, _REPOSITORY_LEGAL_FILES
+
+    windows = {path for path, _ in _REPOSITORY_LEGAL_FILES if path.startswith(_GODWINMIX_LICENSE_DIR + "/")}
+    macos = {
+        f"{_GODWINMIX_LICENSE_DIR}/{name}"
+        for name in ("NEXUS_UI_WEB_NOTICE.txt", "GODWINMIX_CEF_NOTICE_en.md", "GODWINMIX_CEF_NOTICE_zh.md")
+    }
+    expected_by_platform: dict[runtime_inputs.RuntimePlatform, set[str]] = {"macos": macos, "windows": windows}
+    for platform, expected in expected_by_platform.items():
+        records = runtime_inputs.freeze_runtime_inputs(_REPO_ROOT, platform)
+        assert {path for path, _ in records.package if "/cef/packaging/" in path} == expected
+        legacy = {"nexus_web/cef/packaging/licenses/NEXUS_UI_WEB_NOTICE.txt"}
+        if platform == "windows":
+            from qa.tests.packaging.test_windows_runtime_package import _LEGACY_LEGAL_FILES
+
+            legacy.update(path for path, _ in _LEGACY_LEGAL_FILES if "/cef/packaging/" in path)
+        assert {path for path, _ in records.verification if "/cef/packaging/" in path} == legacy
+
+
 def test_verification_digest_survives_checkout_line_ending_preferences(tmp_path: Path) -> None:
     from qa.tests.packaging.test_provider_build import _git
 
@@ -218,7 +238,8 @@ def _write_build_proof(
         ("nexus_web/runtime/preload_resources/interaction/native_select.js.in", "framework"),
         ("nexus_web/runtime/preload_resources/webui_interaction.generated.js", "framework"),
         (_METADATA, "native"),
-        ("nexus_web/cef/packaging/licenses/NEXUS_UI_WEB_NOTICE.txt", "package"),
+        ("nexus_web/cef/packaging/licenses/godwinmix/GODWINMIX_CEF_NOTICE_en.md", "package"),
+        ("nexus_web/cef/packaging/licenses/NEXUS_UI_WEB_NOTICE.txt", "verification"),
         (_BUILD + "windows/helper_smoke.py", "verification"),
         ("nexus_web/runtime/availability/package/windows.py", "verification"),
         ("nexus_web/runtime_downloader/prepared_package.py", "verification"),
@@ -361,7 +382,7 @@ def test_old_native_selection_proof_requires_a_real_rebuild(source_tree: Path) -
     assert load_windows_build_proof(proof_path, helper_path=source_tree / "helper.exe") == proof
 
 
-@pytest.mark.usefixtures("runtime_source_archives")
+@pytest.mark.usefixtures("runtime_source_archives", "windows_component_manifest")
 @pytest.mark.parametrize("boundary", ("package", "zip"))
 def test_windows_packaging_boundaries_reject_stale_target_native_outputs(
     source_tree: Path, monkeypatch: pytest.MonkeyPatch, boundary: str
@@ -536,7 +557,7 @@ def test_source_archive_uses_same_native_inputs_but_broken_git_is_not_an_archive
         ("nexus_web/native/include/nexus_web_bridge.h", True, False, False),
         ("nexus_web/build_scripts/generators/native_contracts.py", False, False, False),
         ("nexus_web/cef/helper_src/common/runtime/example.cc", False, True, False),
-        ("nexus_web/cef/packaging/licenses/NEXUS_UI_WEB_NOTICE.txt", False, False, True),
+        ("nexus_web/cef/packaging/licenses/godwinmix/GODWINMIX_CEF_NOTICE_en.md", False, False, True),
         ("nexus_web/native/src/common/new_dependency.h", True, True, False),
     ],
 )

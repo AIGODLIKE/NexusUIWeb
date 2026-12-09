@@ -13,13 +13,21 @@ from typing import cast
 import pytest
 
 from nexus_web.build_scripts._shared.runtime_licenses import (
+    COMMON_LEGAL_FILENAMES,
+    GODWINMIX_NOTICES,
+    PROJECT_APACHE_FILENAME,
     RUNTIME_LEGAL_FILENAMES,
     RUNTIME_LICENSE_DIR_NAME,
+    archive_records,
 )
 from nexus_web.build_scripts.macos import build_helper, package_runtime
 from nexus_web.identity.runtime import MACOS_RUNTIME_APP_NAME
 from nexus_web.runtime.availability.package import macos as macos_package
-from nexus_web.runtime.availability.package.metadata import CURRENT_WEB_PROTOCOL, write_runtime_release
+from nexus_web.runtime.availability.package.metadata import (
+    CURRENT_WEB_PROTOCOL,
+    runtime_release_relative_path,
+    write_runtime_release,
+)
 from qa.tests.runtime._runtime_fixtures import _write_macos_app, _zip_tree
 
 
@@ -29,6 +37,8 @@ def _write_structural_zip(
     extra_members: tuple[str, ...] = (),
     missing_member: str | None = None,
     empty_legal: str | None = None,
+    legal_names: tuple[str, ...] = RUNTIME_LEGAL_FILENAMES,
+    release: str | None = None,
 ) -> None:
     prefix = f"{MACOS_RUNTIME_APP_NAME}/"
     identity_relative = macos_package.macos_runtime_identity_path(Path(MACOS_RUNTIME_APP_NAME)).relative_to(
@@ -39,10 +49,15 @@ def _write_structural_zip(
         prefix + identity_relative.as_posix(),
         *(
             prefix + Path("Contents", "Resources", RUNTIME_LICENSE_DIR_NAME, filename).as_posix()
-            for filename in RUNTIME_LEGAL_FILENAMES
+            for filename in legal_names
         ),
     }
     with zipfile.ZipFile(zip_path, "w") as archive:
+        if release is not None:
+            archive.writestr(
+                prefix + runtime_release_relative_path("macos").as_posix(),
+                json.dumps({"schema_version": 1, "version": release}),
+            )
         for name in sorted(names):
             if name == missing_member:
                 continue
@@ -82,6 +97,25 @@ def test_macos_runtime_zip_structure_rejects_appledouble_and_incomplete_legal_fi
         package_runtime.validate_macos_runtime_zip_structure(missing_legal)
     with pytest.raises(package_runtime.MacOSRuntimePackagingError, match="empty legal file"):
         package_runtime.validate_macos_runtime_zip_structure(empty_legal)
+
+
+@pytest.mark.parametrize(("release", "godwinmix"), [("0.2.24", False), ("0.2.25", True)])
+def test_macos_zip_requires_its_own_notices_and_source_archives(tmp_path: Path, release: str, godwinmix: bool) -> None:
+    materials = tuple(name for name, _ in archive_records("macos", godwinmix=godwinmix))
+    if godwinmix:
+        materials += GODWINMIX_NOTICES
+    legal_names = (PROJECT_APACHE_FILENAME, *COMMON_LEGAL_FILENAMES, *materials)
+    archive = tmp_path / "runtime.zip"
+    _write_structural_zip(archive, release=release, legal_names=legal_names)
+    package_runtime.validate_macos_runtime_zip_structure(archive)
+    for name in materials:
+        member = f"{MACOS_RUNTIME_APP_NAME}/Contents/Resources/licenses/{name}"
+        _write_structural_zip(archive, release=release, legal_names=legal_names, missing_member=member)
+        with pytest.raises(package_runtime.MacOSRuntimePackagingError, match="missing a required file"):
+            package_runtime.validate_macos_runtime_zip_structure(archive)
+        _write_structural_zip(archive, release=release, legal_names=legal_names, empty_legal=member)
+        with pytest.raises(package_runtime.MacOSRuntimePackagingError, match="empty legal file"):
+            package_runtime.validate_macos_runtime_zip_structure(archive)
 
 
 def test_macos_runtime_zip_creation_always_disables_resource_forks(

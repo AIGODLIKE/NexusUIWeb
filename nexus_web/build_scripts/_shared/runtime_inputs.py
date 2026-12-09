@@ -27,6 +27,20 @@ INPUT_SCHEMA_VERSION = 1
 _WEB = "nexus_web/"
 _BUILD = _WEB + "build_scripts/"
 _HELPER = _WEB + "cef/helper_src/"
+_LICENSES = _WEB + "cef/packaging/licenses/"
+_GODWINMIX = _LICENSES + "godwinmix/"
+_WINDOWS_NOTICE_NAMES = (
+    "WINDOWS_PROJECT_NOTICE.txt",
+    "WINDOWS_THIRD_PARTY_NOTICES.txt",
+    "DIRECTX_SHADER_COMPILER_LICENSE.txt",
+    "DIRECTX_SHADER_COMPILER_THIRD_PARTY_NOTICES.txt",
+)
+_WINDOWS_PACKAGE_NOTICES = frozenset(
+    _GODWINMIX + name for name in (*_WINDOWS_NOTICE_NAMES, "WINDOWS_RUNTIME_COMPONENTS.json")
+)
+_WINDOWS_LEGACY_NOTICES = frozenset(
+    {_WEB + "cef/packaging/windows/runtime_components.json", *(_LICENSES + name for name in _WINDOWS_NOTICE_NAMES)}
+)
 _NATIVE = _WEB + "native/"
 _RESOLVER = _NATIVE + "symbols/blender_pdb_resolver/zig/"
 _RESOLVER_FILES = frozenset(
@@ -77,7 +91,8 @@ _PACKAGE_FILES = frozenset(
         "COPYING",
         _WEB + "LICENSE",
         _WEB + "identity/runtime.py",
-        _WEB + "cef/packaging/licenses/NEXUS_UI_WEB_NOTICE.txt",
+        _GODWINMIX + "GODWINMIX_CEF_NOTICE_zh.md",
+        _GODWINMIX + "GODWINMIX_CEF_NOTICE_en.md",
         _BUILD + "_shared/runtime_licenses.py",
     }
 )
@@ -98,6 +113,7 @@ _PRIVATE_CHECKS = tuple(
 _VERIFICATION_FILES = frozenset(
     {
         *_PRIVATE_CHECKS,
+        _LICENSES + "NEXUS_UI_WEB_NOTICE.txt",
         _BUILD + "generators/embedded_sources.py",
         _BUILD + "generators/native_contracts.py",
         _BUILD + "generators/helper_protocols.py",
@@ -329,6 +345,8 @@ def _runtime_platform_input(platform: RuntimePlatform, path: str) -> bool:
 
 def _is_package_input(platform: RuntimePlatform, path: str) -> bool:
     platform_build = _BUILD + platform + "/"
+    if path == _GODWINMIX + "NEXUS_UI_WEB_NOTICE.txt":
+        return platform == "macos"
     if platform == "macos" and path in {platform_build + "signing.py", platform_build + "runtime_candidate.py"}:
         return True
     if platform == "macos" and path in _MACOS_MATERIALS:
@@ -337,12 +355,7 @@ def _is_package_input(platform: RuntimePlatform, path: str) -> bool:
         return True
     if path in {platform_build + name for name in _PACKAGE_DRIVERS}:
         return True
-    return platform == "windows" and (
-        path in _RESOLVER_LICENSES
-        or path == _WEB + "cef/packaging/windows/runtime_components.json"
-        or path.startswith(_WEB + "cef/packaging/licenses/")
-        and path.endswith(".txt")
-    )
+    return platform == "windows" and (path in _RESOLVER_LICENSES or path in _WINDOWS_PACKAGE_NOTICES)
 
 
 def _is_verification_input(platform: RuntimePlatform, path: str) -> bool:
@@ -358,6 +371,7 @@ def _is_verification_input(platform: RuntimePlatform, path: str) -> bool:
         or platform == "windows"
         and path
         in {
+            *_WINDOWS_LEGACY_NOTICES,
             _BUILD + "_shared/template_source.py",
             "qa/fixtures/windows_frame_token_claim_race.cpp",
             "qa/fixtures/windows_vk_state.cpp",
@@ -503,6 +517,16 @@ def package_inputs_match(recorded: str, current: str) -> bool:
         (
             "7eda21788b65ed8526a2101b7f55f7a1b98dfeecb4e2640bf626403e79183964",
             "0f2e230d10436fe06dc16b8f49942e4c2f8b97cc9ce12e72ec3e1d0e91d418fa",
+        ),
+        # The first CEF 154 receipts predate tracking the GodwinMix text files.
+        # These verified originals match the current SDK materials and exclude legacy inputs.
+        (
+            "684d38f0618970ef879f6644d0c9753ec6aa63be222d6af2e614e74ff774537a",
+            "9d83dd76cca80e227212d7f738a3e3c198282876268f2f4c7ff98963b3da1713",
+        ),
+        (
+            "b5487787d0182fa949d58246294a5b039d8c011e48c34e234898befaf89d4f95",
+            "7847f46aa393474170da00eb761ccf56b7886d03d10a0dd5fdeef2c290c2396c",
         ),
     }
 

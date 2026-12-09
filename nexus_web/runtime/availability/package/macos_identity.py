@@ -335,10 +335,9 @@ def _validate_identity_semantics(
     for actual, expected, code, message in semantic_checks:
         if actual != expected:
             raise MacOSRuntimeIdentityError(code, f"macOS runtime identity {message}")
-    minimum = MACOS_RUNTIME_REQUIRED_ENTRIES if identity.cef_version.startswith("150.") else MACOS_RUNTIME_START_ENTRIES
-    minimum_hashes = (
-        MACOS_RUNTIME_HASH_CHECK_ENTRIES if identity.cef_version.startswith("150.") else ("/".join(MACOS_INFO_PLIST),)
-    )
+    known_layout = identity.cef_version.startswith(("150.", "154."))
+    minimum = MACOS_RUNTIME_REQUIRED_ENTRIES if known_layout else MACOS_RUNTIME_START_ENTRIES
+    minimum_hashes = MACOS_RUNTIME_HASH_CHECK_ENTRIES if known_layout else ("/".join(MACOS_INFO_PLIST),)
     missing_entries = tuple(required for required in minimum if required not in identity.required_entries)
     if missing_entries:
         raise MacOSRuntimeIdentityError(

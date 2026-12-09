@@ -22,7 +22,10 @@ _ensure_repo_root_on_path = cast(Callable[[], Path], _repo_root_module.ensure_re
 _REPO_ROOT = cast(Path, _repo_root_module.REPO_ROOT)
 _ensure_repo_root_on_path()
 
-from nexus_web.build_scripts._shared.runtime_licenses import PROJECT_GPL_FILENAME  # noqa: E402
+from nexus_web.build_scripts._shared.runtime_licenses import (  # noqa: E402
+    RuntimeLicensePackagingError,
+    remove_superseded_legal_files,
+)
 from nexus_web.build_scripts.generators.release_version import (  # noqa: E402
     ReleaseVersionError,
     assert_release_version_current,
@@ -276,11 +279,10 @@ def _sync_runtime_metadata_to_helper_dir(helper_dir: Path, package_root: Path) -
     license_src = package_root / WINDOWS_RUNTIME_LICENSE_DIR
     license_dst = helper_dir / WINDOWS_RUNTIME_LICENSE_DIR
     license_dst.mkdir(parents=True, exist_ok=True)
-    old_license = license_dst / PROJECT_GPL_FILENAME
-    if old_license.exists() or old_license.is_symlink():
-        if old_license.is_symlink() or old_license.read_bytes() != (_REPO_ROOT / "COPYING").read_bytes():
-            raise WindowsRuntimePackagingError(f"Unexpected existing project license: {old_license}")
-        old_license.unlink()
+    try:
+        remove_superseded_legal_files(license_dst, repo_root=_REPO_ROOT, apache_only=True)
+    except RuntimeLicensePackagingError as exc:
+        raise WindowsRuntimePackagingError(str(exc)) from exc
     for path in license_src.iterdir():
         if path.is_file():
             shutil.copy2(path, license_dst / path.name)

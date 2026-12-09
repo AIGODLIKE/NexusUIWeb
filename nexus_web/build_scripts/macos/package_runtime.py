@@ -29,12 +29,15 @@ _ensure_repo_root_on_path()
 
 from nexus_web.build_scripts._shared.runtime_licenses import (  # noqa: E402
     COMMON_LEGAL_FILENAMES,
+    GODWINMIX_NOTICES,
     PROJECT_APACHE_FILENAME,
     PROJECT_GPL_FILENAME,
     PROJECT_NOTICE_FILENAME,
     RUNTIME_LICENSE_DIR_NAME,
     RuntimeLicensePackagingError,
+    archive_records,
     third_party_archives,
+    uses_godwinmix_materials,
     validate_runtime_legal_files,
 )
 from nexus_web.build_scripts.generators.release_version import (  # noqa: E402
@@ -175,11 +178,17 @@ def _project_licenses(release: str | None) -> tuple[str, ...]:
     return (PROJECT_APACHE_FILENAME,)
 
 
+def _requires_source_archives(release: str | None) -> bool:
+    return release is not None and release_version_key(release) >= (0, 2, 17)
+
+
 def _validate_app_legal_files(app: Path) -> None:
     release = read_runtime_release(app, "macos")
     licenses = _project_licenses(release)
     directory = app / _MACOS_LICENSE_DIR
-    notice = _REPO_ROOT / "nexus_web/cef/packaging/licenses" / PROJECT_NOTICE_FILENAME
+    godwinmix = uses_godwinmix_materials("macos", release)
+    source = _REPO_ROOT / "nexus_web/cef/packaging/licenses"
+    notice = (source / "godwinmix" if godwinmix else source) / PROJECT_NOTICE_FILENAME
     validate_runtime_legal_files(
         directory,
         apache_repo_root=_REPO_ROOT if PROJECT_APACHE_FILENAME in licenses else None,
@@ -187,9 +196,10 @@ def _validate_app_legal_files(app: Path) -> None:
         if licenses == (PROJECT_APACHE_FILENAME,) and release not in _HISTORICAL_NOTICES
         else None,
         project_licenses=licenses,
+        godwinmix_notice_dir=notice.parent if godwinmix else None,
     )
-    if release is not None and release_version_key(release) >= (0, 2, 17):
-        third_party_archives(directory, "macos")
+    if _requires_source_archives(release):
+        third_party_archives(directory, "macos", godwinmix=godwinmix)
     if (
         release in _HISTORICAL_NOTICES
         and sha256_file(directory / PROJECT_NOTICE_FILENAME) != _HISTORICAL_NOTICES[release]
@@ -288,6 +298,11 @@ def validate_macos_runtime_zip_structure(zip_path: Path) -> None:
     prefix = f"{MACOS_RUNTIME_APP_NAME}/"
     licenses = _project_licenses(release)
     legal_names = (*licenses, *COMMON_LEGAL_FILENAMES)
+    godwinmix = uses_godwinmix_materials("macos", release)
+    if godwinmix:
+        legal_names += GODWINMIX_NOTICES
+    if _requires_source_archives(release):
+        legal_names += tuple(name for name, _ in archive_records("macos", godwinmix=godwinmix))
     if (
         PROJECT_GPL_FILENAME not in licenses
         and prefix + (_MACOS_LICENSE_DIR / PROJECT_GPL_FILENAME).as_posix() in files

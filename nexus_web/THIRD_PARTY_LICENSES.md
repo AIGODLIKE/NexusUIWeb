@@ -5,10 +5,7 @@ The ACGGIT-owned framework code is covered by the adjacent `LICENSE` and
 
 ## CEF and Chromium runtime
 
-Nexus Web pins CEF and Chromium separately for each runtime platform:
-
-- macOS arm64: CEF `150.0.21+ga61e9a5+chromium-150.0.7871.255` and Chromium `150.0.7871.255`;
-- Windows x64: CEF `150.0.22+gc1a097e+chromium-150.0.7871.256` and Chromium `150.0.7871.256`.
+Mac arm64 and Windows x64 use [GodwinMix CEF 154.0.34](https://github.com/psmux/godwinmix-cef/releases/tag/cef-154.0.34), based on CEF `154.0.34+g14c5a08` and Chromium `154.0.8037.98`. Each platform uses the minimal SDK pinned for its architecture.
 
 The large local CEF SDK, downloads, caches, and build outputs are not repository source.
 
@@ -21,7 +18,7 @@ Every separately distributed runtime package must include:
 
 Starting with macOS 0.2.17 and Windows 0.2.15, the licenses directory also
 contains the matching Chromium FFmpeg sources and the CEF build driver and
-patches. The platform notice identifies the upstream revisions.
+patches. Mac 0.2.25 and Windows 0.2.23 add the matching GodwinMix build scripts and the Chinese and English GodwinMix notices. The platform notice identifies the upstream revisions.
 
 Windows x64 runtime packages additionally include the audited component
 manifest, Windows-specific third-party notice, and DirectX Shader Compiler

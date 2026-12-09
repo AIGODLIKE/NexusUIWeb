@@ -129,9 +129,9 @@ For trusted virtual-local pages using the runtime component matched to the embed
 `webui.resource.url(ref, {mode: "media"})` and assign its URL directly to a video
 element. Only authorized `video/*` media reads are accepted. Do not fetch the
 media URL into a full buffer. Reserve `/.nexus-web/media/` within the page root.
-Both platforms retain official CEF binaries. Codec support is independent of
-range support and must be tested with the actual runtime. The tested Mac package
-plays WebM but rejects the H.264 MP4 sample as unsupported.
+Media URLs serve the original bytes. The installed runtime determines which
+codecs can play. The macOS and Windows runtimes using GodwinMix CEF 154 support
+H.264 video and AAC audio.
 
 Tokens are reused before expiry. On expired-URL read failure, the business owner
 combines renewal/republishing for one page and asset version, then shares the new

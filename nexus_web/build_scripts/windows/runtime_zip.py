@@ -222,7 +222,7 @@ def validate_windows_runtime_zip(
                 extracted_root / WINDOWS_RUNTIME_LICENSE_DIR, repo_root=REPO_ROOT, cef_root=cef_root
             )
         except WindowsRuntimeComponentError as exc:
-            raise WindowsRuntimePackagingError(f"Windows 运行包 ZIP 法律材料与所选来源不一致：{exc}") from exc
+            raise WindowsRuntimePackagingError(f"Windows 运行包 ZIP 与所选来源不一致：{exc}") from exc
         if source_identity is not None and extracted_identity != source_identity:
             raise WindowsRuntimePackagingError("Windows 运行包 ZIP 身份在打包过程中发生变化。")
         if prepared.zip_sha256 != sha256_file(zip_path):

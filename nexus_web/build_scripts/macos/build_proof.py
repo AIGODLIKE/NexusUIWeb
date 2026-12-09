@@ -6,6 +6,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from nexus_web.build_scripts._shared.runtime_inputs import input_digest, package_inputs_match
+from nexus_web.build_scripts._shared.runtime_licenses import (
+    RUNTIME_LICENSE_DIR_NAME,
+    RuntimeLicensePackagingError,
+    validate_cef_legal_files,
+)
 from nexus_web.build_scripts.macos.build_inputs import (
     MacOSBuildInputs,
     freeze_macos_build_inputs,
@@ -139,7 +144,13 @@ def validate_macos_proof_source(app: Path, *, repo_root: Path, cef_root: Path | 
     identity = load_macos_runtime_identity(macos_runtime_identity_path(app))
     proof = validate_macos_build_proofs(app, identity)
     package = load_package_build_proof(app)
-    validate_macos_proof_inputs(proof, package, repo_root=repo_root, cef_root=cef_root)
+    validate_macos_proof_inputs(
+        proof,
+        package,
+        repo_root=repo_root,
+        cef_root=cef_root,
+        packaged_licenses=app / "Contents/Resources" / RUNTIME_LICENSE_DIR_NAME,
+    )
 
 
 def validate_macos_proof_inputs(
@@ -148,6 +159,7 @@ def validate_macos_proof_inputs(
     *,
     repo_root: Path,
     cef_root: Path | None = None,
+    packaged_licenses: Path | None = None,
 ) -> None:
     cef_root = repo_root / "CEF/Mac/cef_macos_arm64" if cef_root is None else cef_root
     toolchain = selected_macos_toolchain()
@@ -159,3 +171,8 @@ def validate_macos_proof_inputs(
         raise MacOSBuildProofError(
             "macOS package materials changed; reassemble and sign a new candidate without rebasing its native proof."
         )
+    if packaged_licenses is not None:
+        try:
+            validate_cef_legal_files(packaged_licenses, cef_root)
+        except RuntimeLicensePackagingError as exc:
+            raise MacOSBuildProofError(str(exc)) from exc

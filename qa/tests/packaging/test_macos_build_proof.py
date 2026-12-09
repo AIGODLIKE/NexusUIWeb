@@ -153,6 +153,20 @@ def test_material_and_verifier_changes_have_different_reuse_requirements(
         with pytest.raises(proof.MacOSBuildProofError, match="materials changed"):
             build_proof.validate_macos_proof_inputs(native, changed, repo_root=tmp_path)
 
+    cef_root = tmp_path / "sdk"
+    cef_root.mkdir()
+    licenses = app / "Contents/Resources/licenses"
+    licenses.mkdir(exist_ok=True)
+    for name in ("LICENSE.txt", "CREDITS.html"):
+        (cef_root / name).write_bytes(name.encode())
+        (licenses / name).write_bytes(name.encode())
+    build_proof.validate_macos_proof_source(app, repo_root=tmp_path, cef_root=cef_root)
+    for name in ("LICENSE.txt", "CREDITS.html"):
+        (licenses / name).write_bytes(b"previous SDK material")
+        with pytest.raises(proof.MacOSBuildProofError, match=name):
+            build_proof.validate_macos_proof_source(app, repo_root=tmp_path, cef_root=cef_root)
+        (licenses / name).write_bytes((cef_root / name).read_bytes())
+
 
 def test_proof_json_rejects_duplicate_keys_and_unsafe_artifact_paths(tmp_path: Path) -> None:
     with pytest.raises(proof.MacOSBuildProofError, match="duplicate"):

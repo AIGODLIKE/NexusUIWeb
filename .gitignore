@@ -205,6 +205,11 @@ Thumbs.db
 !/nexus_web/cef/packaging/licenses/WINDOWS_THIRD_PARTY_NOTICES.txt
 !/nexus_web/cef/packaging/licenses/DIRECTX_SHADER_COMPILER_LICENSE.txt
 !/nexus_web/cef/packaging/licenses/DIRECTX_SHADER_COMPILER_THIRD_PARTY_NOTICES.txt
+!/nexus_web/cef/packaging/licenses/godwinmix/NEXUS_UI_WEB_NOTICE.txt
+!/nexus_web/cef/packaging/licenses/godwinmix/WINDOWS_PROJECT_NOTICE.txt
+!/nexus_web/cef/packaging/licenses/godwinmix/WINDOWS_THIRD_PARTY_NOTICES.txt
+!/nexus_web/cef/packaging/licenses/godwinmix/DIRECTX_SHADER_COMPILER_LICENSE.txt
+!/nexus_web/cef/packaging/licenses/godwinmix/DIRECTX_SHADER_COMPILER_THIRD_PARTY_NOTICES.txt
 
 # Blender assets and attribution for the website preview
 !/website/assets/blender-icons/*.svg

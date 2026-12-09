@@ -13,8 +13,7 @@ Use the CEF binary SDK version and SHA-256 recorded in
 [`cef_version.toml`](../../cef_version.toml). Keep the extracted SDK and build
 outputs outside the tracked source files. The build requires the repository
 Python environment (`.venv`), CMake, Ninja, and a C++20-capable macOS toolchain.
-The pinned CEF 150 SDK requires macOS 15.6 or newer with Xcode 26 or newer
-for building; Nexus UI Web retains its macOS 13 deployment minimum.
+The pinned GodwinMix CEF 154 SDK was built into the Nexus helper using Xcode 27.2 and the macOS 27.2 SDK. Nexus UI Web targets macOS 13.
 From the repository root, build the Release configuration used for packaging:
 
 ```sh
