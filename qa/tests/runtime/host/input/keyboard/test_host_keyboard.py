@@ -232,6 +232,25 @@ def test_dispatch_web_host_keyboard_forwards_focused_basic_edit_keys(
     assert no_focus_result.consumed is False
 
 
+@pytest.mark.parametrize("alias", ["META", "OSKEY"])
+@pytest.mark.parametrize(("key", "ctrl", "mask"), [("K", False, 8), ("C", True, 10), ("V", False, 8)])
+def test_system_key_alias_survives_press_and_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, alias: str, key: str, ctrl: bool, mask: int
+) -> None:
+    registry, runtime, state = _focused_keyboard_window(tmp_path)
+    ledger = WebHostKeyboardLedger()
+    monkeypatch.setattr("nexus_web.backend.current_clipboard_file_paths", lambda: ())
+    for pressed in (True, False):
+        event = _key_event(key, is_key_press=pressed, ctrl=ctrl, unicode=key.lower() if pressed else "")
+        event.modifiers = iter(("CTRL", alias) if ctrl else (alias,))
+        result = dispatch_web_host_keyboard_event(event, registry=registry, runtime=runtime, state=state, ledger=ledger)
+        assert result.command is not None and result.command.modifiers == mask
+    assert [command.kind for _, command in runtime.keyboard_commands] == [
+        WebKeyboardInputKind.KEY_DOWN,
+        WebKeyboardInputKind.KEY_UP,
+    ]
+
+
 def test_dispatch_web_host_keyboard_letter_press_sends_key_event_then_text(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -740,16 +759,16 @@ def test_dispatch_web_host_keyboard_routes_press_and_release_for_expanded_key_se
     assert ledger.pressed_keys.get("session-keyboard-ledger") is None
 
 
+@pytest.mark.parametrize("key", ["NONE", "İ"])
 def test_dispatch_web_host_keyboard_unmapped_key_passes_through_without_touching_ledger(
     tmp_path: Path,
+    key: str,
 ) -> None:
     registry, runtime, state = _focused_keyboard_window(tmp_path)
     ledger = WebHostKeyboardLedger()
 
-    # NONE and vsync-class events carry no mappable key name on either
-    # channel; they must be dropped rather than crash the key-name lookup.
     result = dispatch_web_host_keyboard_event(
-        _key_event("NONE"), registry=registry, runtime=runtime, state=state, ledger=ledger
+        _key_event(key), registry=registry, runtime=runtime, state=state, ledger=ledger
     )
 
     assert result.passed_through is True

@@ -8,16 +8,14 @@ from enum import StrEnum
 from ....contracts.availability import WebHelperProcessInfo, WebHelperStatus
 from ....contracts.errors import WebSessionError, ignore_exception
 from ....contracts.session import WebSessionInfo
-from ....contracts.types import WebInputEvent, WebKeyModifier, web_key_modifier_present
+from ....contracts.types import WebInputEvent
 from ....runtime.input.keyboard import (
     WebKeyboardCommand,
     WebKeyboardInputKind,
     build_keyboard_key_command,
     build_keyboard_text_command,
-    key_name_for_event,
-    lowercase_single_alpha_key_name,
-    web_keyboard_modifiers_for_event,
 )
+from ....runtime.input.protocol import WEB_POINTER_MODIFIER_CTRL, WEB_POINTER_MODIFIER_META
 from ..._port_helpers import active_session_by_id, no_helper_result
 from ...window.registry import WebWindowRecord, WebWindowRegistry, get_web_window_registry
 from ..pointer import WebHostPointerState, get_web_host_pointer_state
@@ -118,10 +116,11 @@ def dispatch_web_host_keyboard_event(
     if focus is None:
         return WebHostKeyboardDispatchResult()
     record, session = focus
-    paste_result = _dispatch_external_file_paste_if_needed(event, record=record, session=session)
+    key_command = build_keyboard_key_command(event)
+    paste_result = _dispatch_external_file_paste_if_needed(event, key_command, record=record, session=session)
     if paste_result is not None:
         return paste_result
-    route = _route_for_event(event, session_id=session.session_id, ledger=active_ledger)
+    route = _route_for_event(event, key_command, session_id=session.session_id, ledger=active_ledger)
     if route.disposition == _KeyboardRouteDisposition.PASS_THROUGH:
         return WebHostKeyboardDispatchResult(focused_record=record, session=session)
     if route.disposition == _KeyboardRouteDisposition.CONSUME:
@@ -204,6 +203,7 @@ def _apply_ledger_transition(ledger: WebHostKeyboardLedger, *, session_id: str, 
 
 def _route_for_event(
     event: WebInputEvent,
+    key_command: WebKeyboardCommand | None,
     *,
     session_id: str,
     ledger: WebHostKeyboardLedger,
@@ -216,9 +216,9 @@ def _route_for_event(
 
         space_owned = get_web_host_ime_binding().consume_space_key(pressed=event.is_key_press)
     if event.is_key_press:
-        return _route_key_press(event, session_id=session_id, ledger=ledger, space_owned=space_owned)
+        return _route_key_press(event, key_command, session_id=session_id, ledger=ledger, space_owned=space_owned)
     if event.raw_value == "RELEASE":
-        return _route_key_release(event, session_id=session_id, ledger=ledger)
+        return _route_key_release(key_command, session_id=session_id, ledger=ledger)
     return _PASS_THROUGH_ROUTE
 
 
@@ -235,12 +235,14 @@ def _route_textinput(event: WebInputEvent) -> _KeyboardRouteDecision:
 
 def _route_key_press(
     event: WebInputEvent,
+    key_command: WebKeyboardCommand | None,
     *,
     session_id: str,
     ledger: WebHostKeyboardLedger,
     space_owned: bool | None,
 ) -> _KeyboardRouteDecision:
-    text_command = build_keyboard_text_command(event)
+    has_meta = key_command is not None and bool(key_command.modifiers & WEB_POINTER_MODIFIER_META)
+    text_command = None if has_meta else build_keyboard_text_command(event)
     blocked = _ime_blocks_raw_text_input() if space_owned is None else space_owned
     if event.key == "SPACE" and space_owned is not None:
         # Repeats retain the first host press's ownership, including after a
@@ -256,15 +258,13 @@ def _route_key_press(
         # Backspace to edit a candidate, Ctrl+C) must keep working -- they
         # never reach this branch since they never produce a text command
         # and are not SPACE.
-        key_name = key_name_for_event(event)
-        if key_name is None:
+        if key_command is None:
             return _CONSUME_ROUTE
-        transition = _KeyboardSuppressionTransition(key_name=key_name, held=True)
+        transition = _KeyboardSuppressionTransition(key_name=key_command.payload, held=True)
         return _KeyboardRouteDecision(
             _KeyboardRouteDisposition.CONSUME,
             suppression_transition=transition,
         )
-    key_command = build_keyboard_key_command(event)
     commands = tuple(command for command in (key_command, text_command) if command is not None)
     if not commands:
         return _PASS_THROUGH_ROUTE
@@ -272,7 +272,7 @@ def _route_key_press(
 
 
 def _route_key_release(
-    event: WebInputEvent,
+    key_command: WebKeyboardCommand | None,
     *,
     session_id: str,
     ledger: WebHostKeyboardLedger,
@@ -280,14 +280,11 @@ def _route_key_release(
     # Never gated on the current IME state: releases settle the ownership
     # established by their matching presses, regardless of whether the IME
     # is still composing now.
-    key_name = key_name_for_event(event)
-    if key_name is None:
+    if key_command is None:
         return _PASS_THROUGH_ROUTE
+    key_name = key_command.payload
     if keyboard_ledger_has_key(ledger, session_id=session_id, key_name=key_name):
-        command = WebKeyboardCommand(
-            kind=WebKeyboardInputKind.KEY_UP, payload=key_name, modifiers=web_keyboard_modifiers_for_event(event)
-        )
-        return _KeyboardRouteDecision(_KeyboardRouteDisposition.FORWARD, (command,))
+        return _KeyboardRouteDecision(_KeyboardRouteDisposition.FORWARD, (key_command,))
     if keyboard_ledger_has_suppressed_key(ledger, session_id=session_id, key_name=key_name):
         transition = _KeyboardSuppressionTransition(key_name=key_name, held=False)
         return _KeyboardRouteDecision(
@@ -376,11 +373,22 @@ def _ime_blocks_raw_text_input() -> bool:
 
 def _dispatch_external_file_paste_if_needed(
     event: WebInputEvent,
+    key_command: WebKeyboardCommand | None,
     *,
     record: WebWindowRecord,
     session: WebSessionInfo,
 ) -> WebHostKeyboardDispatchResult | None:
-    if not _is_file_paste_shortcut(event):
+    if (
+        key_command is None
+        or key_command.kind != WebKeyboardInputKind.KEY_DOWN
+        or key_command.payload != "v"
+        or event.has_alt
+        or event.has_shift
+        or not (
+            event.has_primary_shortcut_modifier
+            or key_command.modifiers & (WEB_POINTER_MODIFIER_CTRL | WEB_POINTER_MODIFIER_META)
+        )
+    ):
         return None
     clipboard_content_detected = False
     try:
@@ -433,22 +441,6 @@ def _consumed_paste_result(record: WebWindowRecord, session: WebSessionInfo) -> 
         helper_result=_NO_HELPER_RESULT,
         consumed=True,
         passed_through=False,
-    )
-
-
-def _is_file_paste_shortcut(event: WebInputEvent) -> bool:
-    if not event.is_key_press or event.has_alt or event.has_shift:
-        return False
-    key_name = lowercase_single_alpha_key_name(event)
-    return key_name == "v" and _has_primary_shortcut_modifier(event)
-
-
-def _has_primary_shortcut_modifier(event: WebInputEvent) -> bool:
-    return (
-        event.has_primary_shortcut_modifier
-        or event.has_ctrl
-        or web_key_modifier_present(event.modifiers, WebKeyModifier.META)
-        or web_key_modifier_present(event.modifiers, WebKeyModifier.OSKEY)
     )
 
 

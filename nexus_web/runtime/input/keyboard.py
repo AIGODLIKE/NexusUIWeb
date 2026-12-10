@@ -106,7 +106,7 @@ _NAMED_KEY_NAMES: Final[dict[str, str]] = {
 _HELPER_SUPPLIED_CHAR_KEYS: Final[frozenset[str]] = frozenset({"space", "enter", "numpad_enter"})
 
 # the standard cut/copy/paste/select-all/undo/redo keys that browsers and
-# native editors share; used to decide when Ctrl should be re-mapped to Cmd on macOS.
+# native editors share; only these participate in the Ctrl-to-Meta mapping.
 BROWSER_EDITOR_SHORTCUT_KEYS: Final[frozenset[str]] = frozenset({"a", "c", "v", "x", "y", "z"})
 
 
@@ -175,16 +175,14 @@ def build_keyboard_text_command(event: WebInputEvent) -> WebKeyboardCommand | No
     enter) are excluded here so the page never sees the character twice.
     """
 
-    text = _textinput_payload_for_event(event)
-    if text:
-        return WebKeyboardCommand(kind=WebKeyboardInputKind.TEXT, payload=text)
+    if event.raw_type == "TEXTINPUT" and event.unicode:
+        return WebKeyboardCommand(kind=WebKeyboardInputKind.TEXT, payload=event.unicode)
     if not event.is_key_press:
         return None
     if key_name_for_event(event) in _HELPER_SUPPLIED_CHAR_KEYS:
         return None
-    text = _printable_text_payload_for_event(event)
-    if text:
-        return WebKeyboardCommand(kind=WebKeyboardInputKind.TEXT, payload=text)
+    if not event.has_primary_shortcut_modifier and event.unicode and event.unicode.isprintable():
+        return WebKeyboardCommand(kind=WebKeyboardInputKind.TEXT, payload=event.unicode)
     return None
 
 
@@ -194,47 +192,30 @@ def web_keyboard_modifiers_for_event(event: WebInputEvent) -> int:
     mask = WEB_POINTER_MODIFIER_NONE
     if event.has_shift:
         mask |= WEB_POINTER_MODIFIER_SHIFT
-    if _should_map_ctrl_editor_shortcut_to_command(event):
+    has_meta = web_key_modifier_present(event.modifiers, WebKeyModifier.META)
+    if _should_map_ctrl_editor_shortcut_to_command(event, has_meta=has_meta):
         mask |= WEB_POINTER_MODIFIER_META
     elif event.has_ctrl:
         mask |= WEB_POINTER_MODIFIER_CTRL
     if event.has_alt:
         mask |= WEB_POINTER_MODIFIER_ALT
-    if web_key_modifier_present(event.modifiers, WebKeyModifier.OSKEY):
+    if has_meta:
         mask |= WEB_POINTER_MODIFIER_META
     return mask
-
-
-def _textinput_payload_for_event(event: WebInputEvent) -> str | None:
-    if event.raw_type == "TEXTINPUT" and event.unicode:
-        return event.unicode
-    return None
-
-
-def _printable_text_payload_for_event(event: WebInputEvent) -> str | None:
-    if not event.is_key_press:
-        return None
-    if event.has_primary_shortcut_modifier:
-        return None
-    if event.unicode and event.unicode.isprintable():
-        return event.unicode
-    return None
 
 
 def lowercase_single_alpha_key_name(event: WebInputEvent) -> str | None:
     """Return a single ASCII letter key lowercased, or ``None`` for other keys."""
 
     key = event.key
-    if len(key) == 1 and key.isalpha():
+    if len(key) == 1 and key.isascii() and key.isalpha():
         return key.lower()
     return None
 
 
-def _should_map_ctrl_editor_shortcut_to_command(event: WebInputEvent) -> bool:
-    # on macOS, browser content expects Cmd (Meta) for editor shortcuts like
-    # copy/paste/undo; blender routes these as Ctrl, so we remap to Meta before
-    # forwarding. Alt combos are excluded -- AltGr on non-US layouts is Ctrl+Alt.
-    if not event.has_ctrl or event.has_alt or web_key_modifier_present(event.modifiers, WebKeyModifier.OSKEY):
+def _should_map_ctrl_editor_shortcut_to_command(event: WebInputEvent, *, has_meta: bool) -> bool:
+    # The renderer receives editor commands as Meta on both platforms.
+    if not event.has_ctrl or event.has_alt or has_meta:
         return False
     key_name = lowercase_single_alpha_key_name(event)
     if event.has_shift and key_name != "z":

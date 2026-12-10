@@ -736,19 +736,10 @@ def test_plain_text_char_events_and_ime_commits_stay_distinct() -> None:
         body = common_dispatch.split(f"CefInputDispatcher::{method}(", 1)[1].split("\n}", 1)[0]
         assert "CEF_REQUIRE_UI_THREAD();" in body
 
-    assert (
-        "command.kind == ControlKind::kTextBase64) {\n    return g_input_dispatcher.SendPlainText(host, text);"
-    ) in macos_dispatch
-    assert (
-        "command.kind == ControlKind::kImeCommitBase64) {\n    return g_input_dispatcher.CommitImeText(host, text);"
-    ) in macos_dispatch
-    assert (
-        "command.kind == ControlKind::kTextBase64) {\n    return WindowsInputDispatcher().SendPlainText(host, text);"
-    ) in windows_control
-    assert (
-        "command.kind == ControlKind::kImeCommitBase64) {\n"
-        "    return WindowsInputDispatcher().CommitImeText(host, text);"
-    ) in windows_control
+    for source in (macos_dispatch, windows_control):
+        for kind, method in (("kTextBase64", "SendPlainText"), ("kImeCommitBase64", "CommitImeText")):
+            branch = source.split(f"if (command.kind == ControlKind::{kind}) {{", 1)[1].split("}", 1)[0]
+            assert f".{method}(host, text);" in branch
 
 
 def test_edit_commands_travel_with_keydown_instead_of_running_after_its_ack() -> None:
@@ -768,7 +759,7 @@ def test_edit_commands_travel_with_keydown_instead_of_running_after_its_ack() ->
     named_key = source.split("CefInputDispatcher::SendNamedKey(", 1)[1].split("\n}", 1)[0]
     assert "is_key_up ? nullptr :" in named_key
     assert "BrowserEditCommandForKey(resolved.windows_key_code, modifiers)" in named_key
-    assert "characters.unmodified, edit_command)" in named_key
+    assert "characters.unmodified, edit_command," in named_key and "platform.edit_dom_code" in named_key
     for method, up in (("DispatchKeyDown", "false"), ("DispatchKeyUp", "true")):
         body = source.split(f"CefInputDispatcher::{method}(", 1)[1].split("\n}", 1)[0]
         assert f"return SendNamedKey(host, name, modifiers, {up});" in body

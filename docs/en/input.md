@@ -254,6 +254,8 @@ The keyboard only goes to the currently focused Web window. A Web window usually
 
 The key-name mapping covers: letters, digits, the numpad (including an independent `numpad_enter`, not merged with the main `enter`), punctuation (US/ANSI layout), F1-F12, independent modifiers (Shift/Ctrl/Alt distinguish left and right, plus Meta), and the existing navigation and editing keys (Backspace, Tab, Enter, Space, Esc, Delete, Insert, arrow keys, Home, End, PageUp, PageDown). This table is the single source of truth shared by the host, the macOS helper, and the Windows helper; adding a key name requires syncing all three.
 
+On Windows, page keyboard events identify physical keys with `code` and distinguish left, right and keypad positions with `location`. Editing shortcuts use the corresponding physical positions for both press and release. Character input follows the keyboard layout and text channel.
+
 Editing shortcuts Ctrl+A/C/V/X/Y/Z and Ctrl+Shift+Z map the Ctrl modifier to Meta before forwarding. The current implementation applies this on all platforms; combinations containing Alt, an existing system-key modifier, or Shift with a key other than Z are excluded. Meta is the modifier sent to CEF, not a request for users to press a different shortcut.
 
 Like ordinary keys, these shortcuts deliver real key-down and key-up events to the page. A page can take over the operation with `preventDefault()` in `keydown`; observing without cancellation preserves default editing. The editing command accompanies the same key-down, so the browser performs default editing only when the page has not cancelled it. This preserves ordering when a shortcut is immediately followed by typing. Key-up and character events do not execute editing commands.
@@ -320,5 +322,7 @@ The platform IME capture layers live at `runtime/input/ime/platform/`. The host 
 ## Native Dropdown Menus
 
 An ordinary single-select `<select>` in a trusted local window on macOS is automatically bridged into a system menu by the framework. Page authors write no private attribute, no private JS call, and no platform check; the helper-injected interaction collector intercepts eligible `<select>` elements inside the trusted local main frame, sends the current options, the selected item, and the control rect to the browser side through an internal process message, and the macOS helper then pops the system menu above the window and writes back the selection result.
+
+Space, Enter, Arrow Down and Alt+Arrow Down open the system menu. Other modified combinations, such as Ctrl+Enter, remain available to the page.
 
 The current automatic bridging only covers `<select>` elements that are enabled, non-`multiple`, `size <= 1`, with `1..256` options. Disabled controls, multi-select lists, expanded lists, empty option sets, external-URL pages, and non-main frames do not enter this channel. This capability is a framework-internal input adaptation, not a public Web SDK API callable by plugin authors.

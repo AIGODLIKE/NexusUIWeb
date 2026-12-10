@@ -26,8 +26,8 @@
       "order": 3,
       "path": "runtime/preload_resources/webui_interaction.generated.js",
       "format": "javascript",
-      "byte_length": 34088,
-      "sha256": "bcd8a6e821d56ab2cedcb7f383d6c1d33796126cdf86aae60a6a83584a3b803e"
+      "byte_length": 34268,
+      "sha256": "dac7bb9a787de57fb7b3527f15a4b0da59ef2938ee09e8effd448014fbfe40bb"
     },
     {
       "order": 4,
@@ -37,5 +37,5 @@
       "sha256": "21bb89f9b2ea0ec788533f30a524cbc2e6837fcf7ee8b83ed9f9de40b3982df4"
     }
   ],
-  "total_bytes": 160569
+  "total_bytes": 160749
 }

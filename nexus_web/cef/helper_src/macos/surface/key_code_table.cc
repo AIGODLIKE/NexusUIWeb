@@ -96,10 +96,8 @@ constexpr int kMacLetterNativeKeyCodes[] = {
 nexus_web_helper::PlatformKeyEvent ResolveMacKeyEvent(
     nexus_web_helper::ProtocolKey key,
     char lower_letter,
-    int windows_key_code,
-    bool is_key_up) {
+    int windows_key_code) {
   (void)windows_key_code;
-  (void)is_key_up;
   if (key == nexus_web_helper::ProtocolKey::kLetter && lower_letter >= 'a' &&
       lower_letter <= 'z') {
     return {kMacLetterNativeKeyCodes[lower_letter - 'a'], false, {}};

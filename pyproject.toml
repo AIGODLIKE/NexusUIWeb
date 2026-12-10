@@ -1,6 +1,6 @@
 [project]
 name = "nexus-web-ui"
-version = "0.2.11"
+version = "0.2.12"
 description = "Independent Web window runtime for Blender add-ons"
 requires-python = ">=3.11"
 

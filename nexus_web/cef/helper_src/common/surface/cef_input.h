@@ -95,12 +95,12 @@ struct PlatformKeyEvent {
   int native_key_code = 0;
   bool overrides_characters = false;
   KeyEventCharacters characters;
+  const char* edit_dom_code = nullptr;
 };
 
 using PlatformKeyResolver = PlatformKeyEvent (*)(ProtocolKey key,
                                                   char lower_letter,
-                                                  int windows_key_code,
-                                                  bool is_key_up);
+                                                  int windows_key_code);
 
 struct ImeCompositionResult {
   bool handled = false;

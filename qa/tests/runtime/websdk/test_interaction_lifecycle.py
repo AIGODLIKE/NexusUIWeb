@@ -173,6 +173,17 @@ async function selectTimersAndCleanupFailure() {
   const p = page({nativeSelect:true}); assert.ifError(p.installError);
   const select = new p.HTMLSelectElement();
   const event = {target:select,button:0,preventDefault(){},stopPropagation(){},stopImmediatePropagation(){}};
+  for (const modifiers of [{ctrlKey:true}, {metaKey:true}, {shiftKey:true}, {altKey:true}, {isComposing:true}, {defaultPrevented:true}]) {
+    p.document.dispatch('keydown',{...event,key:'Enter',...modifiers,
+      preventDefault(){ throw new Error('select consumed a page shortcut'); }});
+  }
+  for (const key of [' ', 'Enter', 'ArrowDown']) {
+    for (const altKey of [false,true]) {
+      let claimed = false;
+      p.document.dispatch('keydown',{...event,key,altKey,preventDefault(){ claimed = true; }});
+      assert.strictEqual(claimed,!altKey || key === 'ArrowDown');
+    }
+  }
   p.document.dispatch('pointerdown',event); p.document.dispatch('pointerup',event);
   assert.ok(p.timers.size >= 3);
   const pendingTimers = [...p.timers.values()];

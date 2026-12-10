@@ -6,7 +6,6 @@
 nexus_web_helper::PlatformKeyEvent ResolveMacKeyEvent(
     nexus_web_helper::ProtocolKey key,
     char lower_letter,
-    int windows_key_code,
-    bool is_key_up);
+    int windows_key_code);
 
 #endif  // CEF_TESTS_NEXUS_CEF_PROBE_SURFACE_KEY_CODE_TABLE_H_

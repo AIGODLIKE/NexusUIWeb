@@ -123,7 +123,8 @@ bool SendKeyboardEvent(CefRefPtr<CefBrowserHost> host,
                        std::uint32_t modifiers,
                        char16_t character,
                        char16_t unmodified_character,
-                       const char* edit_command = nullptr) {
+                       const char* edit_command = nullptr,
+                       const char* edit_dom_code = nullptr) {
   CefKeyEvent event;
   event.type = type;
   event.modifiers = modifiers;
@@ -140,7 +141,8 @@ bool SendKeyboardEvent(CefRefPtr<CefBrowserHost> host,
     params->SetString("type", "rawKeyDown");
     params->SetInt("windowsVirtualKeyCode", windows_key_code);
     params->SetInt("nativeVirtualKeyCode", native_key_code);
-    params->SetString("code", std::string("Key") + static_cast<char>(windows_key_code));
+    params->SetString("code", edit_dom_code ? std::string(edit_dom_code)
+                                           : std::string("Key") + static_cast<char>(windows_key_code));
     params->SetString("key", std::string(1, static_cast<char>(character)));
     // The DevTools modifier layout is Alt=1, Control=2, Meta=4, Shift=8.
     params->SetInt("modifiers", 4 | ((modifiers & EVENTFLAG_SHIFT_DOWN) ? 8 : 0));
@@ -346,7 +348,7 @@ bool CefInputDispatcher::SendNamedKey(CefRefPtr<CefBrowserHost> host,
     return false;
   }
   const PlatformKeyEvent platform = platform_key_resolver_(
-      resolved.key, resolved.lower_letter, resolved.windows_key_code, is_key_up);
+      resolved.key, resolved.lower_letter, resolved.windows_key_code);
   const KeyEventCharacters characters =
       platform.overrides_characters ? platform.characters : resolved.characters;
   const bool shifted = (modifiers & EVENTFLAG_SHIFT_DOWN) != 0;
@@ -356,7 +358,8 @@ bool CefInputDispatcher::SendNamedKey(CefRefPtr<CefBrowserHost> host,
       BrowserEditCommandForKey(resolved.windows_key_code, modifiers);
   if (!SendKeyboardEvent(host, is_key_up ? KEYEVENT_KEYUP : KEYEVENT_RAWKEYDOWN,
                          resolved.windows_key_code, platform.native_key_code,
-                         modifiers, character, characters.unmodified, edit_command)) {
+                         modifiers, character, characters.unmodified, edit_command,
+                         platform.edit_dom_code)) {
     return false;
   }
   if (!is_key_up && character != 0 && IsHelperSuppliedCharKey(resolved.key) &&

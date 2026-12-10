@@ -345,12 +345,13 @@ bool HelperRuntime::HandleTextInput(const ControlCommand& command) {
     return false;
   }
 
+  auto& input = WindowsInputDispatcher(options_.host_pid);
   if (command.kind == ControlKind::kImeFinish) {
     SurfaceState* surface = SurfaceForId(command.surface_id);
     if (surface != nullptr) {
       surface->ime_composition_caret = 0;
     }
-    return WindowsInputDispatcher().FinishImeComposition(host);
+    return input.FinishImeComposition(host);
   }
 
   if (command.kind == ControlKind::kImeCancel) {
@@ -358,39 +359,25 @@ bool HelperRuntime::HandleTextInput(const ControlCommand& command) {
     if (surface != nullptr) {
       surface->ime_composition_caret = 0;
     }
-    return WindowsInputDispatcher().CancelImeComposition(host);
-  }
-
-  if (command.kind == ControlKind::kKeyDown) {
-    if (command.payload.empty()) {
-      return false;
-    }
-    const uint32_t modifiers =
-        static_cast<uint32_t>(
-            nexus_web_helper::CefEventModifiersForCommand(command));
-    return WindowsInputDispatcher().DispatchKeyDown(
-        browser, command.payload, modifiers);
-  }
-
-  if (command.kind == ControlKind::kKeyUp) {
-    if (command.payload.empty()) {
-      return false;
-    }
-    const uint32_t modifiers =
-        static_cast<uint32_t>(
-            nexus_web_helper::CefEventModifiersForCommand(command));
-    return WindowsInputDispatcher().DispatchKeyUp(
-        browser, command.payload, modifiers);
+    return input.CancelImeComposition(host);
   }
 
   if (command.payload.empty()) {
     return false;
   }
 
+  if (command.kind == ControlKind::kKeyDown || command.kind == ControlKind::kKeyUp) {
+    const auto modifiers = static_cast<uint32_t>(
+        nexus_web_helper::CefEventModifiersForCommand(command));
+    return command.kind == ControlKind::kKeyDown
+        ? input.DispatchKeyDown(browser, command.payload, modifiers)
+        : input.DispatchKeyUp(browser, command.payload, modifiers);
+  }
+
   const std::string text = DecodeBase64String(command.payload);
   if (command.kind == ControlKind::kImeSetBase64) {
     const nexus_web_helper::ImeCompositionResult result =
-        WindowsInputDispatcher().SetImeComposition(
+        input.SetImeComposition(
             host, text, command.has_selection, command.selection_from,
             command.selection_to);
     SurfaceState* surface = SurfaceForId(command.surface_id);
@@ -405,10 +392,10 @@ bool HelperRuntime::HandleTextInput(const ControlCommand& command) {
     surface->ime_composition_caret = 0;
   }
   if (command.kind == ControlKind::kTextBase64) {
-    return WindowsInputDispatcher().SendPlainText(host, text);
+    return input.SendPlainText(host, text);
   }
   if (command.kind == ControlKind::kImeCommitBase64) {
-    return WindowsInputDispatcher().CommitImeText(host, text);
+    return input.CommitImeText(host, text);
   }
   return false;
 }
