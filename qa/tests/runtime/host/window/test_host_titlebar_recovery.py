@@ -568,3 +568,25 @@ def test_watcher_install_is_idempotent_and_uninstall_clears_state(
     assert state.timer_callback is None
     assert state.pending == {}
     assert state.observed_environments == {}
+
+
+@pytest.mark.parametrize("avoid", [None, True, False])
+@pytest.mark.parametrize(("resizable", "auto_fit"), [(False, False), (False, True), (True, False), (True, True)])
+def test_side_panel_policy_selects_window_bounds(
+    monkeypatch: pytest.MonkeyPatch, avoid: bool | None, resizable: bool, auto_fit: bool
+) -> None:
+    from nexus_web.host.window.titlebar_recovery import resize_container_for_area
+
+    area = WebHostAreaKey(10, 20)
+    container = WebTitlebarContainerRect(0, 0, 800, 600)
+
+    def panel_bounds(*, window_pointer: int, area_pointer: int) -> tuple[int, int]:
+        assert (window_pointer, area_pointer) == (10, 20)
+        return 100, 650
+
+    monkeypatch.setattr("nexus_web.backend.viewport.area.window_side_panel_bounds_for_area", panel_bounds)
+    policy = web.window_size((300, 200), resizable=resizable, auto_fit=auto_fit, avoid_side_panels=avoid)
+    expected = (resizable or auto_fit) if avoid is None else avoid
+    assert resize_container_for_area(area, container, policy) == (
+        WebTitlebarContainerRect(100, 0, 550, 600) if expected else container
+    )

@@ -741,7 +741,8 @@ def test_public_plugin_open_sends_explicit_resize_intent(
 
     def single(options: windowing_module.WebWindowOpenOptions) -> WebHostWindowOpenResult:
         captured.append(options.edge_resize)
-        assert options.spec.size is not None and options.spec.size.auto_fit is auto_fit
+        assert options.spec.size.auto_fit is auto_fit
+        assert options.spec.size.avoid_side_panels is enabled
         plan = plan_web_window_session(
             plugin_id=options.plugin_id,
             client_key=options.client_key,
@@ -776,7 +777,8 @@ def test_public_plugin_open_sends_explicit_resize_intent(
     monkeypatch.setattr(windowing_module, "_open_window_targets_local", targets)
     plugin = bind("plugin.resize.transport", root=tmp_path)
     spec = web.window(
-        web.local_app("index.html"), size=web.window_size((100, 80), resizable=enabled, auto_fit=auto_fit)
+        web.local_app("index.html"),
+        size=web.window_size((100, 80), resizable=enabled, auto_fit=auto_fit, avoid_side_panels=enabled),
     )
     result = plugin.open_window("main", spec, target=web.area_target() if targeted else None)
     assert result.ok and captured == [enabled]
@@ -792,3 +794,30 @@ def test_auto_fit_is_opt_in_and_rejects_invalid_or_conflicting_intent() -> None:
             size=web.window_size((300, 200), auto_fit=True),
             placement=web.window_placement("center", overflow="none"),
         )
+
+
+@pytest.mark.parametrize("value", [1, "false"])
+def test_window_size_rejects_non_boolean_side_panel_policy(value: object) -> None:
+    with pytest.raises(WebOperationError, match="avoid_side_panels must be a boolean"):
+        web.window_size((100, 80), avoid_side_panels=cast(bool, value))
+
+
+@pytest.mark.parametrize("targeted", [False, True])
+def test_plugin_reports_unsupported_side_panel_option_before_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest, targeted: bool
+) -> None:
+    from nexus_web import provider as web_provider
+
+    _use_web_app_state(monkeypatch, request)
+    plugin = bind("plugin.legacy.layout", root=tmp_path)
+    provider = web_provider.require_current_provider()
+    monkeypatch.setattr(type(provider), "capability_set", ("window_host",))
+
+    def unexpected_call(*_args: object) -> None:
+        pytest.fail("unsupported declaration sent")
+
+    monkeypatch.setattr(type(provider), "call", unexpected_call)
+    spec = web.window(web.local_app("index.html"), size=web.window_size((100, 80), avoid_side_panels=False))
+    result = plugin.open_window("main", spec, target=web.area_target() if targeted else None)
+    assert not result.ok and result.error is WebErrorKind.INVALID_INPUT
+    assert "avoid_side_panels" in result.message

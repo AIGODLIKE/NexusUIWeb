@@ -17,7 +17,7 @@
     <meta property="og:image" content="assets/share.jpg" />
     <title>Window and page declarations · Nexus UI Web</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <script src="locales/en.js?v=47519fa756bf11f1"></script>
+    <script src="locales/en.js?v=29671b1f1e18df7e"></script>
     <script src="shared/i18n.js?v=f3e85c7641f3c0e3"></script>
     <script src="shared/theme.js?v=2a200db5ee334c32"></script>
     <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
@@ -39,12 +39,12 @@
       defer
     ></script>
     <script
-      src="content/generated/api-sources.js?v=e8fd3a30ca645421"
+      src="content/generated/api-sources.js?v=abe6cb6b55da76f8"
       defer
     ></script>
     <script src="shared/document.js?v=2354688533131e70" defer></script>
     <script src="content/api/entry.js?v=86ed00fcaa652d31" defer></script>
-    <script src="content/api/windows.js?v=6425d47fb2bf9517" defer></script>
+    <script src="content/api/windows.js?v=947045c839c865cf" defer></script>
     <script src="content/api/actions.js?v=be04e6a7bdc2b1ad" defer></script>
     <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
     <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
@@ -76,7 +76,7 @@
       defer
     ></script>
     <script src="content/guides/obtain.js?v=494311ecb7e7d2dd" defer></script>
-    <script src="content/guides/runtime.js?v=67ace033f1de582c" defer></script>
+    <script src="content/guides/runtime.js?v=c353464974e583c8" defer></script>
     <script
       src="content/guides/first-addon.js?v=89c934b7c6f703ab"
       defer
@@ -88,7 +88,7 @@
       src="content/guides/entry-points.js?v=a8420bdca8d6b410"
     ></script>
     <script defer src="content/guides/lifecycle.js?v=9b8c79b8d180f557"></script>
-    <script defer src="content/guides/windows.js?v=0b5086dca26f608e"></script>
+    <script defer src="content/guides/windows.js?v=1ac8fc63e16a494b"></script>
     <script
       defer
       src="content/guides/transparent.js?v=f7ef7c5272188b14"
@@ -383,7 +383,7 @@ spec = web.window(
       </section>
       <section class="article-section">
         <h2 id="size" aria-label="window_size: dimensions and constraints">window_size: dimensions and constraints<a class="chapter-link" href="articles/api-api-windows.html#size" aria-label="window_size: dimensions and constraints section link">#</a></h2>
-        <figure class="code-block"><figcaption><span>window_size</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-9" aria-label="Copy window_size">Copy </button></div></figcaption><pre tabindex="0" aria-label="window_size"><code id="sample-code-9">def window_size(initial: &#39;tuple[int, int]&#39;, *, minimum: &#39;tuple[int, int] | None&#39; = None, maximum: &#39;tuple[int, int] | None&#39; = None, resizable: &#39;bool&#39; = False, auto_fit: &#39;bool&#39; = False) -&gt; &#39;WebWindowSize&#39;</code></pre></figure>
+        <figure class="code-block"><figcaption><span>window_size</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-9" aria-label="Copy window_size">Copy </button></div></figcaption><pre tabindex="0" aria-label="window_size"><code id="sample-code-9">def window_size(initial: &#39;tuple[int, int]&#39;, *, minimum: &#39;tuple[int, int] | None&#39; = None, maximum: &#39;tuple[int, int] | None&#39; = None, resizable: &#39;bool&#39; = False, auto_fit: &#39;bool&#39; = False, avoid_side_panels: &#39;bool | None&#39; = None) -&gt; &#39;WebWindowSize&#39;</code></pre></figure>
         <p>
           initial is required as positive integer (width, height), each at most 4096. minimum and maximum share that cap, default to None, and must be consistent with the initial size and each other. resizable defaults to False; only explicit True enables gestures on all edges and corners. Returns WebWindowSize.
         </p>
@@ -393,13 +393,15 @@ spec = web.window(
         <p>
           auto_fit defaults to False. Explicit True fits the viewport to available space before first visibility and after settled editor, sidebar, or display-scale changes. It is independent of resizable and does not scale page text. For desired size, recovery, bounds, and overflow limits, see <a href="articles/guide-windows.html#auto-fit">Fit the viewport to editor space</a>.
         </p>
+        <p>Set avoid_side_panels per window. True avoids the overlapping T toolbar and N sidebar. False uses the full editor window region. Omitting the option or passing None preserves the existing placement rules for fixed windows and panel avoidance for resizable or auto-fit windows. The option sets the available bounds. The existing size and margin declarations still apply.</p>
         <details><summary>View all return-type fields</summary><figure class="code-block"><figcaption><span>WebWindowSize</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-10" aria-label="Copy WebWindowSize">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebWindowSize"><code id="sample-code-10">class WebWindowSize (dataclass frozen slots):
-  __init__(initial: &#39;tuple[int, int]&#39;, minimum: &#39;tuple[int, int] | None&#39; = None, maximum: &#39;tuple[int, int] | None&#39; = None, resizable: &#39;bool&#39; = False, auto_fit: &#39;bool&#39; = False) -&gt; None
+  __init__(initial: &#39;tuple[int, int]&#39;, minimum: &#39;tuple[int, int] | None&#39; = None, maximum: &#39;tuple[int, int] | None&#39; = None, resizable: &#39;bool&#39; = False, auto_fit: &#39;bool&#39; = False, avoid_side_panels: &#39;bool | None&#39; = None) -&gt; None
   initial: tuple[int, int]
   minimum: tuple[int, int] | None = None
   maximum: tuple[int, int] | None = None
   resizable: bool = False
-  auto_fit: bool = False</code></pre></figure></details>
+  auto_fit: bool = False
+  avoid_side_panels: bool | None = None</code></pre></figure></details>
       </section>
       <section class="article-section">
         <h2 id="placement" aria-label="Initial position: anchors and exact coordinates">Initial position: anchors and exact coordinates<a class="chapter-link" href="articles/api-api-windows.html#placement" aria-label="Initial position: anchors and exact coordinates section link">#</a></h2>
@@ -740,6 +742,7 @@ spec = web.window(
   back(self) -&gt; &#39;WebWindowState&#39;
   forward(self) -&gt; &#39;WebWindowState&#39;
   navigate(self, url: &#39;str&#39;) -&gt; &#39;WebWindowState&#39;
+  page_translation(self, action: &#39;str&#39;, *, task: &#39;str&#39; = &#39;&#39;, rows: &#39;list[dict[str, object]] | None&#39; = None) -&gt; &#39;dict[str, object]&#39;
   reload(self) -&gt; &#39;WebWindowState&#39;
   state(self) -&gt; &#39;WebWindowState&#39;
   stop(self) -&gt; &#39;WebWindowState&#39;</code></pre></figure>

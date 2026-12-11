@@ -21,3 +21,10 @@ int ExpectedBackingDimension(int css_dimension, double scale_factor) {
       static_cast<int>(std::lround(
           static_cast<double>(css_dimension) * NormalizeScaleFactor(scale_factor))));
 }
+
+int ExpectedViewFrameDimension(int css_dimension, double scale_factor) {
+  // Chromium scales the view in float precision and rounds its extent up.
+  const float pixels = static_cast<float>(css_dimension) *
+                       static_cast<float>(NormalizeScaleFactor(scale_factor));
+  return std::max(1, static_cast<int>(std::ceil(pixels)));
+}

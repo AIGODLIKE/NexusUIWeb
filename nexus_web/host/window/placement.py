@@ -80,7 +80,7 @@ class WebWindowPlacementResult:
 
 def resolve_web_window_placement(
     *,
-    container_rect: WebHostPlacementRect,
+    container_rect: WebTitlebarContainerRectLike,
     window_size: tuple[float, float],
     placement: WebWindowPlacementLike,
 ) -> WebWindowPlacementResult:
@@ -163,7 +163,7 @@ def resolve_web_window_placement(
 
 def _base_position(
     *,
-    container_rect: WebHostPlacementRect,
+    container_rect: WebTitlebarContainerRectLike,
     window_width: float,
     window_height: float,
     placement: WebWindowPlacementLike,
@@ -194,7 +194,7 @@ def _base_position(
 def _horizontal_position(
     name: str,
     *,
-    container_rect: WebHostPlacementRect,
+    container_rect: WebTitlebarContainerRectLike,
     window_width: float,
     margin_x: float,
 ) -> float:
@@ -208,7 +208,7 @@ def _horizontal_position(
 def _vertical_position(
     name: str,
     *,
-    container_rect: WebHostPlacementRect,
+    container_rect: WebTitlebarContainerRectLike,
     window_height: float,
     margin_y: float,
 ) -> float:

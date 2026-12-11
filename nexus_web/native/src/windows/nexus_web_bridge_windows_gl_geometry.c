@@ -9,8 +9,14 @@ int nexus_bridge_fill_clipped_quad(float* vertices,
   if (width <= 0 || height <= 0 || slot->width == 0 || slot->height == 0) {
     return 0;
   }
-  /* Both paths use a top-left D3D texture in bottom-left region coordinates.
-     Preserve its pixels while the replacement frame is still in flight. */
+  /* Commit the anchor only after the backend has successfully drawn. */
+  NexusPresentRect candidate = slot->presentation;
+  int32_t rect[] = {x, y, width, height};
+  nexus_present_rect(&candidate, rect, (int32_t)slot->width, (int32_t)slot->height);
+  x = rect[0];
+  y = rect[1];
+  width = rect[2];
+  height = rect[3];
   const uint32_t visible_width = min((uint32_t)width, slot->width);
   const uint32_t visible_height = min((uint32_t)height, slot->height);
   const float left = (float)x;

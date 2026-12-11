@@ -2,6 +2,7 @@
 #import <IOSurface/IOSurface.h>
 #import <Metal/Metal.h>
 
+#include "../common/nexus_web_present_rect.h"
 #include "../../include/nexus_web_bridge.h"
 #include "../../include/nexus_web_bridge_contract.h"
 #include "nexus_web_bridge_macos_gpu.h"
@@ -127,6 +128,7 @@ struct RouteASlot {
   nexus_web::macos::UniqueCFRef<IOSurfaceRef> external_iosurface;
   void* wrapped_texture_storage = nullptr;
   void* wrapped_texture = nullptr;
+  NexusPresentRect presentation = {};
   int32_t texture_width = 0;
   int32_t texture_height = 0;
   uint32_t texture_surface_id = 0;
@@ -332,6 +334,7 @@ void SwapRouteASlotTexture(RouteASlot& left, RouteASlot& right) noexcept {
 
 void ClearRouteASlotFrameChannel(RouteASlot& slot) {
   slot.broker.Clear();
+  slot.presentation = {};
 }
 
 void SwapRouteASlotFrameChannel(RouteASlot& left, RouteASlot& right) noexcept {
@@ -728,21 +731,6 @@ int ReceiveAndWrapLatestCEFSlotFrame(RouteASlot& slot,
 
 }  // namespace
 
-static void ResolveDrawRect(int32_t draw_rect[4],
-                            int32_t x,
-                            int32_t y,
-                            int32_t width,
-                            int32_t height,
-                            int32_t* draw_x,
-                            int32_t* draw_y) {
-  *draw_x = x;
-  *draw_y = y;
-  draw_rect[0] = *draw_x;
-  draw_rect[1] = *draw_y;
-  draw_rect[2] = width;
-  draw_rect[3] = height;
-}
-
 static bool ConfigStringPresent(const char* value) {
   return value && value[0] != '\0';
 }
@@ -882,19 +870,12 @@ static int PumpSlotFrames(RouteASlot& slot,
 }
 
 static void DrawSlotTexturedQuad(const ActiveDrawTarget& target,
-                                 const RouteASlot& slot,
-                                 int32_t x,
-                                 int32_t y,
-                                 int32_t width,
-                                 int32_t height,
+                                 RouteASlot& slot,
                                  NexusRouteACEFProbeResult* result) {
   g_symbols.framebuffer_viewport_get(target.framebuffer, result->viewport);
   g_symbols.scissor_get(result->old_scissor);
 
-  int32_t draw_x = x;
-  int32_t draw_y = y;
-  ResolveDrawRect(result->draw_rect, x, y, width, height, &draw_x, &draw_y);
-
+  nexus_present_rect(&slot.presentation, result->draw_rect, slot.texture_width, slot.texture_height);
   const int32_t texture_size[2] = {slot.texture_width, slot.texture_height};
   NexusWebDrawClippedTexture(g_image_shader, slot.wrapped_texture, g_pos_attr,
                             g_tex_coord_attr, texture_size, result->draw_rect,
@@ -1001,7 +982,7 @@ static int BridgeSlotPumpAndDraw(uint32_t slot_index,
     return NEXUS_WEB_ROUTE_A_STATUS_DRAW_RESOURCE_SETUP_FAILED;
   }
 
-  DrawSlotTexturedQuad(target, *slot, x, y, width, height, result);
+  DrawSlotTexturedQuad(target, *slot, result);
 
   result->status = NEXUS_WEB_ROUTE_A_STATUS_OK;
   result->draw_status = NEXUS_WEB_ROUTE_A_STATUS_OK;

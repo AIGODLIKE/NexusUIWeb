@@ -23,7 +23,7 @@ import pytest
 import nexus_web.app as app_module
 import nexus_web.windowing as windowing_module
 from nexus_web.contracts.errors import WebSessionError, WebSessionErrorCode
-from nexus_web.contracts.provider import PROVIDER_CAPABILITY_ABI
+from nexus_web.contracts.provider import PROVIDER_CAPABILITY_ABI, WINDOW_SIDE_PANELS_CAPABILITY
 from nexus_web.contracts.session import WebSessionInfo, WebSessionRequest, WebSessionStatus, WebSlotInfo, WebSlotStatus
 from nexus_web.contracts.window import (
     WebWindowSpec,
@@ -53,6 +53,7 @@ _PUBLIC_CLOSE_WINDOWS = windowing_module.close_windows
 
 
 class _AppTestProvider:
+    capability_set = ("window_host", "webui_bridge", WINDOW_SIDE_PANELS_CAPABILITY)
     owner_id = "nexus_web"
     service_epoch = 1
 
@@ -67,7 +68,7 @@ class _AppTestProvider:
             web_api_version="web-api/v1",
             web_protocol_version=1,
             capability_abi=PROVIDER_CAPABILITY_ABI,
-            capability_set=("window_host", "webui_bridge"),
+            capability_set=self.capability_set,
             endpoint=local_endpoint.build_local_endpoint(),
         )
 

@@ -17,6 +17,7 @@
 #include "include/wrapper/cef_helpers.h"
 #include "common/contract/event_payload.h"
 #include "common/contract/standard_output_encoding.h"
+#include "common/surface/accelerated_view.h"
 #include "common/surface/webui_context.h"
 #include "common/contract/control_protocol.h"
 #include "contract/event_protocol.h"
@@ -387,6 +388,11 @@ void SurfaceClientContext::OnAcceleratedPaint(
 
   (void)browser;
   (void)dirty_rects;
+  // Keep the previous complete image and its popup base during capture resize.
+  if (type == PET_VIEW && popup_compositor_.HasOutputFrame() &&
+      nexus_web_helper::IsLetterboxedView(info)) {
+    return;
+  }
   ++paint_count_;
 
 #if defined(OS_MAC)

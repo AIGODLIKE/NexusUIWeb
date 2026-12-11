@@ -430,7 +430,7 @@ def fit_web_window_plan(plan: WebWindowSessionPlan, container: WebHostPlacementR
         policy,
         WebViewportSize(*policy.initial),
         scale_factor=record.scale_factor,
-        container=None if container is None else resize_container_for_area(record.area_key, container),
+        container=None if container is None else resize_container_for_area(record.area_key, container, policy),
     )
     if geometry is None:
         raise WebSessionError(

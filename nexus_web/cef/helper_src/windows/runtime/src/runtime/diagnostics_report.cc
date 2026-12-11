@@ -37,8 +37,8 @@ void WriteDiagnosticsReport(const DiagnosticsReport& report) {
   text << "requested_size: " << report.width << "x" << report.height << "\n";
   text << "scale_factor: " << report.scale_factor << "\n";
   text << "expected_texture_size: "
-       << ExpectedBackingDimension(report.width, report.scale_factor) << "x"
-       << ExpectedBackingDimension(report.height, report.scale_factor) << "\n";
+       << ExpectedViewFrameDimension(report.width, report.scale_factor) << "x"
+       << ExpectedViewFrameDimension(report.height, report.scale_factor) << "\n";
   text << "load_end_count: " << report.load_end_count << "\n";
   text << "load_error_count: " << report.load_error_count << "\n";
   text << "last_http_status: " << report.last_http_status << "\n";
@@ -91,10 +91,10 @@ void WriteDiagnosticsReport(const DiagnosticsReport& report) {
   json << "  \"height\": " << report.height << ",\n";
   json << "  \"scale_factor\": " << report.scale_factor << ",\n";
   json << "  \"expected_texture_width\": "
-       << ExpectedBackingDimension(report.width, report.scale_factor)
+       << ExpectedViewFrameDimension(report.width, report.scale_factor)
        << ",\n";
   json << "  \"expected_texture_height\": "
-       << ExpectedBackingDimension(report.height, report.scale_factor)
+       << ExpectedViewFrameDimension(report.height, report.scale_factor)
        << ",\n";
   json << "  \"load_end_count\": " << report.load_end_count << ",\n";
   json << "  \"load_error_count\": " << report.load_error_count << ",\n";

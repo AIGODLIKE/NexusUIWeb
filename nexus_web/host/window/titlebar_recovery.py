@@ -207,16 +207,7 @@ def recover_resizable_window(
     padding: float,
 ) -> WebWindowRect:
     horizontal, vertical = resize_area_bounds(container_rect, rect, scale_factor=scale_factor, padding=padding)
-    visible_width = rect.width
-    if horizontal is None:
-        usable_width = math.floor(container_rect.x + container_rect.width) - math.ceil(container_rect.x)
-        visible_width = min(TITLEBAR_RECOVERY_VISIBLE_WIDTH, max(1, usable_width))
-        horizontal = _resize_axis_bounds(container_rect.x, container_rect.width, visible_width, math.ceil(padding))
-    x = (
-        rect.x
-        if horizontal is None
-        else min(max(rect.x, horizontal[0] + visible_width - rect.width), horizontal[1] - visible_width)
-    )
+    x = _recover_window_x(rect, container_rect, horizontal, padding)
     if vertical is None:
         y = recover_web_window_titlebar(rect, container_rect=container_rect, padding=padding).y
     else:
@@ -224,14 +215,35 @@ def recover_resizable_window(
     return WebWindowRect(x=x, y=y, width=rect.width, height=rect.height)
 
 
+def _recover_window_x(
+    rect: WebWindowRect,
+    container_rect: WebTitlebarContainerRectLike,
+    horizontal: tuple[int, int] | None,
+    padding: float,
+) -> int:
+    visible_width = rect.width
+    if horizontal is None:
+        usable_width = math.floor(container_rect.x + container_rect.width) - math.ceil(container_rect.x)
+        visible_width = min(TITLEBAR_RECOVERY_VISIBLE_WIDTH, max(1, usable_width))
+        horizontal = _resize_axis_bounds(container_rect.x, container_rect.width, visible_width, math.ceil(padding))
+    return (
+        rect.x
+        if horizontal is None
+        else min(max(rect.x, horizontal[0] + visible_width - rect.width), horizontal[1] - visible_width)
+    )
+
+
 def resize_container_for_area(
-    area_key: WebHostAreaKey | None, container: WebTitlebarContainerRectLike
+    area_key: WebHostAreaKey | None, container: WebTitlebarContainerRectLike, policy: WebWindowSize | None
 ) -> WebTitlebarContainerRect:
     from ...backend.viewport.area import window_side_panel_bounds_for_area
 
+    avoid = policy is not None and (
+        policy.avoid_side_panels if policy.avoid_side_panels is not None else _resize_enabled(policy)
+    )
     bounds = (
         None
-        if area_key is None
+        if area_key is None or not avoid
         else window_side_panel_bounds_for_area(
             window_pointer=area_key.window_pointer, area_pointer=area_key.area_pointer
         )
@@ -250,7 +262,7 @@ def record_recovery_container(
     if not _record_allows_recovery(record) or record.area_key is None:
         return None
     container = _current_container_rect(record.area_key)
-    return None if container is None else _position_container(record.area_key, container, resize_policy)
+    return None if container is None else resize_container_for_area(record.area_key, container, resize_policy)
 
 
 def recover_record_titlebar_in_current_area(
@@ -264,10 +276,10 @@ def recover_record_titlebar_in_current_area(
     container_rect = record_recovery_container(record, resize_policy=resize_policy)
     if container_rect is None:
         return rect
-    return _recover_record_position(record, rect=rect, container_rect=container_rect, resize_policy=resize_policy)
+    return recover_record_position(record, rect=rect, container_rect=container_rect, resize_policy=resize_policy)
 
 
-def _recover_record_position(
+def recover_record_position(
     record: WebWindowRecord,
     *,
     rect: WebWindowRect,
@@ -279,11 +291,23 @@ def _recover_record_position(
         return recover_resizable_window(
             rect, container_rect=container_rect, scale_factor=record.scale_factor, padding=padding
         )
+    if resize_policy is not None and resize_policy.avoid_side_panels:
+        x = _recover_window_x(
+            rect,
+            container_rect,
+            _resize_axis_bounds(container_rect.x, container_rect.width, rect.width, math.ceil(padding)),
+            padding,
+        )
+        rect = WebWindowRect(x, rect.y, rect.width, rect.height)
     return recover_web_window_titlebar(rect, container_rect=container_rect, padding=padding)
 
 
 def _resize_enabled(policy: WebWindowSize | None) -> bool:
     return policy is not None and (policy.resizable or policy.auto_fit)
+
+
+def has_horizontal_recovery(policy: WebWindowSize | None) -> bool:
+    return _resize_enabled(policy) or (policy is not None and policy.avoid_side_panels is True)
 
 
 def sync_titlebar_recovery_windows(
@@ -314,7 +338,7 @@ def sync_titlebar_recovery_windows(
             pending.pop(session_id, None)
             continue
         policy = registry.resize_policy(record)
-        container_rect = _position_container(record.area_key, container_rect, policy)
+        container_rect = resize_container_for_area(record.area_key, container_rect, policy)
         environment = _ObservedTitlebarEnvironment(
             container_rect=container_rect,
             scale_factor=record.scale_factor,
@@ -322,12 +346,12 @@ def sync_titlebar_recovery_windows(
         previous_environment = observed_environments.get(session_id)
         observed_environments[session_id] = environment
         candidate = pending.get(session_id)
-        if previous_environment is None and not _resize_enabled(policy):
+        if previous_environment is None and not has_horizontal_recovery(policy):
             pending.pop(session_id, None)
             continue
         if previous_environment == environment and candidate is None:
             continue
-        target = _recover_record_position(record, rect=record.rect, container_rect=container_rect, resize_policy=policy)
+        target = recover_record_position(record, rect=record.rect, container_rect=container_rect, resize_policy=policy)
         if target == record.rect:
             pending.pop(session_id, None)
             continue
@@ -360,14 +384,6 @@ def sync_titlebar_recovery_windows(
         observed_environments=observed_environments,
     )
     return updates
-
-
-def _position_container(
-    area_key: WebHostAreaKey,
-    container: WebTitlebarContainerRect,
-    policy: WebWindowSize | None,
-) -> WebTitlebarContainerRect:
-    return resize_container_for_area(area_key, container) if _resize_enabled(policy) else container
 
 
 def _can_recover_position(record: WebWindowRecord, elapsed: float, settle_seconds: float) -> bool:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import cast
 
-from ..contracts.provider import PROVIDER_CAPABILITY_ABI
+from ..contracts.provider import PROVIDER_CAPABILITY_ABI, WINDOW_SIDE_PANELS_CAPABILITY
 from ..identity.build_validation import (
     LEGACY_GENERATION,
     LEGACY_RELEASE,
@@ -18,7 +18,7 @@ from .hooks import candidate_metadata, coerce_provider_endpoint
 _WEB_API_VERSION = "web-api/v1"
 _WEB_PROTOCOL_VERSION = 1
 _CAPABILITY_ABI = PROVIDER_CAPABILITY_ABI
-_CAPABILITY_SET = (
+_BASE_CAPABILITIES = (
     "availability",
     "browser_control",
     "client_dispose",
@@ -31,7 +31,8 @@ _CAPABILITY_SET = (
     "window_source",
     "webui_bridge",
 )
-_REQUIRED_CAPABILITIES = frozenset(_CAPABILITY_SET)
+_REQUIRED_CAPABILITIES = frozenset(_BASE_CAPABILITIES)
+_CAPABILITY_SET = (*_BASE_CAPABILITIES, WINDOW_SIDE_PANELS_CAPABILITY)
 
 
 def _is_compatible_candidate(candidate: dict[str, object]) -> bool:

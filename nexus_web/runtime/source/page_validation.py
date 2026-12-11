@@ -130,6 +130,13 @@ def validate_window_size(size: WebWindowSize) -> WebWindowSize:
         owner="Web",
         error_code=WebSessionErrorCode.INVALID_SIZE,
     )
+    if size.avoid_side_panels is not None:
+        validate_bool(
+            cast(object, size.avoid_side_panels),
+            label="window_size.avoid_side_panels",
+            owner="Web",
+            error_code=WebSessionErrorCode.INVALID_SIZE,
+        )
     initial = size.initial
     validate_bool(
         cast(object, size.auto_fit),

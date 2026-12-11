@@ -34,6 +34,8 @@ The host owns cursors and gestures on all edges and corners of the entire rectan
 
 ### Opt-in dynamic space fitting
 
+Use `avoid_side_panels=False` for the full editor WINDOW region or `True` to avoid overlapping side panels. Omit it to retain the existing behavior. This option also works on fixed-size windows.
+
 `auto_fit=True` limits each viewport axis to the available editor space before first visibility and after settled changes to editor size, sidebars, display scale or display. It defaults off and is independent of `resizable`; all four combinations work. Single-window opens and `target=web.area_target(...)` share this capability.
 
 ```python

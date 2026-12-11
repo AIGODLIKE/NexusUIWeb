@@ -1547,3 +1547,15 @@ def test_old_window_size_payload_uses_disabled_auto_fit_default() -> None:
     assert decode_neutral(old_payload) == WebWindowSize((300, 200))
     opted_in = WebWindowSize((300, 200), auto_fit=True)
     assert decode_neutral(encode_neutral(opted_in)) == opted_in
+
+
+def test_side_panel_policy_keeps_default_window_payload_compatible() -> None:
+    from nexus_web.contracts.window import WebWindowSize
+
+    default = WebWindowSize((300, 200))
+    encoded = cast(tuple[str, str, tuple[tuple[str, object], ...]], encode_neutral(default))
+    assert "avoid_side_panels" not in dict(encoded[2])
+    assert decode_neutral(encoded) == default
+    for avoid in (True, False):
+        size = WebWindowSize((300, 200), avoid_side_panels=avoid)
+        assert decode_neutral(encode_neutral(size)) == size

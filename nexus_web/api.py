@@ -65,6 +65,7 @@ def window_size(
     maximum: tuple[int, int] | None = None,
     resizable: bool = False,
     auto_fit: bool = False,
+    avoid_side_panels: bool | None = None,
 ) -> WebWindowSize:
     """Declare the host-side size policy for a Nexus Web window.
 
@@ -88,6 +89,7 @@ def window_size(
             error_code=WebSessionErrorCode.INVALID_SIZE,
         ),
         auto_fit=auto_fit,
+        avoid_side_panels=avoid_side_panels,
     )
     return validate_window_size(size)
 

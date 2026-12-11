@@ -575,6 +575,9 @@ NEXUS_WEB_BRIDGE_API int nexus_web_bridge_slot_draw(uint32_t slot_index,
   result->draw_rect[1] = y;
   result->draw_rect[2] = width;
   result->draw_rect[3] = height;
+  if (draw_status == NEXUS_WEB_BRIDGE_STATUS_OK) {
+    nexus_present_rect(&slot->presentation, result->draw_rect, (int32_t)slot->width, (int32_t)slot->height);
+  }
   result->texture_size[0] = (int32_t)slot->width;
   result->texture_size[1] = (int32_t)slot->height;
   nexus_bridge_copy_message(result->message, NEXUS_WEB_BRIDGE_MESSAGE_SIZE, draw_message);

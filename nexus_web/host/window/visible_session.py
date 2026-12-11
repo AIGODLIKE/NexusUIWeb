@@ -7,6 +7,7 @@ from typing import Protocol
 
 from ...contracts.errors import RECOVERABLE_EXCEPTIONS, WebSessionError, WebSessionErrorCode, ignore_exception
 from ...contracts.session import _TERMINAL_SESSION_STATUSES, WebSessionInfo, WebSessionRequest
+from ...contracts.window import WebWindowSize
 from ..draw_loop import (
     WebHostDrawLoopState,
     WebHostLoopBackend,
@@ -34,8 +35,8 @@ from .registry import WebWindowRecord, WebWindowRegistry, clear_record_source, g
 from .session_plan import WebWindowSessionPlan
 from .titlebar_recovery import (
     ensure_web_host_titlebar_recovery_watcher,
-    record_recovery_padding,
-    recover_resizable_window,
+    has_horizontal_recovery,
+    recover_record_position,
     resize_container_for_area,
 )
 
@@ -115,7 +116,7 @@ def open_web_window_session(
         record,
         request,
         container_rect=container_rect,
-        resizable=plan.resize_policy is not None and (plan.resize_policy.resizable or plan.resize_policy.auto_fit),
+        policy=plan.resize_policy,
     )
     previous_record = active_registry.get(plugin_id=record.plugin_id, window_key=record.window_key)
     restore_previous = previous_record
@@ -172,26 +173,23 @@ def _apply_open_placement(
     request: WebSessionRequest,
     *,
     container_rect: WebHostPlacementRect | None,
-    resizable: bool,
+    policy: WebWindowSize | None,
 ) -> tuple[WebWindowRecord, WebSessionRequest, WebWindowPlacementResult | None]:
     if container_rect is None:
         return (record, request, None)
     placement = None
     rect = record.rect
+    constrained = record.placement is None or record.placement.overflow == "shift"
+    usable = resize_container_for_area(record.area_key, container_rect, policy) if constrained else container_rect
     if record.placement is not None:
         placement = resolve_web_window_placement(
-            container_rect=container_rect,
+            container_rect=usable if policy is not None and policy.avoid_side_panels is True else container_rect,
             window_size=(float(rect.width), float(rect.height)),
             placement=record.placement,
         )
         rect = placement.rect
-    if resizable and (record.placement is None or record.placement.overflow == "shift"):
-        safe_rect = recover_resizable_window(
-            rect,
-            container_rect=resize_container_for_area(record.area_key, container_rect),
-            scale_factor=record.scale_factor,
-            padding=record_recovery_padding(record),
-        )
+    if constrained and has_horizontal_recovery(policy):
+        safe_rect = recover_record_position(record, rect=rect, container_rect=usable, resize_policy=policy)
         if placement is not None and safe_rect != rect:
             placement = replace(
                 placement,

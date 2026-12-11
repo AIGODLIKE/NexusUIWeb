@@ -188,7 +188,7 @@ bool HelperRuntime::AppendBridgeEvent(const std::string& surface_id,
 
 void HelperRuntime::PublishFrameToHost(SurfaceState* surface,
                                        const FramePublish& frame) {
-  if (surface == nullptr) {
+  if (surface == nullptr || surface->awaiting_resized_view) {
     return;
   }
   // Derive this surface's frame key once and cache it: surface_key =

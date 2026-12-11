@@ -1,5 +1,5 @@
 # 95 API Quick Reference
-<!-- source-sha256: c0511333e6b897765f848c64a738693bcc8c2220699c32a48da6484c2d55a813 -->
+<!-- source-sha256: f4f83e59ac6710b1f2ced38f3e9afe3b051881346607a349209b94e71ad8de61 -->
 
 ## When to use
 
@@ -410,7 +410,7 @@ def window_placement(placement: 'str', *, margin: 'int | float | tuple[int | flo
 
 def window_position(x: 'int | float', y: 'int | float', *, padding: 'int | float' = 8, overflow: 'WebWindowOverflowMode' = 'shift', stick: 'bool' = False) -> 'WebWindowPlacement'
 
-def window_size(initial: 'tuple[int, int]', *, minimum: 'tuple[int, int] | None' = None, maximum: 'tuple[int, int] | None' = None, resizable: 'bool' = False, auto_fit: 'bool' = False) -> 'WebWindowSize'
+def window_size(initial: 'tuple[int, int]', *, minimum: 'tuple[int, int] | None' = None, maximum: 'tuple[int, int] | None' = None, resizable: 'bool' = False, auto_fit: 'bool' = False, avoid_side_panels: 'bool | None' = None) -> 'WebWindowSize'
 
 ## module nexus_web.ui
 
@@ -530,12 +530,13 @@ WebWindowPlacementMode = typing.Literal['placement', 'position']
 WebWindowPlacementName = typing.Literal['top_left', 'top', 'top_right', 'left', 'center', 'right', 'bottom_left', 'bottom', 'bottom_right']
 
 class WebWindowSize (dataclass frozen slots):
-  __init__(initial: 'tuple[int, int]', minimum: 'tuple[int, int] | None' = None, maximum: 'tuple[int, int] | None' = None, resizable: 'bool' = False, auto_fit: 'bool' = False) -> None
+  __init__(initial: 'tuple[int, int]', minimum: 'tuple[int, int] | None' = None, maximum: 'tuple[int, int] | None' = None, resizable: 'bool' = False, auto_fit: 'bool' = False, avoid_side_panels: 'bool | None' = None) -> None
   initial: tuple[int, int]
   minimum: tuple[int, int] | None = None
   maximum: tuple[int, int] | None = None
   resizable: bool = False
   auto_fit: bool = False
+  avoid_side_panels: bool | None = None
 
 class WebWindowSpec (dataclass frozen slots):
   __init__(app: 'WebWindowApp', size: 'WebWindowSize', title: 'str | None' = None, placement: 'WebWindowPlacement | None' = None, browser_state: 'WebBrowserStateSpec | None' = None, transparent: 'bool | None' = None, external_files: 'WebExternalFilesSpec | None' = None, resource_io: 'WebResourceIOSpec | None' = None, debug_label: 'str | None' = None) -> None

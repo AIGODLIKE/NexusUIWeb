@@ -79,6 +79,7 @@ const SITE_API_WINDOWS = {
             "auto-fit",
           )}。
         </p>
+        <p>avoid_side_panels 按窗口设置。True 避开与编辑区重叠的 T 工具栏和 N 面板，False 使用完整的编辑器窗口区域。省略或传 None 时，固定窗口沿用原来的位置规则，可拖边或自动适配的窗口沿用原来的避让规则。此选项只改变可用范围，窗口大小和边距仍由原声明决定。</p>
         ${types(["WebWindowSize"])}
       </section>
       <section class="article-section">

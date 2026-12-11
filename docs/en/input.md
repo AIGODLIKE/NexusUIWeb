@@ -21,7 +21,7 @@ Coordinates come in three layers:
 - `css_viewport_size` is the CSS viewport seen by CEF / DOM, with the origin at the upper left.
 - `pixel_size` is `css_viewport_size * scale_factor`, the backing texture / native surface size.
 
-Host geometry uses one display scale: `rect` dimensions equal `pixel_size` by validation. CEF frames use ceiling after transport precision conversion and can differ by one pixel; frame readiness uses that actual-frame contract. During resizing, retain safe current texture pixels at their real size, aligned to the target's top left and clipped without stretching. Newly expanded space may be empty until its frame arrives.
+Host geometry uses one display scale: `rect` dimensions equal `pixel_size` by validation. CEF frames use ceiling after transport precision conversion and can differ by one pixel; frame readiness uses that actual-frame contract. During an edge resize, the complete image stays at its native scale and the opposite edge stays in place. Its displayed size changes when the replacement image arrives. Moving the whole window takes effect immediately.
 
 Pointer input enters in host-local coordinates and is scaled by `rect -> css_viewport_size` when converted to CSS / CEF coordinates, with the y axis flipped.
 
@@ -29,7 +29,9 @@ The framework does not provide a pen-pressure channel; tablets retain the host�
 
 ## Size Declaration
 
-`web.window_size((width, height), minimum=None, maximum=None, resizable=False, auto_fit=False)` declares the host-side initial window size. The public `web.window(...)` takes `size=web.window_size(...)` as a required keyword; when a malformed internal declaration lacks `size`, window planning fails with a structured `invalid_size` error — the window does not open and does not fall back to page or default sizes.
+`web.window_size((width, height), minimum=None, maximum=None, resizable=False, auto_fit=False, avoid_side_panels=None)` declares the host-side initial window size. The public `web.window(...)` takes `size=web.window_size(...)` as a required keyword; when a malformed internal declaration lacks `size`, window planning fails with a structured `invalid_size` error — the window does not open and does not fall back to page or default sizes.
+
+Set `avoid_side_panels=True` to avoid the overlapping T toolbar and N sidebar for this window, including fixed-size windows. Use `False` for the full editor `WINDOW` region. Omitting it or passing `None` preserves the existing policy. Window size, padding and Blender panel input ownership follow their existing rules. Explicit overflow placement still honors `overflow="none"`.
 
 User resizing is off by default. With explicit `resizable=True`, the framework provides resize cursors and left-button gestures on all four edges and corners of the entire window rectangle, including transparent margins. Edges take precedence over the title bar; the remaining title bar still moves the window. `minimum` and `maximum` constrain viewport dimensions, defaulting to 1–4096 per axis; equal limits lock an axis. Declarations must remain valid even when resizing is disabled.
 

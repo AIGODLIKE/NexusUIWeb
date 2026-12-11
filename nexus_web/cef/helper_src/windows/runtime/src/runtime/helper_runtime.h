@@ -111,6 +111,7 @@ struct SurfaceState {
   CefRect popup_rect;
   unsigned int popup_close_generation = 0;
   unsigned int resize_generation = 0;
+  bool awaiting_resized_view = false;
   int ime_composition_caret = 0;
   int ime_rect_count = 0;
   int last_http_status = 0;

@@ -12,6 +12,7 @@
 
 #include "common/contract/event_payload.h"
 #include "common/contract/standard_output_encoding.h"
+#include "common/surface/accelerated_view.h"
 #include "common/surface/webui_context.h"
 #include "../../../../cursor_event_protocol.h"
 #include "contract/scale_geometry.h"
@@ -489,10 +490,10 @@ void HelperRuntime::FillScreenInfo(SurfaceState* surface,
               std::to_string(surface->scale_factor) + " rect=" +
               std::to_string(surface->width) + "x" +
               std::to_string(surface->height) + " expected_pixels=" +
-              std::to_string(ExpectedBackingDimension(
+              std::to_string(ExpectedViewFrameDimension(
                   surface->width, surface->scale_factor)) +
               "x" +
-              std::to_string(ExpectedBackingDimension(
+              std::to_string(ExpectedViewFrameDimension(
                   surface->height, surface->scale_factor)));
   }
 }
@@ -564,13 +565,20 @@ void HelperRuntime::OnAcceleratedPaint(
     AppendLog("accelerated_paint_without_surface");
     return;
   }
+  // During resize Chromium can center the new page inside an old-size
+  // capture. Keep the last complete view (also used by popup composition).
+  if (type == PET_VIEW && surface->resize_generation != 0 &&
+      nexus_web_helper::IsLetterboxedView(info)) {
+    return;
+  }
+
   last_dirty_rect_count_ = static_cast<int>(dirty_rects.size());
   accelerated_count_ += 1;
   surface->accelerated_count += 1;
   saw_shared_handle_ = info.shared_texture_handle != nullptr;
   last_cef_format_ = static_cast<int>(info.format);
-  last_capture_counter_ = info.extra.capture_counter;
-  surface->last_capture_counter = info.extra.capture_counter;
+  last_capture_counter_ = info.extra.has_capture_counter ? info.extra.capture_counter : 0;
+  surface->last_capture_counter = last_capture_counter_;
 
   bool copied = false;
   const bool create_named = options_.enable_named_shared_texture &&
@@ -585,6 +593,13 @@ void HelperRuntime::OnAcceleratedPaint(
                 surface->surface_id, info.shared_texture_handle, create_named,
                 options_.host_pid);
   if (frame.ok) {
+    // A popup repaint may reuse the previous main texture at the same size.
+    // Only a complete main frame can acknowledge the current resize.
+    if (type == PET_VIEW && surface->awaiting_resized_view &&
+        frame.width == ExpectedViewFrameDimension(surface->width, surface->scale_factor) &&
+        frame.height == ExpectedViewFrameDimension(surface->height, surface->scale_factor)) {
+      surface->awaiting_resized_view = false;
+    }
     copied = true;
     copy_success_count_ += 1;
     PublishFrameToHost(surface, frame);

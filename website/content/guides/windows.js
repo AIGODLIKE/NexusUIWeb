@@ -15,7 +15,8 @@ const SITE_GUIDE_WINDOWS = {
           "python",
           'spec = web.window(\n    web.local_app("web/index.html"),\n    title="我的工具",\n    size=web.window_size((640, 420), minimum=(360, 260)),\n    placement=web.window_placement("top_right", margin=(24, 24)),\n    transparent=True,\n)',
         )}
-        <p>窗口默认不可拖边调整。确有需要时设置 resizable=True，并给出合适的最小、最大视口尺寸。网页按可用空间重排，保留原有字号与控件尺寸。允许框架自动避让时，窗口会在编辑区内给拖拽边缘留出空间。</p>
+        <p>想让工具窗口避开 Blender 两侧面板，在 web.window_size 中设置 avoid_side_panels=True。要让预览窗口也能放在侧栏覆盖的范围内，可设为 False。两种窗口可以同时打开，侧栏上的点击仍交给 Blender。</p>
+        <p>窗口默认大小固定。需要拖边时设置 resizable=True，并按页面需要设置最小和最大尺寸。拖动时会保留上一张完整画面，收到新尺寸的完整画面后再切换。旧插件拖边时出现黑条，请同时更新内嵌框架和本机运行组件。这项修复从框架 0.2.13、Windows 组件 0.2.26 和 macOS 组件 0.2.28 开始提供。</p>
       </section>
       <section class="article-section">
         <h2 id="placement">窗口属于 Blender 的编辑器区域</h2>

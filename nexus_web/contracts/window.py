@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal, TypeAlias
 
 from .interaction import WebDragRegionMode, WebHitTestMode
@@ -177,6 +177,7 @@ class WebWindowSize:
     maximum: tuple[int, int] | None = None
     resizable: bool = False
     auto_fit: bool = False
+    avoid_side_panels: bool | None = field(default=None, metadata={"omit_if_none": True})
 
 
 @dataclass(frozen=True, slots=True)

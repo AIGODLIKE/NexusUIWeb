@@ -302,40 +302,40 @@ class WebPlugin:
     def _open_single_window(
         self, window_key: str, spec: WebWindowSpec, *, replace_existing: bool
     ) -> WebWindowOpenResult:
+        from .windowing import call_window_provider
+
         provider = self._provider_for_operation(operation=f"open Web window '{window_key}'")
-        result = provider.call(
+        result = call_window_provider(
+            provider,
             "window_open",
-            {
-                "plugin_id": self._plugin_id,
-                "client_key": self._client_key,
-                "window_key": window_key,
-                "spec": spec,
-                "edge_resize": spec.size.resizable,
-                "default_root": self._root,
-                "area_key": None,
-                "container_rect": None,
-                "replace_existing": replace_existing,
-            },
+            spec,
+            plugin_id=self._plugin_id,
+            client_key=self._client_key,
+            window_key=window_key,
+            default_root=self._root,
+            area_key=None,
+            container_rect=None,
+            replace_existing=replace_existing,
         )
         return web_window_open_result(cast("WebHostWindowOpenResult", result))
 
     def _open_target_windows(
         self, window_key: str, spec: WebWindowSpec, *, target: object, replace_existing: bool
     ) -> WebWindowOpenResult:
+        from .windowing import call_window_provider
+
         area_target = _app_inputs.require_area_target(target)
         provider = self._provider_for_operation(operation=f"open Web window group '{window_key}'")
-        target_result = provider.call(
+        target_result = call_window_provider(
+            provider,
             "window_open_targets",
-            {
-                "plugin_id": self._plugin_id,
-                "client_key": self._client_key,
-                "window_key": window_key,
-                "spec": spec,
-                "edge_resize": spec.size.resizable,
-                "target": area_target,
-                "default_root": self._root,
-                "replace_existing": replace_existing,
-            },
+            spec,
+            plugin_id=self._plugin_id,
+            client_key=self._client_key,
+            window_key=window_key,
+            target=area_target,
+            default_root=self._root,
+            replace_existing=replace_existing,
         )
         return web_window_target_open_result(cast("WebWindowTargetOpenResult", target_result))
 

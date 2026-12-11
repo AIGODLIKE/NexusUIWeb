@@ -241,9 +241,9 @@ bool HelperRuntime::UpdateLiveSurface(
   AppendLog("surface_updated: " + std::to_string(width) + "x" +
             std::to_string(height) + " scale=" +
             std::to_string(surface->scale_factor) + " expected_pixels=" +
-            std::to_string(ExpectedBackingDimension(
+            std::to_string(ExpectedViewFrameDimension(
                 surface->width, surface->scale_factor)) +
-            "x" + std::to_string(ExpectedBackingDimension(
+            "x" + std::to_string(ExpectedViewFrameDimension(
                       surface->height, surface->scale_factor)) +
             " transparent=" + (surface->transparent ? "true" : "false"));
   if (create_sequence > 0) {
@@ -299,10 +299,10 @@ bool HelperRuntime::StartSurfaceBrowser(
   AppendLog("surface_created: " + std::to_string(width) + "x" +
             std::to_string(height) + " scale=" +
             std::to_string(surface->scale_factor) + " expected_pixels=" +
-            std::to_string(ExpectedBackingDimension(
+            std::to_string(ExpectedViewFrameDimension(
                 surface->width, surface->scale_factor)) +
             "x" +
-            std::to_string(ExpectedBackingDimension(
+            std::to_string(ExpectedViewFrameDimension(
                 surface->height, surface->scale_factor)) +
             " transparent=" + (transparent ? "true" : "false"));
   return browser_started;
@@ -497,15 +497,16 @@ bool HelperRuntime::ResizeSurface(const std::string& surface_id,
   if (ScaleFactorChanged(previous_scale_factor, surface->scale_factor)) {
     host->NotifyScreenInfoChanged();
   }
+  surface->awaiting_resized_view = true;
   host->WasResized();
   RefreshResizedView(*surface);
   AppendLog("surface_resized: " + std::to_string(width) + "x" +
             std::to_string(height) + " scale=" +
             std::to_string(surface->scale_factor) + " expected_pixels=" +
             std::to_string(
-                ExpectedBackingDimension(surface->width, surface->scale_factor)) +
+                ExpectedViewFrameDimension(surface->width, surface->scale_factor)) +
             "x" +
-            std::to_string(ExpectedBackingDimension(
+            std::to_string(ExpectedViewFrameDimension(
                 surface->height, surface->scale_factor)));
   return true;
 }

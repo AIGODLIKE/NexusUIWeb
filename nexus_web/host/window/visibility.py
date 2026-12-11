@@ -63,7 +63,7 @@ def _fit_restore(record: WebWindowRecord) -> WebWindowRecord:
     from ...backend.viewport.area import current_window_region_size_for_area
     from ...runtime.geometry import expected_web_window_pixel_size
     from .surface_geometry import sync_helper_surface_geometry
-    from .titlebar_recovery import GatewayWebHostTitlebarRecoveryPort
+    from .titlebar_recovery import GatewayWebHostTitlebarRecoveryPort, recover_record_titlebar_in_current_area
 
     policy = get_web_window_registry().resize_policy(record)
     if policy is not None and policy.auto_fit and record.auto_display_scale:
@@ -87,6 +87,8 @@ def _fit_restore(record: WebWindowRecord) -> WebWindowRecord:
         pixels.width,
         pixels.height,
     )
+    if policy is not None and policy.avoid_side_panels is True:
+        rect = recover_record_titlebar_in_current_area(record, rect=rect, resize_policy=policy)
     if record.rect == rect and record.viewport == viewport:
         return record
     port = GatewayWebHostTitlebarRecoveryPort()

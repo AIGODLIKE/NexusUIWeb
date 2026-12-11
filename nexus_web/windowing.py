@@ -7,10 +7,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 from .area_targets import WebResolvedArea, resolve_area_targets, validate_area_target
 from .contracts.errors import WebSessionError, WebSessionErrorCode
+from .contracts.provider import WINDOW_SIDE_PANELS_CAPABILITY
 from .contracts.window import WebAreaTarget, WebWindowSpec
 from .public import WebAreaSummary, WebWindowInstanceAction
 
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
     from .contracts.session import WebSessionInfo
     from .host import WebHostAreaKey, WebHostLifecycleResult, WebHostPlacementRect, WebWindowOpenResult
     from .host.window.session_plan import WebWindowSessionPlan
+    from .provider.hooks import WebProviderHook
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +120,21 @@ def open_window(
     )
 
 
+def call_window_provider(
+    provider: WebProviderHook,
+    operation: Literal["window_open", "window_open_targets"],
+    spec: WebWindowSpec,
+    **context: object,
+) -> object:
+    """Send a window declaration using the capabilities of the selected provider."""
+
+    if spec.size.avoid_side_panels is not None and WINDOW_SIDE_PANELS_CAPABILITY not in provider.capability_set:
+        raise WebSessionError(
+            WebSessionErrorCode.INVALID_SIZE, "The active Nexus Web provider does not support avoid_side_panels."
+        )
+    return provider.call(operation, {**context, "spec": spec, "edge_resize": spec.size.resizable})
+
+
 def open_window_with_options(options: WebWindowOpenOptions) -> WebWindowOpenResult:
     """Internal opening context shared by the public facade and maintenance clients."""
 
@@ -125,20 +142,18 @@ def open_window_with_options(options: WebWindowOpenOptions) -> WebWindowOpenResu
 
     return cast(
         "WebWindowOpenResult",
-        require_current_provider().call(
+        call_window_provider(
+            require_current_provider(),
             "window_open",
-            {
-                "plugin_id": options.plugin_id,
-                "client_key": options.client_key,
-                "window_key": options.window_key,
-                "spec": options.spec,
-                "edge_resize": options.spec.size.resizable,
-                "default_root": options.default_root,
-                "area_key": options.area_key,
-                "container_rect": options.container_rect,
-                "replace_existing": options.replace_existing,
-                "display_scale_multiplier": options.display_scale_multiplier,
-            },
+            options.spec,
+            plugin_id=options.plugin_id,
+            client_key=options.client_key,
+            window_key=options.window_key,
+            default_root=options.default_root,
+            area_key=options.area_key,
+            container_rect=options.container_rect,
+            replace_existing=options.replace_existing,
+            display_scale_multiplier=options.display_scale_multiplier,
         ),
     )
 
@@ -167,19 +182,17 @@ def open_window_targets(
 
     return cast(
         WebWindowTargetOpenResult,
-        require_current_provider().call(
+        call_window_provider(
+            require_current_provider(),
             "window_open_targets",
-            {
-                "plugin_id": plugin_id,
-                "client_key": client_key,
-                "window_key": window_key,
-                "spec": spec,
-                "edge_resize": spec.size.resizable,
-                "target": target,
-                "default_root": default_root,
-                "replace_existing": replace_existing,
-                "display_scale_multiplier": display_scale_multiplier,
-            },
+            spec,
+            plugin_id=plugin_id,
+            client_key=client_key,
+            window_key=window_key,
+            target=target,
+            default_root=default_root,
+            replace_existing=replace_existing,
+            display_scale_multiplier=display_scale_multiplier,
         ),
     )
 
@@ -255,8 +268,9 @@ def _plan_window_open(options: WebWindowOpenOptions) -> WebPlannedWindowOpen:
         default_root=options.default_root,
         area_key=resolved_area_key,
     )
-    if options.edge_resize or options.spec.size.auto_fit:
-        plan = replace(plan, resize_policy=options.spec.size)
+    size = options.spec.size
+    if options.edge_resize or size.auto_fit or size.avoid_side_panels is not None:
+        plan = replace(plan, resize_policy=replace(size, resizable=options.edge_resize))
     if options.display_scale_multiplier != 1.0:
         from .host.window.session_plan import with_web_window_scale_multiplier
 

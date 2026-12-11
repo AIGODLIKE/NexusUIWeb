@@ -201,6 +201,7 @@ class RuntimeInputs:
 _BRIDGE_PRIVATE_SOURCES = frozenset(
     {
         "nexus_web/native/src/common/nexus_web_page_fault.c",
+        "nexus_web/native/src/common/nexus_web_present_rect.h",
         "nexus_web/native/src/macos/nexus_web_bridge_macos.mm",
         "nexus_web/native/src/macos/nexus_web_bridge_macos_gpu.h",
         "nexus_web/native/src/macos/nexus_web_bridge_macos_gpu.mm",

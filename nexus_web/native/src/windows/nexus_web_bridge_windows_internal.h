@@ -1,6 +1,7 @@
 #ifndef NEXUS_WEB_BRIDGE_WINDOWS_INTERNAL_H_
 #define NEXUS_WEB_BRIDGE_WINDOWS_INTERNAL_H_
 
+#include "../common/nexus_web_present_rect.h"
 #include "../../include/nexus_web_bridge.h"
 #include "../../include/nexus_web_bridge_contract.h"
 #include "../../include/nexus_web_windows_frame_shared.h"
@@ -163,6 +164,7 @@ typedef struct NexusWindowsGlRingImport {
 } NexusWindowsGlRingImport;
 
 typedef struct NexusWindowsCefGpuSlot {
+  NexusPresentRect presentation;
   HANDLE frame_shared_mapping;
   NexusWebWindowsFrameSharedMemory* frame_shared_memory;
   void* texture;
