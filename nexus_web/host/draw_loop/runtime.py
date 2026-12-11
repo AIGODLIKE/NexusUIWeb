@@ -6,6 +6,7 @@ import time
 
 from ...contracts.errors import RECOVERABLE_EXCEPTIONS, ignore_exception
 from ...contracts.session import WebFrameDrawResult, WebSessionStatus
+from ...runtime.webui.action.builtins import flush_pending_builtin_actions
 from ..window.display_refresh import web_host_display_refresh_hz
 from ..window.registry import (
     WebHostAreaKey,
@@ -368,6 +369,7 @@ def web_host_pump_timer_tick(state: WebHostDrawLoopState) -> float | None:
         ),
         visible_session_ids,
     )
+    flush_pending_builtin_actions()
     _merge_frame_ready(state, pump_result)
     _prune_frame_state(state, visible_session_ids)
     animation_activity = _animation_redraw_activity(

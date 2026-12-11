@@ -167,9 +167,7 @@ const SITE_API_PAGE_CORE = {
           <code>action.call("blender.object.select", payload)</code>
           取消目标视图层其他对象的选择，再选中并激活目标，返回 {id,
           selected:true}。
-          <code>blender.object.delete</code> 删除该对象数据及其链接，返回 {id,
-          deleted:true}，并非仅从当前集合移除。
-          这些动作不会自动弹出业务确认框，也不承诺新增撤销步骤；需要确认与撤销时，沿用插件自己的操作设计。
+          <code>blender.object.delete</code> 删除对象及其在各集合中的链接，成功时返回 {id, deleted:true}。启用 Blender 全局撤销且撤销步数大于 0 时，每次成功删除都占一个独立撤销步骤。选择对象不会单独建立撤销步骤。删除前请在插件界面确认目标。
         </p>
         <p>
           两种内置动作都要求 payload 携带

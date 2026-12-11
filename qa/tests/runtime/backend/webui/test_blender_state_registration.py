@@ -5,6 +5,8 @@ from typing import cast
 
 import pytest
 
+from nexus_web.backend import environment
+from nexus_web.backend.webui import actions as backend_actions
 from nexus_web.backend.webui import interaction_transform as backend_interaction_transform
 from nexus_web.backend.webui.state import watchers as webui_state_watchers
 from nexus_web.client_context import create_client_context
@@ -24,6 +26,7 @@ from nexus_web.runtime.webui.state.registry import (
 from qa.tests._webui_tokens import (
     NEXUS_WEB_STATE_PLUGIN_READ,
 )
+from qa.tests.runtime.backend._backend_fixtures import _FakeBpyEnvironment
 from qa.tests.runtime.backend.webui._blender_state_fixtures import (
     _install_fake_blender_state,
     _query,
@@ -227,6 +230,28 @@ def test_blender_builtin_state_install_failure_rolls_back_partial_stage(
     ]
     assert host_webui_state._installed is False
     assert host_webui_state._install_pending is False
+
+
+def test_delete_operator_partial_registration_rolls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    env = _FakeBpyEnvironment()
+    monkeypatch.setattr(environment, "load_bpy_module", lambda: env.module)
+    monkeypatch.setattr(backend_actions, "_operator_class", None)
+    register = env.utils.register_class
+
+    def register_then_fail(cls: type[object]) -> None:
+        register(cls)
+        raise ValueError("Registration interrupted")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(env.utils, "register_class", register_then_fail)
+        with pytest.raises(RuntimeError, match="register the object delete operator"):
+            host_webui_state.install_web_host_builtin_state_providers()
+    assert not env.utils.active
+    assert not host_webui_state.web_host_builtin_state_cleanup_pending()
+    backend_actions.register_object_delete_operator()
+    assert len(env.utils.active) == 1
+    backend_actions.unregister_object_delete_operator()
+    assert not env.utils.active
 
 
 def test_interaction_undo_operator_retains_failed_cleanup_for_retry(

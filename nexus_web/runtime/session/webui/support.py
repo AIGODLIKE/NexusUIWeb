@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
-from ....contracts.session import WebSessionInfo
+from ....contracts.session import _TERMINAL_SESSION_STATUSES, WebSessionInfo
 from ....contracts.source import WebSourceKind
 from ...availability.package.metadata import CURRENT_WEB_PROTOCOL
 from ...source.resource_resolver import WEB_LOCAL_PAGE_SCHEME, is_local_origin_host
-from ...webui.protocol import WebUIRequest, WebUIRequestChannel, WebUIResponse, error_response
+from ...webui.protocol import WebUIRequest, WebUIRequestChannel, WebUIResponse, encode_response, error_response
 from ...webui.protocol_base import JSONValue, WebUIErrorCode, WebUIProtocolError
+from ...webui.session_identity import connection_identity_matches
 
 ContextLifecycleIdentity = tuple[str, str, str, bool, int, int]
 
@@ -60,6 +61,14 @@ def webui_document_is_trusted(session: WebSessionInfo) -> bool:
     return session.source.kind == WebSourceKind.LOCAL_PLUGIN and session.document_id is not None
 
 
+def action_source_is_current(source: WebSessionInfo, current: WebSessionInfo | None) -> bool:
+    return (
+        current is not None
+        and current.status not in _TERMINAL_SESSION_STATUSES
+        and connection_identity_matches(source, current)
+    )
+
+
 def local_file_document_key(url: str | None) -> tuple[str, str, str] | None:
     """Return the local document key for a framework-local page URL.
 
@@ -101,6 +110,23 @@ def is_interaction_update_message(value: JSONValue) -> bool:
     if not isinstance(value, dict):
         return False
     return value.get("channel") == "interaction" and value.get("method") == "interaction.update"
+
+
+def encode_response_for_delivery(response: WebUIResponse) -> str:
+    try:
+        return encode_response(response)
+    except WebUIProtocolError:
+        return encode_response(
+            error_response(
+                request_id=response.request_id,
+                session_id=response.session_id,
+                document_id=response.document_id,
+                channel=response.channel,
+                method=response.method,
+                code=WebUIErrorCode.SERIALIZATION_FAILED,
+                message="WebUI response could not be serialized.",
+            )
+        )
 
 
 def error_response_from_payload(
@@ -180,7 +206,9 @@ def response_channel_for_value(value: JSONValue | None) -> WebUIRequestChannel |
 
 __all__ = [
     "ContextLifecycleIdentity",
+    "action_source_is_current",
     "context_identity_from_payload",
+    "encode_response_for_delivery",
     "error_response_from_payload",
     "is_interaction_update_message",
     "json_bool",

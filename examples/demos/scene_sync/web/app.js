@@ -343,7 +343,7 @@
     };
     if (els.deleteTarget) { els.deleteTarget.textContent = state.pendingDelete.name; }
     if (els.deleteConfirm) { els.deleteConfirm.hidden = false; }
-    setGuard(t("guard.confirm", {}, "Confirm permanent deletion of the active object."), "idle");
+    setGuard(t("guard.confirm", {}, "Confirm deletion of the active object."), "idle");
   }
 
   function deleteActiveObject() {

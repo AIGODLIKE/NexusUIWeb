@@ -32,6 +32,7 @@ __all__ = [
 ]
 
 from collections.abc import Callable, Iterator
+from concurrent.futures import Future
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol, cast, overload
@@ -62,7 +63,11 @@ from nexus_web.host.session_port import BlenderWebSessionHostPort
 from nexus_web.runtime.session.state.store import WebSessionStore
 from nexus_web.runtime.session.webui.event_pump import WebUIEventPump
 from nexus_web.runtime.session.webui.interaction import WebUIInteractionTransformPump
-from nexus_web.runtime.webui.action.builtins import BuiltinActionDispatchResult, dispatch_builtin_webui_action
+from nexus_web.runtime.webui.action.builtins import (
+    BuiltinActionDispatchResult,
+    dispatch_builtin_webui_action,
+    flush_pending_builtin_actions,
+)
 from nexus_web.runtime.webui.helper_event import WebUIHelperEvent
 from nexus_web.runtime.webui.host_message import HostMessage
 from nexus_web.runtime.webui.interaction.transform_controller import (
@@ -386,6 +391,7 @@ def _install_fake_blender_state(monkeypatch: pytest.MonkeyPatch) -> _FakeBpy:
     monkeypatch.setattr(host_webui_state, "_installed", False)
     monkeypatch.setattr(host_webui_state, "_install_pending", False)
     monkeypatch.setattr(host_webui_state, "install_blender_webui_state_watchers", _skip_watchers)
+    monkeypatch.setattr(host_webui_state, "register_object_delete_operator", lambda: None)
     monkeypatch.setattr(host_webui_state, "register_interaction_transform_undo_operator", lambda: True)
     monkeypatch.setattr(host_webui_state, "unregister_interaction_transform_undo_operator", lambda: None)
     fake = _fake_bpy()
@@ -538,6 +544,7 @@ def _dispatch_builtin_action(
     scheduler: WebUIStateScheduler,
     name: str,
     payload: JSONValue,
+    before_timer: Callable[[], None] | None = None,
 ) -> BuiltinActionDispatchResult:
     document_id = session.document_id
     assert document_id is not None
@@ -562,6 +569,12 @@ def _dispatch_builtin_action(
             allowed_state_keys=allowed_state_keys,
         ),
     )
+    if before_timer is not None:
+        assert isinstance(result, Future) and not result.done()
+        before_timer()
+    if isinstance(result, Future):
+        flush_pending_builtin_actions()
+        return result.result(timeout=0)
     assert result is not None
     return result
 

@@ -16,6 +16,7 @@ from nexus_web.runtime.session.webui.event_pump import WebUIEventPump
 from nexus_web.runtime.webui.action import registry as action_registry
 from nexus_web.runtime.webui.action import resource_scope
 from nexus_web.runtime.webui.action.builtins import (
+    BuiltinActionDispatchResult,
     discard_builtin_webui_actions,
     dispatch_builtin_webui_action,
     register_builtin_webui_action,
@@ -842,7 +843,7 @@ def test_webui_builtin_actions_share_request_budget() -> None:
 
     assert all(response is not None for response in responses)
     last_response = responses[-1]
-    assert last_response is not None
+    assert isinstance(last_response, BuiltinActionDispatchResult)
     assert last_response.response.error is not None
     assert last_response.response.error["code"] == WebUIErrorCode.RATE_LIMITED.value
 

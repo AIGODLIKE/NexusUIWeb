@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from concurrent.futures import Future
 from dataclasses import dataclass
+from functools import partial
 
 from ....contracts.session import WebSessionInfo
-from ...webui.action.builtins import dispatch_builtin_webui_action
+from ...webui.action.builtins import BuiltinActionDispatchResult, dispatch_builtin_webui_action
 from ...webui.action.registry import WebUIActionDispatchContext, dispatch_webui_action
 from ...webui.animation_protocol import WebUIAnimationRequest, parse_animation_request
 from ...webui.event_dispatch import WEBUI_EXTERNAL_FILES_IMPORT_EVENT, handle_event_request
 from ...webui.host_message import HostMessage
 from ...webui.protocol import (
     WEBUI_RESOURCE_IO_METHODS,
-    WebUIActionRequest,
     WebUIEventRequest,
     WebUIRequest,
     WebUIResponse,
@@ -55,10 +57,19 @@ def dispatch_webui_parsed_request(
     state_scheduler: WebUIStateScheduler,
     interaction_transform: WebUIInteractionTransformPump,
     host_port: WebSessionHostPort,
+    source_is_current: Callable[[], bool],
+    send_deferred_response: Callable[[WebUIResponse], bool],
     operation_key: str = "",
 ) -> WebUIDispatchResult:
     if request.channel == "action":
-        return _dispatch_action(session=session, request=request, value=value, state_scheduler=state_scheduler)
+        return _dispatch_action(
+            session=session,
+            request=request,
+            value=value,
+            state_scheduler=state_scheduler,
+            source_is_current=source_is_current,
+            send_deferred_response=send_deferred_response,
+        )
     if request.channel == "animation":
         return _dispatch_animation(session=session, request=request, value=value, host_port=host_port)
     if request.channel == "state":
@@ -180,54 +191,36 @@ def _dispatch_action(
     request: WebUIRequest,
     value: JSONValue,
     state_scheduler: WebUIStateScheduler,
+    source_is_current: Callable[[], bool],
+    send_deferred_response: Callable[[WebUIResponse], bool],
 ) -> WebUIDispatchResult:
     try:
         action_request = parse_action_request(value, request)
     except WebUIProtocolError as exc:
         return _parse_error_result(session=session, request=request, error=exc)
-    response, host_messages = _dispatch_webui_action(
-        session=session,
-        request=action_request,
-        state_scheduler=state_scheduler,
-    )
-    return WebUIDispatchResult(response, host_messages)
-
-
-def _dispatch_webui_action(
-    *,
-    session: WebSessionInfo,
-    request: WebUIActionRequest,
-    state_scheduler: WebUIStateScheduler,
-) -> tuple[WebUIResponse, tuple[HostMessage, ...]]:
     if not _support.webui_document_is_trusted(session):
-        return (
-            error_response(
-                request_id=request.request_id,
-                session_id=session.session_id,
-                document_id=request.document_id,
-                channel="action",
-                method="action.call",
+        return WebUIDispatchResult(
+            _support.request_error_response(
+                request=request,
+                session=session,
                 code=WebUIErrorCode.ORIGIN_NOT_ALLOWED,
                 message="WebUI actions are only accepted from local plugin pages.",
             ),
-            (),
         )
     document_id = current_document_id_for_request(session=session, request=request)
     if document_id is None:
-        return (
-            error_response(
-                request_id=request.request_id,
-                session_id=session.session_id,
-                document_id=request.document_id,
-                channel="action",
-                method="action.call",
+        return WebUIDispatchResult(
+            _support.request_error_response(
+                request=request,
+                session=session,
                 code=WebUIErrorCode.SESSION_CLOSED,
                 message="WebUI document is no longer active.",
             ),
-            (),
         )
 
     def validate_state_guard(payload: JSONValue, allowed_state_keys: tuple[str, ...]) -> ValidatedStateGuard:
+        if not source_is_current():
+            raise WebUIProtocolError(WebUIErrorCode.SESSION_CLOSED, "The action's document is no longer current.")
         return state_scheduler.validate_action_state_guard(
             session=session,
             payload=payload,
@@ -242,9 +235,12 @@ def _dispatch_webui_action(
         surface_id=session.surface_id,
         window_key=session.window_key,
         origin=_support.origin_for_session(session),
-        request=request,
+        request=action_request,
         validate_state_guard=validate_state_guard,
     )
+    if isinstance(builtin_result, Future):
+        builtin_result.add_done_callback(partial(_finish_deferred_builtin, source_is_current, send_deferred_response))
+        return WebUIDispatchResult(None)
     result = (
         builtin_result
         if builtin_result is not None
@@ -260,7 +256,7 @@ def _dispatch_webui_action(
                 window_key=session.window_key,
                 origin=_support.origin_for_session(session),
             ),
-            request=request,
+            request=action_request,
             validate_state_guard=validate_state_guard,
         )
     )
@@ -274,8 +270,22 @@ def _dispatch_webui_action(
                     client_key=session.client_key,
                     key=key,
                 )
-        return result.response, state_scheduler.flush_session(session=session)
-    return result.response, ()
+        return WebUIDispatchResult(result.response, state_scheduler.flush_session(session=session))
+    return WebUIDispatchResult(result.response)
+
+
+def _finish_deferred_builtin(
+    source_is_current: Callable[[], bool],
+    send: Callable[[WebUIResponse], bool],
+    done: Future[BuiltinActionDispatchResult],
+) -> None:
+    if done.cancelled():
+        return
+    completed = done.result()
+    for key in completed.invalidates:
+        invalidate_builtin_state_subscriptions(key=key)
+    if source_is_current():
+        send(completed.response)
 
 
 def _dispatch_animation(

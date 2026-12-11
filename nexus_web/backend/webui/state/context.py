@@ -18,6 +18,7 @@ class BlenderStateContextHint:
     """Stable Blender context copied from the Web host window binding."""
 
     window_token: str
+    window_pointer: int
     scene_id: str
     view_layer_id: str
     generation: str
@@ -80,13 +81,11 @@ def snapshot_blender_state_context_for_area(
     if bpy is None:
         return None
     try:
-        for manager_index, window_manager in enumerate(_iter_collection(_window_managers(bpy))):
-            for window_index, window in enumerate(_iter_collection(getattr(window_manager, "windows", ()))):
-                if _object_pointer(window) != window_pointer:
-                    continue
-                if not _window_has_area(window, area_pointer=area_pointer):
-                    return None
-                return _hint_for_window(window, window_token=f"window:{manager_index}:{window_index}")
+        match = _find_window(bpy, window_pointer)
+        if match is not None:
+            window, token = match
+            if _window_has_area(window, area_pointer=area_pointer):
+                return _hint_for_window(window, window_token=token, window_pointer=window_pointer)
     except (RuntimeError, TypeError, ReferenceError) as exc:
         ignore_exception(
             "NexusWebBackend",
@@ -97,7 +96,25 @@ def snapshot_blender_state_context_for_area(
     return None
 
 
-def _hint_for_window(window: object, *, window_token: str) -> BlenderStateContextHint | None:
+def _find_window(bpy: object, pointer: int) -> tuple[object, str] | None:
+    for manager_index, manager in enumerate(_iter_collection_items(_window_managers(bpy))):
+        for window_index, window in enumerate(_iter_collection_items(getattr(manager, "windows", ()))):
+            if _object_pointer(window) == pointer:
+                return window, f"window:{manager_index}:{window_index}"
+    return None
+
+
+def current_action_window(bpy: object) -> object | None:
+    """Find the current Blender window for an action without relying on its list index."""
+
+    hint = current_blender_state_context_hint()
+    if hint is None:
+        return getattr(getattr(bpy, "context", None), "window", None)
+    match = _find_window(bpy, hint.window_pointer)
+    return match[0] if match is not None else None
+
+
+def _hint_for_window(window: object, *, window_token: str, window_pointer: int) -> BlenderStateContextHint | None:
     scene = getattr(window, "scene", None)
     view_layer = getattr(window, "view_layer", None)
     if scene is None or view_layer is None:
@@ -116,6 +133,7 @@ def _hint_for_window(window: object, *, window_token: str) -> BlenderStateContex
     generation = f"{window_token}:{scene_id}:{view_layer_id}"
     return BlenderStateContextHint(
         window_token=window_token,
+        window_pointer=window_pointer,
         scene_id=scene_id,
         view_layer_id=view_layer_id,
         generation=generation,
@@ -124,7 +142,7 @@ def _hint_for_window(window: object, *, window_token: str) -> BlenderStateContex
 
 def _window_has_area(window: object, *, area_pointer: int) -> bool:
     screen = getattr(window, "screen", None)
-    return any(_object_pointer(area) == area_pointer for area in _iter_collection(getattr(screen, "areas", ())))
+    return any(_object_pointer(area) == area_pointer for area in _iter_collection_items(getattr(screen, "areas", ())))
 
 
 def _window_managers(bpy: object) -> object:
@@ -171,10 +189,6 @@ def _object_pointer(value: object | None) -> int | None:
     return pointer
 
 
-def _iter_collection(values: object) -> tuple[object, ...]:
-    return tuple(_iter_collection_items(values))
-
-
 def _iter_collection_items(values: object) -> Iterator[object]:
     try:
         return iter(cast(Iterable[object], values))
@@ -187,6 +201,7 @@ __all__ = [
     "BlenderStateFingerprint",
     "BlenderStatePollTarget",
     "bind_blender_state_context_hint",
+    "current_action_window",
     "current_blender_state_context_hint",
     "snapshot_blender_state_context_for_area",
 ]

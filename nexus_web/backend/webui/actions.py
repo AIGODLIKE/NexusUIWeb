@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from functools import partial
 from types import MappingProxyType
 from typing import cast
 
 from ...contracts.json import JSONValue
 from ...public import WebStateQuery
+from .. import registry
 from ..environment import require_bpy_module
 from .state.common import (
     BLENDER_ACTIVE_OBJECT_STATE_KEY,
@@ -29,6 +32,7 @@ from .state.common import (
     query_string_list,
     resolve_blender_context,
 )
+from .state.context import current_action_window
 
 BLENDER_OBJECT_SELECT_ACTION = "blender.object.select"
 BLENDER_OBJECT_DELETE_ACTION = "blender.object.delete"
@@ -40,12 +44,15 @@ _OBJECT_ACTION_GUARD_KEYS: tuple[str, ...] = (
 )
 
 
+_operator_class: type[object] | None = None
+_authorized_write: Callable[[], object] | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class BlenderWebUIActionContext:
     """Backend action context translated from the runtime state guard."""
 
     state_key: str
-    canonical_key: str
     query: Mapping[str, JSONValue]
     member_ids: frozenset[str]
 
@@ -60,7 +67,7 @@ class BlenderWebUIActionSpec:
     allowed_state_keys: tuple[str, ...]
 
 
-BlenderWebUIActionHandler = Callable[[JSONValue, BlenderWebUIActionContext], JSONValue]
+BlenderWebUIActionHandler = Callable[[JSONValue, BlenderWebUIActionContext], JSONValue | Callable[[], JSONValue]]
 
 
 def blender_webui_action_specs() -> tuple[BlenderWebUIActionSpec, ...]:
@@ -92,7 +99,7 @@ def blender_webui_action_specs() -> tuple[BlenderWebUIActionSpec, ...]:
 
 
 def _select_object_action(payload: JSONValue, context: BlenderWebUIActionContext) -> JSONValue:
-    _bpy, resolved, obj = _resolve_guarded_object(payload, context)
+    _bpy, resolved, obj = _resolve_guarded_object(_payload_object_id(payload), context)
     for candidate in iter_context_objects(resolved):
         _select_set(candidate, False, resolved=resolved)
     _select_set(obj, True, resolved=resolved)
@@ -100,27 +107,113 @@ def _select_object_action(payload: JSONValue, context: BlenderWebUIActionContext
     return {"id": object_id(obj), "selected": True}
 
 
-def _delete_object_action(payload: JSONValue, context: BlenderWebUIActionContext) -> JSONValue:
-    bpy, _resolved, obj = _resolve_guarded_object(payload, context)
-    data = getattr(bpy, "data", None)
-    objects = getattr(data, "objects", None)
-    remove = getattr(objects, "remove", None)
-    if not callable(remove):
-        raise BlenderWebUIStateError("provider_failed", "Blender object deletion is unavailable.")
+def _delete_object_action(payload: JSONValue, context: BlenderWebUIActionContext) -> Callable[[], JSONValue]:
+    target_id = _payload_object_id(payload)
+    _resolve_guarded_object(target_id, context)
+
+    def execute() -> JSONValue:
+        bpy, resolved, obj = _resolve_guarded_object(target_id, context)
+        _delete_with_undo(bpy, resolved, obj)
+        return {"id": target_id, "deleted": True}
+
+    return execute
+
+
+def _execute_object_delete(_operator: object, _context: object) -> set[str]:
+    global _authorized_write
+    write, _authorized_write = _authorized_write, None
+    if write is None:
+        return {"CANCELLED"}
+    write()
+    return {"FINISHED"}
+
+
+def register_object_delete_operator() -> None:
+    global _operator_class
+    if _operator_class is not None:
+        return
+    bpy = require_bpy_module()
+    operator_class = type(
+        "NEXUS_WEB_OT_delete_object",
+        (bpy.types.Operator,),
+        {
+            "bl_idname": "nexus_web.delete_object",
+            "bl_label": "Delete Web Object",
+            "bl_options": {"INTERNAL", "UNDO"},
+            "execute": _execute_object_delete,
+        },
+    )
+    # The host rollback must own the class even if Blender raises after registering it.
+    _operator_class = operator_class
     try:
-        remove(obj, do_unlink=True)
+        registry.register_blender_class(operator_class)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError("Blender could not register the object delete operator.") from exc
+
+
+def unregister_object_delete_operator() -> None:
+    global _operator_class
+    if _operator_class is None:
+        return
+    try:
+        registry.unregister_blender_class(_operator_class)
+    except (RuntimeError, TypeError, ValueError) as exc:
+        if registry.is_blender_class_registered(_operator_class):
+            raise RuntimeError("Blender could not unregister the object delete operator.") from exc
+    _operator_class = None
+
+
+def _delete_with_undo(bpy: object, resolved: ResolvedBlenderContext, obj: object) -> None:
+    context = getattr(bpy, "context", None)
+    window = current_action_window(bpy)
+    if window is None:
+        raise BlenderWebUIStateError("state_not_found", "The Blender window for this deletion is unavailable.")
+    wm = getattr(context, "window_manager", None)
+    override = getattr(context, "temp_override", None)
+    if not callable(override) or getattr(wm, "is_interface_locked", False):
+        raise BlenderWebUIStateError("provider_failed", "Blender is not ready to delete objects.")
+    if not getattr(obj, "is_editable", False) or getattr(obj, "mode", None) != "OBJECT":
+        raise BlenderWebUIStateError("provider_failed", "The target must be editable and in Object Mode.")
+    objects = getattr(getattr(bpy, "data", None), "objects", None)
+    remove = getattr(objects, "remove", None)
+    operator = getattr(getattr(getattr(bpy, "ops", None), "nexus_web", None), "delete_object", None)
+    if not callable(remove) or not callable(operator):
+        raise BlenderWebUIStateError("provider_failed", "The Blender delete operator is unavailable.")
+
+    try:
+        with cast(
+            AbstractContextManager[object],
+            override(window=window, scene=resolved.scene, view_layer=resolved.view_layer),
+        ):
+            if getattr(context, "mode", None) != "OBJECT":
+                raise BlenderWebUIStateError("provider_failed", "Blender deletion requires Object Mode.")
+            _call_delete_operator(operator, partial(remove, obj, do_unlink=True))
     except ReferenceError as exc:
-        raise BlenderWebUIStateError("state_not_found", "Blender object id is not available.") from exc
-    except TypeError as exc:
-        raise BlenderWebUIStateError("provider_failed", "Blender object deletion requires do_unlink support.") from exc
-    return {"id": _payload_object_id(payload), "deleted": True}
+        raise BlenderWebUIStateError("state_not_found", "The Blender object or window is no longer available.") from exc
+    except BlenderWebUIStateError:
+        raise
+    except (TypeError, RuntimeError) as exc:
+        raise BlenderWebUIStateError("provider_failed", "Blender could not delete the object.") from exc
+
+
+def _call_delete_operator(operator: Callable[..., object], write: Callable[[], object]) -> None:
+    global _authorized_write
+    if _authorized_write is not None:
+        raise BlenderWebUIStateError("provider_failed", "A guarded deletion is already running.")
+    _authorized_write = write
+    try:
+        # Blender disables operator undo for Python callers unless explicitly requested.
+        result = operator("EXEC_DEFAULT", True)
+        if result != {"FINISHED"} or _authorized_write is not None:
+            raise BlenderWebUIStateError("provider_failed", "Blender cancelled the deletion.")
+    finally:
+        _authorized_write = None
 
 
 def _resolve_guarded_object(
-    payload: JSONValue,
+    object_id_value: str,
     context: BlenderWebUIActionContext,
 ) -> tuple[object, ResolvedBlenderContext, object]:
-    object_id_value = _payload_object_id(payload)
     if object_id_value not in context.member_ids:
         raise BlenderWebUIStateError("resync_required", "Blender object action source snapshot is stale.")
     if not _guard_allows_object_id(object_id_value, context):
@@ -232,4 +325,6 @@ __all__ = [
     "BlenderWebUIActionHandler",
     "BlenderWebUIActionSpec",
     "blender_webui_action_specs",
+    "register_object_delete_operator",
+    "unregister_object_delete_operator",
 ]

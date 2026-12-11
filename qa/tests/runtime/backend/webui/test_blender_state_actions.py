@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from concurrent.futures import CancelledError
+from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 from typing import cast
 
 import pytest
 from typing_extensions import override
 
+from nexus_web.backend.webui import actions as backend_actions
 from nexus_web.backend.webui.actions import BLENDER_OBJECT_DELETE_ACTION, BLENDER_OBJECT_SELECT_ACTION
 from nexus_web.backend.webui.state import fingerprints as backend_state_fingerprints
 from nexus_web.backend.webui.state.common import (
@@ -15,10 +19,14 @@ from nexus_web.backend.webui.state.common import (
     BLENDER_SELECTION_STATE_KEY,
 )
 from nexus_web.backend.webui.state.context import BlenderStatePollTarget
+from nexus_web.contracts.errors import WebSessionErrorCode
 from nexus_web.contracts.json import JSONValue
 from nexus_web.host.session_port import BlenderWebSessionHostPort
+from nexus_web.host.window.registry import WebHostAreaKey, get_web_window_registry
 from nexus_web.runtime.session.state.store import WebSessionStore
+from nexus_web.runtime.session.webui import request_dispatch
 from nexus_web.runtime.session.webui.event_pump import WebUIEventPump
+from nexus_web.runtime.webui.action.builtins import flush_pending_builtin_actions
 from nexus_web.runtime.webui.protocol_base import (
     WebUIErrorCode,
 )
@@ -91,45 +99,197 @@ def test_blender_object_action_rejects_id_outside_source_snapshot(monkeypatch: p
     assert [obj.session_uid for obj in fake.data.objects] == [101, 102, 103, 201]
 
 
-def test_blender_object_delete_accepts_current_state_ref(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("source", ["current", "failed", "reconnected", "rebound"])
+def test_only_current_document_and_window_can_finish_delete(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, source: str
+) -> None:
     fake = _install_fake_blender_state(monkeypatch)
-    session = _web_session(
-        plugin_id="plugin.blender_delete",
-        client_key="client.blender_delete",
+    store = WebSessionStore()
+    session = _create_web_session(store, plugin_id="plugin.blender_delete", client_key="client.blender_delete")
+    _register_fake_window_record(tmp_path, session)
+    manager = fake.data.window_managers[0]
+    window = manager.windows[0]
+
+    def operator(execution: str, undo: bool) -> set[str]:
+        assert (execution, undo) == ("EXEC_DEFAULT", True)
+        return backend_actions._execute_object_delete(None, None)
+
+    def override_context(**kwargs: object) -> nullcontext[None]:
+        assert kwargs == {"window": window, "scene": window.scene, "view_layer": window.view_layer}
+        return nullcontext()
+
+    monkeypatch.setattr(_FakeObject, "is_editable", True, raising=False)
+    monkeypatch.setattr(
+        fake, "context", SimpleNamespace(mode="OBJECT", temp_override=override_context, window_manager=manager)
     )
-    scheduler = WebUIStateScheduler()
-    response, messages = scheduler.handle_request(
+    monkeypatch.setattr(fake, "ops", SimpleNamespace(nexus_web=SimpleNamespace(delete_object=operator)))
+    invalidated: list[str] = []
+    invalidate = request_dispatch.invalidate_builtin_state_subscriptions
+
+    def record_invalidation(*, key: str) -> int:
+        invalidated.append(key)
+        return invalidate(key=key)
+
+    monkeypatch.setattr(request_dispatch, "invalidate_builtin_state_subscriptions", record_invalidation)
+    pump = WebUIEventPump(session_store=store, host_port=BlenderWebSessionHostPort())
+    snapshot, _ = pump.state_scheduler.handle_request(
         session=session,
         origin="local",
         request=_state_request(
             session=session,
-            request_id="request.get.object.delete",
+            request_id="snapshot",
             method="state.get",
-            key="blender.object",
-            query=_query(id="obj:102", fields=["id", "type"]),
+            key=BLENDER_OBJECT_STATE_KEY,
+            query=_query(id="obj:102", fields=["id"]),
         ),
     )
-    assert messages == ()
-    assert response.error is None
-    result = cast(dict[str, JSONValue], response.result)
-    assert isinstance(result["stateRef"], str)
+    assert snapshot.error is None and isinstance(snapshot.result, dict)
+    helper = _FakeWebUIHelper(
+        (
+            _webui_message_event(
+                session,
+                {
+                    "protocolVersion": 1,
+                    "messageType": "request",
+                    "channel": "action",
+                    "method": "action.call",
+                    "requestId": "delete",
+                    "sessionId": session.session_id,
+                    "documentId": session.document_id,
+                    "name": BLENDER_OBJECT_DELETE_ACTION,
+                    "payload": {
+                        "id": "obj:102",
+                        "stateKey": BLENDER_OBJECT_STATE_KEY,
+                        "canonicalKey": snapshot.result["canonicalKey"],
+                        "stateRef": snapshot.result["stateRef"],
+                    },
+                },
+            ),
+        )
+    )
+    assert pump.pump_session(session, helper) == 1
+    assert not helper.sent_page_data and len(fake.data.objects.values) == 4
 
-    action = _dispatch_builtin_action(
+    if source == "failed":
+        store.mark_session_error(
+            session.session_id, code=WebSessionErrorCode.HELPER_UNAVAILABLE, message="Lost surface"
+        )
+    elif source == "reconnected":
+        store.activate_context(
+            session.session_id,
+            document_id=str(session.document_id),
+            context_token="replacement",
+            url=session.source.value,
+            trusted=True,
+            helper_epoch=1,
+        )
+    elif source == "rebound":
+        manager.windows[0] = _FakeWindow(
+            scene=window.scene, view_layer=window.view_layer, pointer=201, screen=window.screen
+        )
+        get_web_window_registry().update_area_key(
+            plugin_id=session.plugin_id,
+            window_key="main",
+            area_key=WebHostAreaKey(window_pointer=201, area_pointer=300),
+        )
+
+    flush_pending_builtin_actions()
+    assert [obj.session_uid for obj in fake.data.objects] == (
+        [101, 103, 201] if source == "current" else [101, 102, 103, 201]
+    )
+    assert invalidated == (
+        ["blender.activeObject", "blender.objects", "blender.object", "blender.selection"]
+        if source == "current"
+        else []
+    )
+    if source == "current":
+        assert _decode_last_webui_response(helper)["result"] == {"id": "obj:102", "deleted": True}
+        assert [obj.session_uid for obj in window.view_layer.objects.values] == [101]
+    elif source == "rebound":
+        error = cast(dict[str, JSONValue], _decode_last_webui_response(helper)["error"])
+        assert error["code"] == WebUIErrorCode.RESYNC_REQUIRED.value
+    else:
+        assert not helper.sent_page_data
+
+
+@pytest.mark.parametrize("change", ["snapshot", "object", "window"])
+def test_deferred_delete_rechecks_before_writing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, change: str) -> None:
+    fake = _install_fake_blender_state(monkeypatch)
+    session = _web_session(plugin_id="plugin.deferred_delete", client_key="client.deferred_delete")
+    _register_fake_window_record(tmp_path, session)
+    scheduler = WebUIStateScheduler()
+    response, _ = scheduler.handle_request(
+        session=session,
+        origin="local",
+        request=_state_request(
+            session=session,
+            request_id="get-before-delete",
+            method="state.get",
+            key=BLENDER_OBJECT_STATE_KEY,
+            query=_query(id="obj:102", fields=["id"]),
+        ),
+    )
+    assert response.error is None and isinstance(response.result, dict)
+
+    def change_after_admission() -> None:
+        assert len(fake.data.objects.values) == 4
+        if change == "snapshot":
+            scheduler.invalidate_state_key(key=BLENDER_OBJECT_STATE_KEY)
+        elif change == "object":
+            fake.data.objects.remove(fake.data.objects[1], do_unlink=True)
+        else:
+            fake.data.window_managers[0].windows.clear()
+
+    result = _dispatch_builtin_action(
         session=session,
         scheduler=scheduler,
         name=BLENDER_OBJECT_DELETE_ACTION,
         payload={
             "id": "obj:102",
             "stateKey": BLENDER_OBJECT_STATE_KEY,
-            "canonicalKey": result["canonicalKey"],
-            "stateRef": result["stateRef"],
+            "canonicalKey": response.result["canonicalKey"],
+            "stateRef": response.result["stateRef"],
         },
+        before_timer=change_after_admission,
     )
+    expected = WebUIErrorCode.STATE_NOT_FOUND if change == "object" else WebUIErrorCode.RESYNC_REQUIRED
+    assert result.response.error is not None and result.response.error["code"] == expected.value
+    assert not result.invalidates
+    assert len(fake.data.objects.values) == (3 if change == "object" else 4)
 
-    assert action.response.error is None
-    assert action.invalidates == ("blender.activeObject", "blender.objects", "blender.object", "blender.selection")
-    assert [obj.session_uid for obj in fake.data.objects] == [101, 103, 201]
-    assert [obj.session_uid for obj in fake.data.scenes[0].view_layers[0].objects.values] == [101]
+
+def test_closing_document_cancels_queued_delete(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    fake = _install_fake_blender_state(monkeypatch)
+    store = WebSessionStore()
+    session = _create_web_session(store, plugin_id="plugin.close_delete", client_key="client.close_delete")
+    _register_fake_window_record(tmp_path, session)
+    pump = WebUIEventPump(session_store=store, host_port=BlenderWebSessionHostPort())
+    snapshot, _ = pump.state_scheduler.handle_request(
+        session=session,
+        origin="local",
+        request=_state_request(
+            session=session,
+            request_id="get-before-close",
+            method="state.get",
+            key=BLENDER_OBJECT_STATE_KEY,
+            query=_query(id="obj:102", fields=["id"]),
+        ),
+    )
+    assert snapshot.error is None and isinstance(snapshot.result, dict)
+    with pytest.raises(CancelledError):
+        _dispatch_builtin_action(
+            session=session,
+            scheduler=pump.state_scheduler,
+            name=BLENDER_OBJECT_DELETE_ACTION,
+            payload={
+                "id": "obj:102",
+                "stateKey": BLENDER_OBJECT_STATE_KEY,
+                "canonicalKey": snapshot.result["canonicalKey"],
+                "stateRef": snapshot.result["stateRef"],
+            },
+            before_timer=lambda: pump.clear_session(session),
+        )
+    assert [obj.session_uid for obj in fake.data.objects] == [101, 102, 103, 201]
 
 
 def test_blender_object_delete_rejects_stale_state_ref(monkeypatch: pytest.MonkeyPatch) -> None:

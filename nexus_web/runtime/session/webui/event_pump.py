@@ -9,6 +9,7 @@ from ....cef.page_data import PageDataMessage, PageDataTarget, PageDataWrite, pa
 from ....contracts.errors import WebSessionErrorCode
 from ....contracts.session import _TERMINAL_SESSION_STATUSES, WebSessionInfo, WebSessionStatus
 from ...helper.ports import HelperWebUIPort
+from ...webui.action.builtins import discard_pending_builtin_actions
 from ...webui.action.registry import discard_webui_request_budgets
 from ...webui.event_dispatch import (
     WEBUI_RESOURCE_COMPLETED_EVENT,
@@ -20,13 +21,10 @@ from ...webui.helper_event import WebUIHelperEvent
 from ...webui.host_message import HostMessage, encode_host_message
 from ...webui.protocol import (
     WebUIResponse,
-    encode_response,
-    error_response,
     parse_webui_request,
 )
 from ...webui.protocol_base import (
     JSONValue,
-    WebUIErrorCode,
     WebUIProtocolError,
     decode_base64_json,
 )
@@ -235,6 +233,7 @@ class WebUIEventPump:
             queue_messages=helper_lifecycle is None,
             emit_lifecycle=emit_lifecycle,
         )
+        discard_pending_builtin_actions(session.session_id)
         self.translations.discard(session.session_id)
         self._discard_deferred_window_operations(session.session_id)
         clear_session_events(session=session)
@@ -387,6 +386,7 @@ class WebUIEventPump:
                 return False
             self._send_webui_response(session, helper_lifecycle, response=response)
             return True
+
         dispatch_result = dispatch_webui_parsed_request(
             session=session,
             request=request,
@@ -394,6 +394,12 @@ class WebUIEventPump:
             state_scheduler=self.state_scheduler,
             interaction_transform=self.interaction_transform,
             host_port=self.host_port,
+            source_is_current=lambda: _support.action_source_is_current(
+                session, self.session_store.get_session(session_id)
+            ),
+            send_deferred_response=lambda response: self._send_webui_response(
+                session, helper_lifecycle, response=response
+            ),
             operation_key=event.coalesce_key,
         )
         host_messages = dispatch_result.host_messages
@@ -551,20 +557,7 @@ class WebUIEventPump:
         response: WebUIResponse,
         flush_buffered_imports: bool = False,
     ) -> bool:
-        try:
-            response64 = encode_response(response)
-        except WebUIProtocolError:
-            response64 = encode_response(
-                error_response(
-                    request_id=response.request_id,
-                    session_id=response.session_id,
-                    document_id=response.document_id,
-                    channel=response.channel,
-                    method=response.method,
-                    code=WebUIErrorCode.SERIALIZATION_FAILED,
-                    message="WebUI response could not be serialized.",
-                )
-            )
+        response64 = _support.encode_response_for_delivery(response)
         if not self._send_page_data(session, helper_lifecycle, (PageDataMessage("response", response64),)):
             return False
         if flush_buffered_imports:

@@ -253,6 +253,7 @@ def test_blender_dirty_polling_waits_for_builtin_subscriptions(monkeypatch: pyte
         return True
 
     monkeypatch.setattr(host_webui_state, "install_blender_webui_state_watchers", capture_watchers)
+    monkeypatch.setattr(host_webui_state, "register_object_delete_operator", lambda: None)
     monkeypatch.setattr(host_webui_state, "register_interaction_transform_undo_operator", lambda: True)
     monkeypatch.setattr(backend_environment, "load_bpy_module", lambda: fake)
     host_webui_state.install_web_host_builtin_state_providers()

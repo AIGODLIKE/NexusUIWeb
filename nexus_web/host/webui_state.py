@@ -9,6 +9,8 @@ from ..backend.webui.actions import (
     BlenderWebUIActionContext,
     BlenderWebUIActionSpec,
     blender_webui_action_specs,
+    register_object_delete_operator,
+    unregister_object_delete_operator,
 )
 from ..backend.webui.interaction_transform import (
     BlenderInteractionTransformBackend,
@@ -59,7 +61,7 @@ from ..runtime.webui.state.scheduler_registry import (
     invalidate_builtin_state_subscriptions,
 )
 from ..runtime.webui.state.types import BuiltinStateSubscriptionTarget
-from .window.registry import WebWindowRecord, get_web_window_registry
+from .window.registry import get_web_window_registry
 
 _installed = False
 _install_pending = False
@@ -100,6 +102,7 @@ def install_web_host_builtin_state_providers() -> None:
                 ),
                 replace_existing=True,
             )
+        register_object_delete_operator()
         for action in blender_webui_action_specs():
             register_builtin_webui_action(
                 name=action.name,
@@ -166,6 +169,7 @@ def _cleanup_builtin_state_providers() -> tuple[RuntimeError, ...]:
         lambda: cancel_all_interaction_transform_transactions(flush=True),
         uninstall_blender_webui_state_watchers,
         unregister_interaction_transform_undo_operator,
+        unregister_object_delete_operator,
         discard_interaction_transform_backend,
         discard_builtin_webui_actions,
         discard_builtin_state_providers,
@@ -182,7 +186,7 @@ def _cleanup_builtin_state_providers() -> tuple[RuntimeError, ...]:
 def _wrap_blender_state_handler(spec: BlenderWebUIStateProviderSpec) -> WebStateHandler:
     def _handler(query: WebStateQuery, context: WebStateContext) -> JSONValue:
         try:
-            hint = _blender_context_hint_for_provider(current_state_provider_context())
+            hint = _blender_context_hint(current_state_provider_context())
             with bind_blender_state_context_hint(hint):
                 return spec.handler(query, context)
         except BlenderWebUIStateError as exc:
@@ -192,17 +196,32 @@ def _wrap_blender_state_handler(spec: BlenderWebUIStateProviderSpec) -> WebState
 
 
 def _wrap_blender_action_handler(spec: BlenderWebUIActionSpec) -> BuiltinActionHandler:
-    def _handler(payload: JSONValue, context: BuiltinActionContext) -> JSONValue:
+    def _handler(payload: JSONValue, context: BuiltinActionContext) -> JSONValue | Callable[[], JSONValue]:
         try:
-            hint = _blender_context_hint_for_builtin_action(context)
+            hint = _blender_context_hint(context)
             action_context = BlenderWebUIActionContext(
                 state_key=context.state_guard.state_key,
-                canonical_key=context.state_guard.canonical_key,
                 query=context.state_guard.query,
                 member_ids=context.state_guard.member_ids,
             )
             with bind_blender_state_context_hint(hint):
-                return spec.handler(payload, action_context)
+                result = spec.handler(payload, action_context)
+            if not callable(result):
+                return result
+
+            if context.window_key is not None and hint is None:
+                raise WebUIProtocolError(WebUIErrorCode.STATE_NOT_FOUND, "The Blender window is no longer bound.")
+
+            def execute() -> JSONValue:
+                if _blender_context_hint(context) != hint:
+                    raise WebUIProtocolError(WebUIErrorCode.RESYNC_REQUIRED, "The Blender window binding changed.")
+                try:
+                    with bind_blender_state_context_hint(hint):
+                        return result()
+                except BlenderWebUIStateError as exc:
+                    raise WebUIProtocolError(_webui_error_code(exc.code), exc.message) from exc
+
+            return execute
         except BlenderWebUIStateError as exc:
             raise WebUIProtocolError(_webui_error_code(exc.code), exc.message) from exc
 
@@ -233,28 +252,19 @@ def _blender_state_subscription_targets() -> tuple[BlenderStatePollTarget, ...]:
             query=target.query,
             fields=target.fields,
             connection_epoch=target.connection_epoch,
-            context_hint=_blender_context_hint_for_target(target),
+            context_hint=_blender_context_hint(target),
         )
         for target in builtin_state_subscription_targets(keys=BLENDER_STATE_KEYS)
     )
 
 
-def _blender_context_hint_for_provider(context: StateProviderContext | None) -> BlenderStateContextHint | None:
-    if context is None:
-        return None
-    if context.window_key is None:
-        return None
-    record = _current_record_for_context(context)
-    if record is None:
-        return None
-    return _blender_context_hint_for_record(record)
-
-
-def _blender_context_hint_for_builtin_action(context: BuiltinActionContext) -> BlenderStateContextHint | None:
-    if context.window_key is None:
+def _blender_context_hint(
+    context: StateProviderContext | BuiltinActionContext | BuiltinStateSubscriptionTarget | None,
+) -> BlenderStateContextHint | None:
+    if context is None or context.window_key is None:
         return None
     record = get_web_window_registry().get(plugin_id=context.plugin_id, window_key=context.window_key)
-    if record is None:
+    if record is None or record.area_key is None:
         return None
     if (
         record.client_key != context.client_key
@@ -262,44 +272,7 @@ def _blender_context_hint_for_builtin_action(context: BuiltinActionContext) -> B
         or record.surface_id != context.surface_id
     ):
         return None
-    return _blender_context_hint_for_record(record)
-
-
-def _blender_context_hint_for_target(target: BuiltinStateSubscriptionTarget) -> BlenderStateContextHint | None:
-    if target.window_key is None:
-        return None
-    record = get_web_window_registry().get(plugin_id=target.plugin_id, window_key=target.window_key)
-    if record is None:
-        return None
-    if (
-        record.client_key != target.client_key
-        or record.session_id != target.session_id
-        or record.surface_id != target.surface_id
-    ):
-        return None
-    return _blender_context_hint_for_record(record)
-
-
-def _current_record_for_context(context: StateProviderContext) -> WebWindowRecord | None:
-    window_key = context.window_key
-    if window_key is None:
-        return None
-    record = get_web_window_registry().get(plugin_id=context.plugin_id, window_key=window_key)
-    if record is None:
-        return None
-    if (
-        record.client_key != context.client_key
-        or record.session_id != context.session_id
-        or record.surface_id != context.surface_id
-    ):
-        return None
-    return record
-
-
-def _blender_context_hint_for_record(record: WebWindowRecord) -> BlenderStateContextHint | None:
     area_key = record.area_key
-    if area_key is None:
-        return None
     return snapshot_blender_state_context_for_area(
         window_pointer=area_key.window_pointer,
         area_pointer=area_key.area_pointer,

@@ -17,7 +17,7 @@
     <meta property="og:image" content="assets/share.jpg" />
     <title>Connection, actions, state, and events · Nexus UI Web</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <script src="locales/en.js?v=77f0084e3a058984"></script>
+    <script src="locales/en.js?v=47519fa756bf11f1"></script>
     <script src="shared/i18n.js?v=f3e85c7641f3c0e3"></script>
     <script src="shared/theme.js?v=2a200db5ee334c32"></script>
     <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
@@ -49,7 +49,7 @@
     <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
     <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
     <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
-    <script src="content/api/page-core.js?v=331237f0c0ba17a7" defer></script>
+    <script src="content/api/page-core.js?v=418146885ab6340f" defer></script>
     <script
       src="content/api/page-transform.js?v=21b2735f65fbf699"
       defer
@@ -491,7 +491,7 @@
         <p>
           <code>action.call("blender.object.select", payload)</code>
           Deselects other objects in the target view layer, selects and activates the target, and returns {id, selected:true}.
-          <code>blender.object.delete</code> Deletes the object data and its links, returning {id, deleted:true}; this is not merely removal from the current collection. These actions do not show confirmation dialogs or promise an undo step. Implement confirmation and undo in your add-on as needed.
+          <code>blender.object.delete</code> Deletes the object and its collection links, returning {id, deleted:true} on success. With Global Undo enabled in Blender and Undo Steps above zero, each successful deletion creates a separate undo step. Selection creates no separate undo step. Ask the user to confirm the target in your add-on before deleting it.
         </p>
         <p>
           Both built-in actions require id, stateKey, and canonicalKey, plus either a query's stateRef or a valid subscription's subscriptionId and snapshotRevision. stateKey must refer to one of the four object states above, and the target must be in that snapshot. If the source is stale or the object changed, read again and confirm. Do not guess guard fields or blindly retry deletion. For custom plugin.* action guards, see <a href="articles/api-api-actions.html#guards">Action state guards</a>.
