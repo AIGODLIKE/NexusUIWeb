@@ -323,6 +323,8 @@ The platform IME capture layers live at `runtime/input/ime/platform/`. The host 
 
 An ordinary single-select `<select>` in a trusted local window on macOS is automatically bridged into a system menu by the framework. Page authors write no private attribute, no private JS call, and no platform check; the helper-injected interaction collector intercepts eligible `<select>` elements inside the trusted local main frame, sends the current options, the selected item, and the control rect to the browser side through an internal process message, and the macOS helper then pops the system menu above the window and writes back the selection result.
 
+The system menu skips options and option groups with the `hidden` attribute. A hidden placeholder can supply the initial value. Choosing a visible option sets its value from the original list. If every option is hidden, the page handles clicks and key presses.
+
 Space, Enter, Arrow Down and Alt+Arrow Down open the system menu. Other modified combinations, such as Ctrl+Enter, remain available to the page.
 
 The current automatic bridging only covers `<select>` elements that are enabled, non-`multiple`, `size <= 1`, with `1..256` options. Disabled controls, multi-select lists, expanded lists, empty option sets, external-URL pages, and non-main frames do not enter this channel. This capability is a framework-internal input adaptation, not a public Web SDK API callable by plugin authors.

@@ -335,6 +335,44 @@ def _node_native_select_script(interaction_source: str) -> str:
           const request = await open(); result(request,status);
           assert.strictEqual(select.selectedIndex,2);
         }}
+        const hiddenGroup = {{tagName:'OPTGROUP',hidden:true}};
+        select.options[0].hidden = true;
+        select.options[1].parentElement = hiddenGroup;
+        select.selectedIndex = 0;
+        const filtered = await open();
+        assert.strictEqual(filtered.selectedIndex,-1);
+        assert.deepStrictEqual(filtered.options,[{{label:'Depth blend',disabled:false,selected:false}}]);
+        select.options[2].hidden = true;
+        result(filtered,'selected',0);
+        assert.strictEqual(select.selectedIndex,0,'an option hidden after opening was selected');
+        select.options[2].hidden = false;
+        select.dispatched = [];
+        result(await open(),'selected',0);
+        assert.strictEqual(select.selectedIndex,2);
+        assert.deepStrictEqual(select.dispatched,['input','change']);
+        const preselected = await open();
+        assert.strictEqual(preselected.selectedIndex,0);
+        assert.strictEqual(preselected.options[0].selected,true);
+        result(preselected,'dismissed');
+        select.selectedIndex = 0;
+        const groupChange = await open();
+        hiddenGroup.hidden = false;
+        result(groupChange,'selected',0);
+        assert.strictEqual(select.selectedIndex,0,'a stale menu wrote through after its option group changed');
+        assert.deepStrictEqual(select.dispatched,['input','change']);
+        hiddenGroup.hidden = true;
+        select.options[2].hidden = true;
+        const requestsBefore = sentNative.length;
+        for (const type of ['pointerdown','pointerup','click','keydown']) {{
+          const event = Object.assign(pointerEvent(type),{{key:'Enter'}});
+          dispatchDocument(type,event);
+          assert.strictEqual(event.defaultPrevented,false,'all-hidden list intercepted '+type);
+        }}
+        await tick(5);
+        assert.strictEqual(sentNative.length,requestsBefore,'all-hidden list opened a native menu');
+        select.options[0].hidden = select.options[2].hidden = false;
+        select.options[1].parentElement = null;
+        select.selectedIndex = 2;
         const stale = await open();
         select.options[0] = Object.assign({{}},select.options[0]);
         result(stale,'selected',0);

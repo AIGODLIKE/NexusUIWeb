@@ -20,6 +20,7 @@ from nexus_web.runtime.availability.package.macos import (
 )
 from nexus_web.runtime.availability.package.metadata import CURRENT_WEB_PROTOCOL
 
+from .._shared.standalone_notes import STANDALONE_INSTALL_NOTES
 from .._shared.template_source import load_template, render_template
 
 _TEMPLATE_ROOT = Path(__file__).with_name("templates")
@@ -44,7 +45,7 @@ def macos_readme_text(*, version: str, distribution: bool = False) -> str:
 授权与安装边界：
 
 - 运行包会安装到当前用户的公共 `{PRODUCT_NAME}` 目录。
-- 安装脚本使用 `staging -> versions -> current.json` 指针模型，成功后会清理旧版本。已装组件有发行号时，只接受更高版本。同版本修复需要 Blender 保存的原 ZIP 安装记录。通过独立脚本安装的组件，请使用更高版本或联系维护者。
+- {STANDALONE_INSTALL_NOTES}
 - 运行包使用本地临时签名并经过严格完整性检查，不使用付费苹果开发者身份，也不做苹果公证。
 - 安装脚本不会删除系统下载隔离标记，不会修改系统安全设置，也不会代替用户授权。
 - 只有在确认文件来源可信时才应手动允许；受单位管理的 Mac 可能禁止放行。
@@ -67,7 +68,7 @@ def macos_readme_text(*, version: str, distribution: bool = False) -> str:
 授权与安装边界：
 
 - 运行包会安装到当前用户的公共 `{PRODUCT_NAME}` 目录。
-- 安装脚本使用 `staging -> versions -> current.json` 指针模型，成功后会清理旧版本。已装组件有发行号时，只接受更高版本。同版本修复需要 Blender 保存的原 ZIP 安装记录。通过独立脚本安装的组件，请使用更高版本或联系维护者。
+- {STANDALONE_INSTALL_NOTES}
 - 运行包使用本地临时签名并经过严格完整性检查，不使用付费苹果开发者身份，也不做苹果公证。
 - 安装脚本不会删除系统下载隔离标记，不会修改系统安全设置，也不会代替用户授权。
 - 只有在确认文件来源可信时才应手动允许；受单位管理的 Mac 可能禁止放行。

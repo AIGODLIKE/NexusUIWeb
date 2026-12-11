@@ -210,6 +210,7 @@ def test_offline_kit_checks_every_installed_release_before_switch(tmp_path: Path
     def install(label: str, version: str | None) -> subprocess.CompletedProcess[str]:
         source = tmp_path / label
         _repair_archive(source, layout, version)
+        (source / layout.package_leaf_name / "content.dat").write_bytes(b"original")
         script = source / ("install.bat" if windows else "install.command")
         build_package._write_text_file(script, windows_install_bat_text() if windows else macos_install_command_text())
         return _run_installer(script, public_home=public_home, data_dir=tmp_path / "data")
@@ -230,6 +231,31 @@ def test_offline_kit_checks_every_installed_release_before_switch(tmp_path: Path
         assert install(label, version).returncode != 0
         assert pointer.read_bytes() == b"unreadable" and list(versions.iterdir()) == [installed]
 
+    # The old installer can leave either state if the process stops before publishing current.json.
+    pointer.unlink()
+    retry = tmp_path / "upgrade" / ("install.bat" if windows else "install.command")
+    candidate = tmp_path / "upgrade" / layout.package_leaf_name / "content.dat"
+    for has_ready in (True, False):
+        if not has_ready:
+            (installed / "ready.json").unlink()
+            (installed / ".ready.json.tmp.123.01234567").write_bytes(b"{")
+        unrelated = installed / "personal.txt"
+        unrelated.write_bytes(b"keep")
+        assert _run_installer(retry, public_home=public_home, data_dir=tmp_path / "data").returncode != 0
+        assert not pointer.exists() and unrelated.read_bytes() == b"keep"
+        unrelated.unlink()
+        changed = installed / layout.package_leaf_name / candidate.name
+        changed.write_bytes(b"modified")
+        assert _run_installer(retry, public_home=public_home, data_dir=tmp_path / "data").returncode != 0
+        assert not pointer.exists() and changed.read_bytes() == b"modified"
+        changed.write_bytes(candidate.read_bytes())
+        _assert_install_ok(_run_installer(retry, public_home=public_home, data_dir=tmp_path / "data"))
+        assert not installed.exists()
+        installed = versions / json.loads(pointer.read_bytes())["package_id"]
+        assert list(versions.iterdir()) == [installed] and (installed / "ready.json").is_file()
+        pointer.unlink()
+
+    pointer.write_bytes(b"unreadable")
     release = installed / layout.package_leaf_name / runtime_release_relative_path(layout.platform_name)
     release.write_bytes(b"damaged")
     assert install("damaged", "0.2.11").returncode != 0

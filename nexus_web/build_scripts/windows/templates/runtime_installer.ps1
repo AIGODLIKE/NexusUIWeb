@@ -12,6 +12,7 @@ $RequiredEntries = __REQUIRED_ENTRIES__
 $HashCheckEntries = __HASH_CHECK_ENTRIES__
 $SchemaVersion = 1
 $RollbackMarginBytes = 128 * 1024 * 1024
+$VersionMetadataFiles = @(".DS_Store", "Thumbs.db", "desktop.ini")
 $UsageDirName = "usage"
 $TransactionLockName = "transaction.lock"
 $UpdatePendingFileName = "update_pending.json"
@@ -152,7 +153,7 @@ function Test-UsageLeasesInUse([string]$Root) {
         $packageDirs = @(Get-ChildItem -LiteralPath $usageRoot -Force -ErrorAction Stop)
     } catch { return $true }
     foreach ($packageDir in $packageDirs) {
-        if ((@(".DS_Store", "Thumbs.db", "desktop.ini") -contains $packageDir.Name) -and (-not (Test-IsReparsePoint $packageDir)) -and (-not $packageDir.PSIsContainer)) {
+        if (($VersionMetadataFiles -contains $packageDir.Name) -and (-not (Test-IsReparsePoint $packageDir)) -and (-not $packageDir.PSIsContainer)) {
             continue
         }
         if ((Test-IsReparsePoint $packageDir) -or (-not $packageDir.PSIsContainer)) { return $true }
@@ -387,18 +388,9 @@ function Directory-SizeBytes([string]$Root) {
     return $total
 }
 
-function Nearest-ExistingParent([string]$Path) {
-    $current = $Path
-    while (-not (Test-Path -LiteralPath $current) -and $current -ne (Split-Path -Parent $current)) {
-        $current = Split-Path -Parent $current
-    }
-    return $current
-}
-
 function Ensure-DiskSpace([string]$Root, [long]$PackageBytes) {
     $required = [Math]::Max($PackageBytes * 3 + $RollbackMarginBytes, $RollbackMarginBytes)
-    $existing = Nearest-ExistingParent $Root
-    $drive = (Get-Item -LiteralPath $existing).PSDrive
+    $drive = (Get-Item -LiteralPath $Root -Force).PSDrive
     if ($drive.Free -lt $required) {
         Fail "磁盘空间不足：需要 $required bytes，可用 $($drive.Free) bytes。"
     }

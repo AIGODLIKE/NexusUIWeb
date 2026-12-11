@@ -50,14 +50,20 @@
   function nativeSelectAvailable() {
     return !disposed && typeof window.nexusWebUINativeSelect === 'function' && typeof window.HTMLSelectElement === 'function';
   }
+  function nativeSelectOptionVisible(option) {
+    var parent = option.parentElement;
+    return !option.hidden && !(parent && parent.tagName === 'OPTGROUP' && parent.hidden);
+  }
   function nativeSelectRequestable(select) {
     return nativeSelectAvailable() && select instanceof HTMLSelectElement && select.isConnected &&
       !select.disabled && !select.matches(':disabled') && !select.multiple && Number(select.size || 0) <= 1 &&
-      select.options && select.options.length > 0 && select.options.length <= 256;
+      select.options && select.options.length <= 256 &&
+      Array.prototype.some.call(select.options,nativeSelectOptionVisible);
   }
   function nativeSelectOption(option) {
     var group = option.parentElement && option.parentElement.tagName === 'OPTGROUP' ? option.parentElement : null;
     return { node: option, text: option.textContent, label: option.label, value: option.value,
+      visible: nativeSelectOptionVisible(option),
       disabled: Boolean(option.disabled), group: group, groupDisabled: Boolean(group && group.disabled) };
   }
   function nativeSelectSnapshotMatches(active) {
@@ -67,7 +73,7 @@
       var after = nativeSelectOption(select.options[index]);
       return before.node === after.node && before.text === after.text && before.label === after.label &&
         before.value === after.value && before.disabled === after.disabled && before.group === after.group &&
-        before.groupDisabled === after.groupDisabled;
+        before.groupDisabled === after.groupDisabled && before.visible === after.visible;
     });
   }
   function nativeSelectState(select) {
@@ -132,10 +138,12 @@
     if (!rect || rect.width <= 0 || rect.height <= 0) { return false; }
     var sequence = ++nativeSelectSeq;
     var active = {select:select,selectedIndex:select.selectedIndex,sequence:sequence,key:'select_'+sequence,options:Array.prototype.map.call(select.options,nativeSelectOption),cancelled:false};
-    var payload = {version:2,operation:'open',sequence:sequence,elementKey:active.key,selectedIndex:select.selectedIndex,
+    active.visible = active.options.filter(function(option) { return option.visible; });
+    var menuIndex = active.visible.indexOf(active.options[active.selectedIndex]);
+    var payload = {version:2,operation:'open',sequence:sequence,elementKey:active.key,selectedIndex:menuIndex,
       anchor:{x:Math.round(rect.left),y:Math.round(rect.top),width:Math.round(rect.width),height:Math.round(rect.height)},
-      options:active.options.map(function(option,index) {
-        return {label:String(option.label),disabled:option.disabled || option.groupDisabled,selected:index === select.selectedIndex};
+      options:active.visible.map(function(option,index) {
+        return {label:String(option.label),disabled:option.disabled || option.groupDisabled,selected:index === menuIndex};
       })};
     nativeSelectActive = active;
     var accepted = false;
@@ -206,12 +214,14 @@
     applyNativeSelectSelection(active,result);
   }
   function applyNativeSelectSelection(active, result) {
-    var index = result.selectedIndex, select = active.select;
+    var select = active.select, index = result.selectedIndex;
     if (active.cancelled || result.status !== 'selected' || select.selectedIndex !== active.selectedIndex || !nativeSelectSnapshotMatches(active) ||
-        !Number.isInteger(index) || index < 0 || index >= active.options.length ||
-        active.options[index].disabled || active.options[index].groupDisabled) { return; }
-    var changed = select.selectedIndex !== index;
-    select.selectedIndex = index;
+        !Number.isInteger(index) || index < 0 || index >= active.visible.length) { return; }
+    var option = active.visible[index];
+    if (option.disabled || option.groupDisabled) { return; }
+    var domIndex = active.options.indexOf(option);
+    var changed = select.selectedIndex !== domIndex;
+    select.selectedIndex = domIndex;
     if (changed) {
       select.dispatchEvent(new Event('input',{bubbles:true}));
       if (disposed || nativeSelectSeq !== active.sequence || !nativeSelectSnapshotMatches(active)) { return; }

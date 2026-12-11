@@ -7,6 +7,7 @@ import plistlib
 import re
 import secrets
 import shutil
+import stat
 import subprocess
 import sys
 from contextlib import suppress
@@ -339,16 +340,10 @@ def directory_size_bytes(root: Path) -> int:
             total += path.stat().st_size
     return total
 
-def nearest_existing_parent(path: Path) -> Path:
-    current = path
-    while not current.exists() and current.parent != current:
-        current = current.parent
-    return current
-
 
 def ensure_disk_space(root: Path, package_bytes: int) -> None:
     required = max(package_bytes * 3 + ROLLBACK_MARGIN_BYTES, ROLLBACK_MARGIN_BYTES)
-    free = shutil.disk_usage(nearest_existing_parent(root)).free
+    free = shutil.disk_usage(root).free
     if free < required:
         fail(f"磁盘空间不足：需要 {required} bytes，可用 {free} bytes。")
 
@@ -515,8 +510,46 @@ def remove_inactive_runtime_versions(root: Path, versions_dir: Path, keep_versio
     return len(inactive_dirs)
 
 
+def same_runtime_tree(left: Path, right: Path) -> bool:
+    left_info, right_info = left.lstat(), right.lstat()
+    left_mode, right_mode = left_info.st_mode, right_info.st_mode
+    if stat.S_IFMT(left_mode) != stat.S_IFMT(right_mode):
+        return False
+    if stat.S_ISLNK(left_mode):
+        return os.readlink(left) == os.readlink(right)
+    if stat.S_ISDIR(left_mode):
+        names = {path.name for path in left.iterdir()}
+        return names == {path.name for path in right.iterdir()} and all(
+            same_runtime_tree(left / name, right / name) for name in names
+        )
+    return (
+        stat.S_ISREG(left_mode)
+        and (left_mode & 0o111) == (right_mode & 0o111)
+        and left_info.st_size == right_info.st_size
+        and file_sha256(left) == file_sha256(right)
+    )
+
+
+def matches_interrupted_install(entry: Path, staging_app: Path) -> bool:
+    if not re.fullmatch(PACKAGE_PREFIX + r"local-install-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}", entry.name):
+        return False
+    for child in entry.iterdir():
+        if child.name == APP_NAME:
+            continue
+        # An interrupted atomic write can leave its temporary ready marker.
+        if not stat.S_ISREG(child.lstat().st_mode) or not (
+            child.name in IGNORABLE_VERSION_METADATA_FILES
+            or child.name == "ready.json"
+            or re.fullmatch(r"\.ready\.json\.tmp\.[0-9]+\.[0-9a-f]{8}", child.name)
+        ):
+            return False
+    return same_runtime_tree(staging_app, entry / APP_NAME)
+
+
 def check_installed_releases(root: Path, previous: list[Path], staging_app: Path) -> None:
     candidate = verified_release(staging_app)
+    current = root / "current.json"
+    validate_tree_path(current, root=root)
     for entry in previous:
         app = entry / APP_NAME
         validate_tree_path(app / IDENTITY_RELATIVE_PATH, root=root)
@@ -524,6 +557,8 @@ def check_installed_releases(root: Path, previous: list[Path], staging_app: Path
         if app.exists():
             installed = verified_release(app)
             if installed is not None and (candidate is None or candidate <= installed):
+                if candidate == installed and not current.exists() and matches_interrupted_install(entry, staging_app):
+                    continue
                 fail("保留已装运行组件。请选择更高版本；同版本修复请参阅随包说明。")
 
 

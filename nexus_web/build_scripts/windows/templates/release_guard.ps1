@@ -53,7 +53,7 @@ function Get-PreviousRuntimeEntries([string]$VersionsDir, [string]$Root) {
     $inactive = @()
     $metadataFiles = @()
     foreach ($entry in (Get-ChildItem -LiteralPath $VersionsDir -Force)) {
-        if ((@(".DS_Store", "Thumbs.db", "desktop.ini") -contains $entry.Name) -and (-not $entry.PSIsContainer)) {
+        if (($VersionMetadataFiles -contains $entry.Name) -and (-not $entry.PSIsContainer)) {
             Assert-SafeRuntimePath $entry.FullName $Root
             $metadataFiles += $entry
             continue
@@ -71,14 +71,51 @@ function Get-PreviousRuntimeEntries([string]$VersionsDir, [string]$Root) {
     return [PSCustomObject]@{ Versions = $inactive; Metadata = $metadataFiles }
 }
 
+function Test-SameRuntimeTree($Left, $Right) {
+    if ((Test-IsReparsePoint $Left) -or (Test-IsReparsePoint $Right) -or $Left.PSIsContainer -ne $Right.PSIsContainer) {
+        return $false
+    }
+    if (-not $Left.PSIsContainer) {
+        return ($Left.Length -eq $Right.Length -and (File-Sha256 $Left.FullName) -ceq (File-Sha256 $Right.FullName))
+    }
+    $remaining = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    foreach ($child in (Get-ChildItem -LiteralPath $Right.FullName -Force)) {
+        $remaining.Add($child.Name, $child)
+    }
+    foreach ($child in (Get-ChildItem -LiteralPath $Left.FullName -Force)) {
+        if (-not $remaining.ContainsKey($child.Name) -or -not (Test-SameRuntimeTree $child $remaining[$child.Name])) { return $false }
+        [void]$remaining.Remove($child.Name)
+    }
+    return $remaining.Count -eq 0
+}
+
+function Test-InterruptedInstall($Entry, [string]$StagingRuntime) {
+    if ($Entry.Name -cnotmatch '^nexus-web-ui-runtime-windows-x64-local-install-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$') { return $false }
+    foreach ($child in (Get-ChildItem -LiteralPath $Entry.FullName -Force)) {
+        if ($child.Name -ceq $RuntimeDirName) { continue }
+        if ($child.PSIsContainer -or (Test-IsReparsePoint $child)) { return $false }
+        if ($VersionMetadataFiles -notcontains $child.Name -and $child.Name -cne "ready.json" -and
+            $child.Name -cnotmatch '^\.ready\.json\.tmp\.[0-9]+\.[0-9a-f]{8}$') { return $false }
+    }
+    $package = Join-Path $Entry.FullName $RuntimeDirName
+    return Test-SameRuntimeTree (Get-Item -LiteralPath $StagingRuntime -Force) (Get-Item -LiteralPath $package -Force)
+}
+
 function Assert-InstalledReleases([string]$StagingRuntime, $Versions, [string]$Root) {
     $candidate = Get-VerifiedRelease $StagingRuntime $Root
+    $current = Join-Path $Root "current.json"
+    Assert-SafeRuntimePath $current $Root
     foreach ($entry in $Versions) {
         $package = Join-Path $entry.FullName $RuntimeDirName
         Assert-SafeRuntimePath $package $Root
         if (Test-Path -LiteralPath $package) {
             $installed = Get-VerifiedRelease $package $Root
-            if ($null -ne $installed) { Assert-NewerRelease $candidate $installed }
+            if ($null -ne $installed) {
+                # Only an identical, unpublished standalone copy can be retried at the same release.
+                if ($candidate -ceq $installed -and $null -eq (Get-PathItemOrNull $current) -and
+                    (Test-InterruptedInstall $entry $StagingRuntime)) { continue }
+                Assert-NewerRelease $candidate $installed
+            }
         }
     }
 }
