@@ -230,7 +230,9 @@ Among the packaged `nexus_web/websdk/` files, `nexus-resource-io.js` is the page
 <script src="nexus-resource-kit.js"></script>
 ```
 
-A bare `<canvas>` needs no `data-nexus-*` marker to be taken over by the built-in pixel adapter for drop / paste rendering; other landing containers must be explicitly marked `data-nexus-import`.
+A bare `<canvas>` needs no `data-nexus-*` marker to be taken over by the built-in pixel adapter for drop / paste rendering; other landing containers must be explicitly marked `data-nexus-import`. Declaring `data-nexus-import="event"` or `data-nexus-import-mode="event"` on either an ordinary container or a `<canvas>` skips built-in rendering and canvas drawing while keeping import event notifications.
+
+When `data-nexus-accept` is omitted, `data-nexus-pick="images"` defaults to `image/*` filtering, matching `resourceIO.pickImages()`. A pick button with `data-nexus-target` uses only the built-in DOM or canvas importer: explicit `data-nexus-import*` attributes on the button take precedence, then the target container's declarations, and finally inference from the button kind; if the placement point falls outside the target `<canvas>`, the built-in canvas adapter falls back to the canvas pixel center. A `data-nexus-save` button stays silent when cancelled and shows one visible failure notice on real errors such as name conflict, unreadable source, invalid configuration, or write failure.
 
 **Standard Web entries**: ordinary `<input type="file">` and `<a download>`, no proprietary attributes or JS.
 

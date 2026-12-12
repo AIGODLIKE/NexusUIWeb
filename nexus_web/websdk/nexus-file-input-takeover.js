@@ -90,13 +90,13 @@
   // Narrows the native file dialog filter only -- see the module docstring:
   // this is a display hint, never a security boundary (the window's declared
   // resource_io.imports.accept is what the host actually enforces).
-  function globFromAccept(accept) {
-    if (!accept) { return '*'; }
-    var list = Array.isArray(accept) ? accept : String(accept).split(/[,;]+/);
+  function globFromAccept(accept, fallback) {
+    if (!accept) { return fallback ? globFromAccept(fallback) : '*'; }
+    var list = (Array.isArray(accept) ? accept : String(accept).split(/[,;]+/))
+      .map(function (token) { return String(token || '').trim().toLowerCase(); }).filter(Boolean);
+    if (!list.length) { return fallback ? globFromAccept(fallback) : '*'; }
     var parts = [];
-    list.forEach(function (token) {
-      var trimmed = String(token || '').trim().toLowerCase();
-      if (!trimmed) { return; }
+    list.forEach(function (trimmed) {
       if (trimmed === '*' || trimmed === '*/*') { parts.push('*'); return; }
       if (trimmed === 'image/jpeg') { parts.push('*.jpg', '*.jpeg'); return; }
       if (trimmed === 'text/plain') { parts.push('*.txt', '*.text'); return; }

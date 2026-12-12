@@ -121,13 +121,13 @@
   // Narrows the native file dialog filter only -- see the module docstring:
   // this is a display hint, never a security boundary (the window's declared
   // resource_io.imports.accept is what the host actually enforces).
-  function globFromAccept(accept) {
-    if (!accept) { return '*'; }
-    var list = Array.isArray(accept) ? accept : String(accept).split(/[,;]+/);
+  function globFromAccept(accept, fallback) {
+    if (!accept) { return fallback ? globFromAccept(fallback) : '*'; }
+    var list = (Array.isArray(accept) ? accept : String(accept).split(/[,;]+/))
+      .map(function (token) { return String(token || '').trim().toLowerCase(); }).filter(Boolean);
+    if (!list.length) { return fallback ? globFromAccept(fallback) : '*'; }
     var parts = [];
-    list.forEach(function (token) {
-      var trimmed = String(token || '').trim().toLowerCase();
-      if (!trimmed) { return; }
+    list.forEach(function (trimmed) {
       if (trimmed === '*' || trimmed === '*/*') { parts.push('*'); return; }
       if (trimmed === 'image/jpeg') { parts.push('*.jpg', '*.jpeg'); return; }
       if (trimmed === 'text/plain') { parts.push('*.txt', '*.text'); return; }
@@ -457,7 +457,7 @@
     function runPick(kind, pickOptions, targeted) {
       var directory = kind === 'directory';
       var params = selectionOptions(pickOptions);
-      if (!directory) { params.filterGlob = globFromAccept(pickOptions && pickOptions.accept); }
+      if (!directory) { params.filterGlob = globFromAccept(pickOptions && pickOptions.accept, kind === 'files' ? '' : 'image/*'); }
       return callOperation(resourceOps, directory ? 'importDirectory' : 'pickFiles', [params]).then(function (result) {
         if (result && result.cancelled) { return null; }
         return deliverFromRaw(result, directory ? 'import_directory' : 'pick_files', {
@@ -467,7 +467,7 @@
     }
 
     function pickFiles(pickOptions) { return runPick('files', pickOptions); }
-    function pickImages(pickOptions) { return pickFiles(assign2({ accept: (pickOptions && pickOptions.accept) || 'image/*' }, pickOptions)); }
+    function pickImages(pickOptions) { return runPick('images', pickOptions); }
     function importDirectory(pickOptions) { return runPick('directory', pickOptions); }
 
     function pickSaveDirectory(pickOptions) {

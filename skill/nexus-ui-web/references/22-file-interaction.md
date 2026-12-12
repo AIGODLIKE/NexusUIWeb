@@ -55,7 +55,9 @@ Give the gallery a visible, hit-testable area in the page's stylesheet; an empty
 
 Drop targeting uses the drop location. Paste targeting uses the event position; the current host supplies no paste coordinates, so it falls back to the viewport center rather than the mouse position. That point must hit a marked region for automatic rendering. Picker buttons use their explicit `data-nexus-target`; use import callbacks when business logic must choose another target.
 
-A bare `<canvas>` needs no marker; the built-in adapter handles pixel rendering when the drop or paste placement hits it.
+A bare `<canvas>` needs no marker; the built-in adapter handles pixel rendering when the drop or paste placement hits it, and falls back to the canvas pixel center when a placement point falls outside the canvas. Setting `data-nexus-import="event"` or `data-nexus-import-mode="event"` on either a `<canvas>` or an ordinary container skips built-in rendering while preserving import event callbacks.
+
+When `data-nexus-accept` is omitted, `data-nexus-pick="images"` defaults to `image/*` filtering, matching `resourceIO.pickImages()`. A `data-nexus-save` button stays silent when cancelled and shows a visible alert on real failures such as name conflict, broken image source, invalid configuration, or write failure.
 
 **Tier 2: standard web entry points** — ordinary `<input type="file">` and `<a download>` work directly, with no declarations. Include the two takeover scripts (`vendor/nexus-file-input-takeover.js` and `vendor/nexus-download-takeover.js`) with ordinary `script` tags. The scripts are enabled by default; when you explicitly need to disable or re-enable them temporarily, call `NexusFileInputTakeover.disable()`/`enable()` and `NexusDownloadTakeover.disable()`/`enable()` respectively.
 
@@ -90,7 +92,7 @@ const saved = await webui.resourceIO.saveFile(bytes, { name: "a.txt", mime: "tex
 if (saved.ok) console.log("saved as", saved.fileName);                    // Cancellation/failure → result object
 ```
 
-A pick button with `data-nexus-target` writes only to that target, once, and still sends normal import notifications. The target is resolved after import notifications; a missing match never redirects the import to the viewport center. `targetElement` in notifications retains its hit-test meaning. Picks without an explicit target retain automatic hit-test dispatch.
+A pick button with `data-nexus-target` writes only to that target through the built-in DOM or canvas importer, once, and still sends normal import notifications. Explicit `data-nexus-import*` attributes on the button take precedence, followed by the target element's declarations, and finally inference from the button kind. The target is resolved after import notifications; a missing match never redirects the import to the viewport center. `targetElement` in notifications retains its hit-test meaning. Picks without an explicit target retain automatic hit-test dispatch.
 
 The four import callbacks (`onImport`, `onFiles`, `onImages`, and `onText`) take `(event, meta)`. Host subscriptions preserve `name`, `subscriptionId`, and `dropped`. A completed file or directory pick, including a pick button, also notifies matching callbacks with `name` set to `nexus.external_files.import`, `subscriptionId` set to `null`, and `dropped` set to `false`. In TypeScript, check `meta.subscriptionId` for `null` before using it as a string. When processing a picker result directly, use the check in the example to avoid handling it twice.
 

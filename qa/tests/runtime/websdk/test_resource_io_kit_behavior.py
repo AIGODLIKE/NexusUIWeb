@@ -323,6 +323,7 @@ _RESOURCE_IO_BEHAVIOR_TESTS = textwrap.dedent(
       var el = {
         tagName: String(tag || 'div').toUpperCase(),
         parentElement: null,
+        get parentNode() { return el.parentElement; },
         style: {},
         className: '',
         textContent: '',
@@ -344,9 +345,10 @@ _RESOURCE_IO_BEHAVIOR_TESTS = textwrap.dedent(
         appendChild(child) { children.push(child); child.parentElement = el; return child; },
         removeChild(child) {
           var index = children.indexOf(child);
-          if (index >= 0) { children.splice(index, 1); }
+          if (index >= 0) { children.splice(index, 1); child.parentElement = null; }
           return child;
         },
+        remove() { if (el.parentElement) { el.parentElement.removeChild(el); } },
         contains(node) {
           if (node === el) { return true; }
           return children.some((child) => child === node || (child.contains && child.contains(node)));
@@ -384,6 +386,7 @@ _RESOURCE_IO_BEHAVIOR_TESTS = textwrap.dedent(
         dispatchClick(target) { (listeners.click || []).slice().forEach((fn) => fn({ target })); },
         createElement(tag) { return createFakeElement(tag); },
         querySelector(selector) {
+          if (String(selector || '').indexOf('[broken') >= 0) { throw new SyntaxError('Invalid selector'); }
           var found = null;
           Object.keys(byId || {}).forEach((id) => {
             if (!found && matchesSelector(byId[id], selector)) { found = byId[id]; }
@@ -391,7 +394,8 @@ _RESOURCE_IO_BEHAVIOR_TESTS = textwrap.dedent(
           return found;
         },
         elementFromPoint(x, y) { return doc.__hitElement || null; },
-        documentElement: { clientWidth: 800, clientHeight: 600 }
+        body: createFakeElement('body'),
+        documentElement: { lang: 'en', clientWidth: 800, clientHeight: 600 }
       };
       return doc;
     }
@@ -1156,6 +1160,395 @@ _RESOURCE_IO_BEHAVIOR_TESTS = textwrap.dedent(
       assert.strictEqual(ctx.doc.listenerCount('click'), 1, 'enableDOM() must be able to rebind after being disabled');
     }
 
+    async function imagePickButtonsAndDirectCallsShareDefaultImageFilter() {
+      var expectedImageGlob = '*.png;*.jpg;*.jpeg;*.gif;*.webp';
+      var gallery = createFakeElement('div');
+      gallery.setAttribute('id', 'gallery');
+      var untargeted = createFakeElement('button');
+      untargeted.setAttribute('data-nexus-pick', 'images');
+      var targeted = createFakeElement('button');
+      targeted.setAttribute('data-nexus-pick', 'images');
+      targeted.setAttribute('data-nexus-target', '#gallery');
+      var explicitAccept = createFakeElement('button');
+      explicitAccept.setAttribute('data-nexus-pick', 'images');
+      explicitAccept.setAttribute('data-nexus-accept', '.png,.webp');
+      explicitAccept.setAttribute('data-nexus-target', '#gallery');
+      var explicitWildcard = createFakeElement('button');
+      explicitWildcard.setAttribute('data-nexus-pick', 'images');
+      explicitWildcard.setAttribute('data-nexus-accept', '*/*');
+      var filesBtn = createFakeElement('button');
+      filesBtn.setAttribute('data-nexus-pick', 'FILES');
+      var ctx = attachWithResourceIO({
+        pickFilesResult: { operationId: 'op_accept', result: { cancelled: true } }
+      }, true, { gallery: gallery });
+      await tick(0);
+
+      ctx.doc.dispatchClick(untargeted);
+      ctx.doc.dispatchClick(targeted);
+      await ctx.attached.resourceIO.pickImages();
+      await ctx.attached.resourceIO.pickImages({ accept: null });
+      await ctx.attached.resourceIO.pickImages({ accept: '   ' });
+      await ctx.attached.resourceIO.pickImages({ accept: [] });
+      ctx.doc.dispatchClick(explicitAccept);
+      ctx.doc.dispatchClick(explicitWildcard);
+      ctx.doc.dispatchClick(filesBtn);
+      await tick(20);
+
+      var globs = ctx.fixture.calls.pickFiles.map((call) => call.filterGlob);
+      assert.deepStrictEqual(globs, [
+        expectedImageGlob,
+        expectedImageGlob,
+        expectedImageGlob,
+        expectedImageGlob,
+        expectedImageGlob,
+        expectedImageGlob,
+        '*.png;*.webp',
+        '*',
+        '*'
+      ]);
+      ctx.attached.resourceIO.dispose();
+    }
+
+    async function scaledSmallCanvasFallsBackToPixelCenterWhileDropAndCustomAdapterKeepPoint() {
+      var item = makeFileItem({ itemId: 'item_small_canvas', resourceRef: makeImageRef({ resourceId: 'image.small' }) });
+      var canvas = createFakeElement('canvas');
+      canvas.setAttribute('id', 'small');
+      canvas.width = 400;
+      canvas.height = 320;
+      canvas.getBoundingClientRect = () => ({ left: 20, top: 20, width: 100, height: 80 });
+      var trigger = createFakeElement('button');
+      trigger.setAttribute('data-nexus-pick', 'images');
+      trigger.setAttribute('data-nexus-target', '#small');
+      var ctx = attachWithResourceIO({
+        pickFilesResult: { operationId: 'op_small', result: { importId: 'small', source: 'pick_files', clientPoint: null, files: [item], rejected: [] } }
+      }, true, { small: canvas });
+      global.innerWidth = 1200;
+      global.innerHeight = 800;
+      await tick(0);
+
+      ctx.doc.dispatchClick(trigger);
+      await tick(20);
+      assert.strictEqual(canvas.__drawImageCalls.length, 1);
+      assert.strictEqual(canvas.__drawImageCalls[0].x, 198, 'out-of-bounds viewport center must fall back to canvas pixel center X');
+      assert.strictEqual(canvas.__drawImageCalls[0].y, 158, 'out-of-bounds viewport center must fall back to canvas pixel center Y');
+
+      ctx.doc.__hitElement = canvas;
+      await ctx.attached.resourceIO.onImport(() => {});
+      ctx.fixture.emitImport({ importId: 'drop_inside', source: 'drop', clientPoint: { x: 45, y: 40 }, files: [item], rejected: [] });
+      await tick(20);
+      assert.strictEqual(canvas.__drawImageCalls.length, 2);
+      assert.strictEqual(canvas.__drawImageCalls[1].x, 98, 'in-bounds drop must preserve mapped canvas X');
+      assert.strictEqual(canvas.__drawImageCalls[1].y, 78, 'in-bounds drop must preserve mapped canvas Y');
+
+      var customLocal = null;
+      await ctx.attached.resourceIO.registerAdapter({
+        id: 'custom.small.canvas',
+        priority: 50,
+        canHandle(adapterCtx) { return adapterCtx.element === canvas; },
+        import(adapterCtx) { customLocal = adapterCtx.localPoint(canvas); }
+      });
+      ctx.fixture.emitImport({ importId: 'paste_custom', source: 'paste_image', clientPoint: null, files: [item], rejected: [] });
+      await tick(20);
+      assert.deepStrictEqual(customLocal, { x: 2320, y: 1520 }, 'custom adapters must still receive raw localPoint');
+      ctx.attached.resourceIO.dispose();
+    }
+
+    async function targetedPickHonorsButtonOverrideThenTargetThenKindAndStaysOnBuiltinImporter() {
+      var imgItem = makeFileItem({ itemId: 'item_img', resourceRef: makeImageRef({ resourceId: 'image.replace' }) });
+      var txtRef = { resourceId: 'text.1', kind: 'text', mime: 'text/plain', byteLength: 5, revision: 1 };
+      var txtItem = makeFileItem({ itemId: 'item_txt', name: 'note.txt', resourceRef: txtRef });
+      var gallery = createFakeElement('div');
+      gallery.setAttribute('id', 'gallery');
+      gallery.setAttribute('data-nexus-import', 'images');
+      gallery.setAttribute('data-nexus-import-mode', 'replace');
+      var oldImg = createFakeElement('img');
+      oldImg.setAttribute('id', 'old');
+      gallery.appendChild(oldImg);
+
+      var notes = createFakeElement('div');
+      notes.setAttribute('id', 'notes');
+      notes.setAttribute('data-nexus-import', 'text');
+
+      var defaultBtn = createFakeElement('button');
+      defaultBtn.setAttribute('data-nexus-pick', 'images');
+      defaultBtn.setAttribute('data-nexus-target', '#gallery');
+
+      var appendBtn = createFakeElement('button');
+      appendBtn.setAttribute('data-nexus-pick', 'images');
+      appendBtn.setAttribute('data-nexus-import-mode', 'append');
+      appendBtn.setAttribute('data-nexus-target', '#gallery');
+
+      var textBtn = createFakeElement('button');
+      textBtn.setAttribute('data-nexus-pick', 'files');
+      textBtn.setAttribute('data-nexus-target', '#notes');
+
+      var pickIndex = 0;
+      var pickResults = [
+        { operationId: 'op_1', result: { importId: 'r1', source: 'pick_files', clientPoint: null, files: [imgItem], rejected: [] } },
+        { operationId: 'op_2', result: { importId: 'r2', source: 'pick_files', clientPoint: null, files: [imgItem], rejected: [] } },
+        { operationId: 'op_3', result: { importId: 'r3', source: 'pick_files', clientPoint: null, files: [txtItem], rejected: [] } }
+      ];
+      var ctx = attachWithResourceIO({
+        arrayBufferFor: { 'text.1': Buffer.from('hello', 'utf8') },
+        resourceOverrides: {
+          pickFiles() { return Promise.resolve(pickResults[pickIndex++]); }
+        }
+      }, true, { gallery: gallery, notes: notes });
+      await tick(0);
+
+      var customCalls = 0;
+      await ctx.attached.resourceIO.registerAdapter({
+        id: 'custom.never.targeted',
+        priority: 50,
+        canHandle() { return true; },
+        import() { customCalls += 1; }
+      });
+
+      ctx.doc.dispatchClick(defaultBtn);
+      await tick(20);
+      assert.strictEqual(gallery.children.length, 1, 'omitted button mode must inherit target replace mode');
+      assert.notStrictEqual(gallery.children[0], oldImg, 'target replace mode must remove old gallery child');
+      assert.strictEqual(customCalls, 0, 'targeted pick button must stay on built-in importer');
+
+      var replacedImg = gallery.children[0];
+      ctx.doc.dispatchClick(appendBtn);
+      await tick(20);
+      assert.strictEqual(gallery.children.length, 2, 'explicit button append mode must override target replace mode');
+      assert.strictEqual(gallery.children[0], replacedImg);
+
+      ctx.doc.dispatchClick(textBtn);
+      await tick(20);
+      assert.strictEqual(notes.children.length, 1, 'target text mode must take precedence over pick="files"');
+      assert.strictEqual(notes.children[0].tagName, 'PRE');
+      assert.strictEqual(notes.children[0].textContent, 'hello');
+      ctx.attached.resourceIO.dispose();
+    }
+
+    async function eventOnlyModesSkipBuiltinRenderingForCanvasAndContainers() {
+      var item = makeFileItem({ itemId: 'item_evt', resourceRef: makeImageRef({ resourceId: 'image.evt' }) });
+      for (var attrName of ['data-nexus-import', 'data-nexus-import-mode']) {
+        for (var tag of ['canvas', 'div']) {
+          var target = createFakeElement(tag);
+          target.setAttribute('id', 'evt_target');
+          target.width = 200;
+          target.height = 200;
+          if (attrName === 'data-nexus-import-mode' && tag === 'div') {
+            target.setAttribute('data-nexus-import', 'images');
+          }
+          target.setAttribute(attrName, 'event');
+          var trigger = createFakeElement('button');
+          trigger.setAttribute('data-nexus-pick', 'images');
+          trigger.setAttribute('data-nexus-target', '#evt_target');
+          var ctx = attachWithResourceIO({
+            pickFilesResult: { operationId: 'op_evt', result: { importId: 'evt_pick', source: 'pick_files', clientPoint: null, files: [item], rejected: [] } }
+          }, true, { evt_target: target });
+          await tick(0);
+          var seen = 0;
+          await ctx.attached.resourceIO.onImport(() => { seen += 1; });
+
+          ctx.doc.__hitElement = target;
+          ctx.fixture.emitImport({ importId: 'evt_drop', source: 'drop', clientPoint: { x: 20, y: 20 }, files: [item], rejected: [] });
+          await tick(20);
+          ctx.doc.dispatchClick(trigger);
+          await tick(20);
+
+          assert.strictEqual(seen, 2, tag + '/' + attrName + ': onImport must fire for drop and pick');
+          assert.strictEqual((target.__drawImageCalls || []).length, 0, tag + '/' + attrName + ': canvas must not draw');
+          assert.strictEqual(target.children.length, 0, tag + '/' + attrName + ': container must not render DOM nodes');
+          ctx.attached.resourceIO.dispose();
+        }
+      }
+
+      var bareCanvas = createFakeElement('canvas');
+      bareCanvas.setAttribute('id', 'bare');
+      bareCanvas.width = 200;
+      bareCanvas.height = 200;
+      var btnEvt = createFakeElement('button');
+      btnEvt.setAttribute('data-nexus-pick', 'IMAGES');
+      btnEvt.setAttribute('data-nexus-import-mode', 'EVENT');
+      btnEvt.setAttribute('data-nexus-target', '#bare');
+      var ctx2 = attachWithResourceIO({
+        pickFilesResult: { operationId: 'op_btn_evt', result: { importId: 'btn_evt', source: 'pick_files', clientPoint: null, files: [item], rejected: [] } }
+      }, true, { bare: bareCanvas });
+      await tick(0);
+      ctx2.doc.dispatchClick(btnEvt);
+      await tick(20);
+      assert.strictEqual((bareCanvas.__drawImageCalls || []).length, 0, 'explicit event mode on button must skip canvas drawing');
+      ctx2.attached.resourceIO.dispose();
+    }
+
+    async function declarativeSaveShowsVisibleFailureOnceAndStaysSilentOnCancel() {
+      var textSource = createFakeElement('textarea');
+      textSource.setAttribute('id', 'notes');
+      textSource.value = 'draft';
+      var badJson = createFakeElement('div');
+      badJson.setAttribute('id', 'badjson');
+      badJson.textContent = '{invalid';
+      var brokenImg = createFakeElement('img');
+      brokenImg.setAttribute('id', 'brokenimg');
+      brokenImg.complete = true;
+      brokenImg.naturalWidth = 0;
+      brokenImg.naturalHeight = 0;
+      var throwingImg = createFakeElement('img');
+      throwingImg.setAttribute('id', 'throwimg');
+      throwingImg.complete = true;
+      throwingImg.naturalWidth = 10;
+      throwingImg.naturalHeight = 10;
+
+      var conflictBtn = createFakeElement('button');
+      conflictBtn.setAttribute('data-nexus-save', 'text');
+      conflictBtn.setAttribute('data-nexus-source', '#notes');
+      conflictBtn.setAttribute('data-nexus-name', 'existing.txt');
+
+      var brokenImgBtn = createFakeElement('button');
+      brokenImgBtn.setAttribute('data-nexus-save', 'image');
+      brokenImgBtn.setAttribute('data-nexus-source', '#brokenimg');
+
+      var throwImgBtn = createFakeElement('button');
+      throwImgBtn.setAttribute('data-nexus-save', 'image');
+      throwImgBtn.setAttribute('data-nexus-source', '#throwimg');
+
+      var badJsonBtn = createFakeElement('button');
+      badJsonBtn.setAttribute('data-nexus-save', 'json');
+      badJsonBtn.setAttribute('data-nexus-source', '#badjson');
+
+      var badSelBtn = createFakeElement('button');
+      badSelBtn.setAttribute('data-nexus-save', 'text');
+      badSelBtn.setAttribute('data-nexus-source', '#broken[broken');
+
+      var saveBehavior = 'conflict';
+      var ctx = attachWithResourceIO({
+        resourceOverrides: {
+          pickSaveTarget() {
+            if (saveBehavior === 'cancel_result') {
+              return Promise.resolve({ operationId: 'op_c', result: { cancelled: true } });
+            }
+            if (saveBehavior === 'cancel_reject') {
+              var err = new Error('cancelled');
+              err.code = 'cancelled';
+              return Promise.reject(err);
+            }
+            if (saveBehavior === 'async_fail') {
+              var werr = new Error('disk full');
+              werr.code = 'write_failed';
+              return Promise.reject(werr);
+            }
+            if (saveBehavior === 'timeout') {
+              var terr = new Error('timed out');
+              terr.code = 'timeout';
+              return Promise.reject(terr);
+            }
+            return Promise.resolve({ operationId: 'op_s', result: { destinationRef: { destinationId: 'dest_1' } } });
+          },
+          commitSaveResource(item) {
+            ctx.fixture.calls.commitSaveResource.push(item);
+            if (saveBehavior === 'ok') {
+              return Promise.resolve({
+                operationId: 'op_commit',
+                result: { ok: true, cancelled: false, fileName: 'saved.txt', byteLength: 5, code: null, message: '' }
+              });
+            }
+            return Promise.resolve({
+              operationId: 'op_commit',
+              result: { ok: false, cancelled: false, code: 'name_conflict', message: 'File already exists.' }
+            });
+          }
+        }
+      }, true, { notes: textSource, badjson: badJson, brokenimg: brokenImg, throwimg: throwingImg });
+      await tick(0);
+      var origCreateElement = ctx.doc.createElement;
+      ctx.doc.createElement = function (tag) {
+        var el = origCreateElement(tag);
+        if (String(tag).toLowerCase() === 'canvas') {
+          el.getContext = () => ({ drawImage() { throw new Error('tainted image'); } });
+        }
+        return el;
+      };
+
+      function saveDiagnostics() {
+        return global.__nexusHostMessageDiagnostics.messages.filter((m) => m.kind === 'resource_io_dom_save_failed');
+      }
+      function alerts() {
+        return ctx.doc.body.children.filter((el) => el.getAttribute('role') === 'alert');
+      }
+
+      // 1. Name conflict: ok:false -> confirm policy preserved + 1 visible alert + 1 diagnostic
+      ctx.doc.dispatchClick(conflictBtn);
+      await tick(20);
+      assert.strictEqual(ctx.fixture.calls.commitSaveResource.length, 1);
+      assert.strictEqual(ctx.fixture.calls.commitSaveResource[0].onConflict, 'confirm');
+      assert.strictEqual(alerts().length, 1);
+      assert.strictEqual(alerts()[0].getAttribute('data-nexus-save-error'), 'name_conflict');
+      assert.strictEqual(saveDiagnostics().length, 1);
+
+      // 2. Broken image source: fails visibly before opening save dialog
+      var commitsBefore = ctx.fixture.calls.commitSaveResource.length;
+      ctx.doc.dispatchClick(brokenImgBtn);
+      await tick(20);
+      assert.strictEqual(ctx.fixture.calls.commitSaveResource.length, commitsBefore);
+      assert.strictEqual(alerts().length, 1);
+      assert.strictEqual(alerts()[0].getAttribute('data-nexus-save-error'), 'resource_not_available');
+      assert.strictEqual(saveDiagnostics().length, 2);
+
+      // 3. Synchronous drawImage throw caught cleanly -> 1 alert
+      ctx.doc.dispatchClick(throwImgBtn);
+      await tick(20);
+      assert.strictEqual(alerts().length, 1);
+      assert.strictEqual(alerts()[0].getAttribute('data-nexus-save-error'), 'resource_not_available');
+      assert.strictEqual(saveDiagnostics().length, 3);
+
+      // 4. Invalid JSON & invalid selector -> caught cleanly -> visible alert
+      ctx.doc.dispatchClick(badJsonBtn);
+      await tick(20);
+      assert.strictEqual(alerts().length, 1);
+      assert.strictEqual(alerts()[0].getAttribute('data-nexus-save-error'), 'invalid_params');
+      ctx.doc.dispatchClick(badSelBtn);
+      await tick(20);
+      assert.strictEqual(alerts().length, 1);
+      assert.strictEqual(alerts()[0].getAttribute('data-nexus-save-error'), 'invalid_params');
+
+      // 5. Async rejection + timeout unknown-outcome wording + clearing banner on success
+      saveBehavior = 'async_fail';
+      ctx.doc.dispatchClick(conflictBtn);
+      await tick(20);
+      assert.strictEqual(alerts().length, 1);
+      assert.strictEqual(alerts()[0].getAttribute('data-nexus-save-error'), 'write_failed');
+
+      saveBehavior = 'timeout';
+      ctx.doc.dispatchClick(conflictBtn);
+      await tick(20);
+      assert.strictEqual(alerts().length, 1);
+      assert.strictEqual(alerts()[0].getAttribute('data-nexus-save-error'), 'timeout');
+      assert.ok(alerts()[0].textContent.indexOf('unknown') >= 0, 'timeout notice must report unknown outcome');
+
+      saveBehavior = 'ok';
+      ctx.doc.dispatchClick(conflictBtn);
+      await tick(20);
+      assert.strictEqual(alerts().length, 0, 'successful retry must clear previous save failure alert');
+
+      // 6. User cancel (both resolved cancelled:true and rejected cancelled) -> completely silent!
+      var diagCountBeforeCancel = saveDiagnostics().length;
+      saveBehavior = 'cancel_result';
+      ctx.doc.dispatchClick(conflictBtn);
+      await tick(20);
+      assert.strictEqual(alerts().length, 0, 'resolved cancel must stay silent');
+      assert.strictEqual(saveDiagnostics().length, diagCountBeforeCancel);
+
+      saveBehavior = 'cancel_reject';
+      ctx.doc.dispatchClick(conflictBtn);
+      await tick(20);
+      assert.strictEqual(alerts().length, 0, 'rejected cancel must stay silent');
+      assert.strictEqual(saveDiagnostics().length, diagCountBeforeCancel);
+
+      // 7. Dispose clears active alert & timer cleanly
+      saveBehavior = 'conflict';
+      ctx.doc.dispatchClick(conflictBtn);
+      await tick(20);
+      assert.strictEqual(alerts().length, 1);
+      ctx.attached.resourceIO.dispose();
+      assert.strictEqual(alerts().length, 0, 'dispose must remove active save failure alert');
+    }
+
     async function main() {
       await attachExposesResourceIOWithFullSurface();
       await pickImagesUnwrapsEnvelopeClassifiesImagesAndFilesButNotText();
@@ -1186,6 +1579,11 @@ _RESOURCE_IO_BEHAVIOR_TESTS = textwrap.dedent(
       await explicitPickResolvesCurrentTargetAfterNotifications();
       await registerAdapterAndEnableDOMRejectUnsupportedWithoutDomModule();
       await enableDOMTearsDownAndRebindsClickDelegation();
+      await imagePickButtonsAndDirectCallsShareDefaultImageFilter();
+      await scaledSmallCanvasFallsBackToPixelCenterWhileDropAndCustomAdapterKeepPoint();
+      await targetedPickHonorsButtonOverrideThenTargetThenKindAndStaysOnBuiltinImporter();
+      await eventOnlyModesSkipBuiltinRenderingForCanvasAndContainers();
+      await declarativeSaveShowsVisibleFailureOnceAndStaysSilentOnCancel();
     }
 
     main().catch((error) => {

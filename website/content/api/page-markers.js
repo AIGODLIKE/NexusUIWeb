@@ -119,12 +119,14 @@ const SITE_API_PAGE_MARKERS = {
               <tr>
                 <td>data-nexus-import="images|text|files|event"</td>
                 <td>
-                  分别显示图片、文字、文件条目，或仅交给事件处理而不自动显示；竖线表示选一个值。
+                  分别显示图片、文字、文件条目，或仅交给事件处理而不自动渲染 DOM 或绘制画布；竖线表示选一个值。
                 </td>
               </tr>
               <tr>
                 <td>data-nexus-import-mode="append|replace|event"</td>
-                <td>默认追加；replace 替换目标内容；event 不自动修改 DOM。</td>
+                <td>
+                  默认追加；replace 替换目标内容；event 跳过内置 DOM 渲染与画布绘制。定向选择按钮显式声明的导入属性优先于目标容器。
+                </td>
               </tr>
               <tr>
                 <td>data-nexus-import-max / data-nexus-import-fit</td>
@@ -136,19 +138,13 @@ const SITE_API_PAGE_MARKERS = {
               <tr>
                 <td>data-nexus-pick / data-nexus-accept / data-nexus-target</td>
                 <td>
-                  pick 选择 images、files 或 directory，accept
-                  过滤文件类型，target
-                  指定目标选择器。普通选择入口默认可用；目录选择不使用 accept
-                  过滤。
+                  pick 选择 images、files 或 directory；pick="images" 省略 accept 时默认按图片筛选，与 pickImages 一致。target 指定目标选择器，目录选择不使用 accept 过滤。
                 </td>
               </tr>
               <tr>
                 <td>data-nexus-save / data-nexus-source / data-nexus-name</td>
                 <td>
-                  save="image" 保存 canvas 或 img；json 解析来源的文字为
-                  JSON，text 保存文字。source 指定来源选择器，name
-                  为建议文件名。不会自动调用自定义适配器的
-                  export，也不能对任意元素截图。
+                  save="image" 保存 canvas 或已加载的 img；json 解析来源文字为 JSON，text 保存文字。source 指定来源选择器，name 为建议文件名。取消静默，重名冲突、损坏来源或写入失败时给出默认错误提示；不会自动调用自定义适配器的 export，也不能对任意元素截图。
                 </td>
               </tr>
             </tbody>
@@ -159,8 +155,8 @@ const SITE_API_PAGE_MARKERS = {
             "file-export",
             SITE_I18N.text("保存教程"),
           )}。按钮的
-          target 使用内置 DOM 或画布导入，不会自动转交自定义适配器。
-          复杂组件通过自己的选择处理器更新内部状态；需要显示保存结果或失败原因时，使用脚本调用并呈现返回结果。
+          target 只使用内置 DOM 或画布导入，不会自动转交自定义适配器；落点超出画布范围时内置画布自动回落到像素中心。
+          复杂组件通过自己的选择处理器更新内部状态；需要自定义保存结果或失败界面时，直接调用脚本保存接口并呈现返回结果。
         </p>
       </section>
       <section class="article-section">

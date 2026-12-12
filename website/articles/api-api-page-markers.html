@@ -17,7 +17,7 @@
     <meta property="og:image" content="assets/share.jpg" />
     <title>Page markers and script loading · Nexus UI Web</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <script src="locales/en.js?v=e2474c10edee88c4"></script>
+    <script src="locales/en.js?v=cf3d2f4a5ea46ec7"></script>
     <script src="shared/i18n.js?v=f3e85c7641f3c0e3"></script>
     <script src="shared/theme.js?v=2a200db5ee334c32"></script>
     <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
@@ -141,7 +141,7 @@
     <script defer src="content/api/types.js?v=c50930f569d0dba9"></script>
     <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
     <script defer src="content/api/page-files.js?v=03d448fdf1f49f83"></script>
-    <script defer src="content/api/page-markers.js?v=392e5f26db31c289"></script>
+    <script defer src="content/api/page-markers.js?v=2e964540e1c112bd"></script>
     <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
     <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
     <script src="app.js?v=61b0994be7742f4f" defer></script>
@@ -447,12 +447,14 @@
               <tr>
                 <td>data-nexus-import="images|text|files|event"</td>
                 <td>
-                  Display images, text, or file entries, or pass only to event handlers without automatic display. The vertical bar indicates alternatives.
+                  Display images, text, or file entries, or pass only to event handlers without automatic DOM rendering or canvas drawing. The vertical bar indicates alternatives.
                 </td>
               </tr>
               <tr>
                 <td>data-nexus-import-mode="append|replace|event"</td>
-                <td>Appends by default. replace replaces target content; event does not modify the DOM automatically.</td>
+                <td>
+                  Appends by default; replace replaces target content; event skips built-in DOM rendering and canvas drawing. Explicit import attributes on a targeted pick button take precedence over the target container.
+                </td>
               </tr>
               <tr>
                 <td>data-nexus-import-max / data-nexus-import-fit</td>
@@ -463,20 +465,20 @@
               <tr>
                 <td>data-nexus-pick / data-nexus-accept / data-nexus-target</td>
                 <td>
-                  pick selects images, files, or directory. accept filters file types; target specifies the target selector. Ordinary picking is enabled by default. Directory picking does not use accept filtering.
+                  pick selects images, files, or directory; pick="images" defaults to image filtering when accept is omitted, matching pickImages. target specifies the target selector; directory picking ignores accept.
                 </td>
               </tr>
               <tr>
                 <td>data-nexus-save / data-nexus-source / data-nexus-name</td>
                 <td>
-                  save='image' saves a canvas or img; json parses source text as JSON; text saves text. source is a selector and name suggests a filename. It does not call custom adapter export automatically or screenshot arbitrary elements.
+                  save="image" saves a canvas or loaded img; json parses source text as JSON; text saves text. source is a selector and name suggests a filename. Cancelling stays silent, while name conflicts, unreadable sources, or write failures show a default error alert. It does not call custom adapter export automatically or screenshot arbitrary elements.
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
         <p>
-          For complete copyable examples, see <a href="articles/guide-file-import.html">Import tutorial</a> and <a href="articles/guide-file-export.html">Save tutorial</a>. Button targets use built-in DOM or canvas import and do not automatically forward to custom adapters. Complex components should update internal state through their own pick handlers. Use script calls to display save results or errors.
+          For complete copyable examples, see <a href="articles/guide-file-import.html">Import tutorial</a> and <a href="articles/guide-file-export.html">Save tutorial</a>. Button targets use only built-in DOM or canvas import and do not forward to custom adapters; when the placement point falls outside a canvas, the built-in canvas adapter falls back to the canvas pixel center. Complex components should update internal state through their own pick handlers. Call script save APIs directly to render custom save results or failure UI.
         </p>
       </section>
       <section class="article-section">
