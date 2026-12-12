@@ -73,12 +73,19 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       constructor(type, options) {
         this.type = type;
         this.bubbles = Boolean(options && options.bubbles);
+        this.cancelable = options && 'cancelable' in options ? Boolean(options.cancelable) : true;
         this.composed = Boolean(options && options.composed);
+        this.button = options && typeof options.button === 'number' ? options.button : 0;
         this.defaultPrevented = false;
+        this.stopped = false;
         this.immediateStopped = false;
+        this.eventPhase = 0;
+        this.currentTarget = null;
+        this.target = null;
       }
       preventDefault() { this.defaultPrevented = true; }
-      stopImmediatePropagation() { this.immediateStopped = true; }
+      stopPropagation() { this.stopped = true; }
+      stopImmediatePropagation() { this.stopped = true; this.immediateStopped = true; }
     }
 
     class FakeFile {
@@ -118,20 +125,45 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       // the pre-install stub stands in for the browser-native click().
       class FakeInput {}
       FakeInput.prototype.click = function () { nativeClicks.push(this); };
+      installDomHarness(FakeInput.prototype);
+
+      class FakeDomNode {
+        constructor(tag) {
+          this.tagName = String(tag || 'DIV').toUpperCase();
+          this.parentNode = null;
+          this.host = null;
+          this.__shadowMode = null;
+        }
+        attachShadow(opts) {
+          const shadow = new FakeDomNode('#SHADOW');
+          shadow.host = this;
+          shadow.__shadowMode = opts && opts.mode === 'closed' ? 'closed' : 'open';
+          return shadow;
+        }
+      }
+      installDomHarness(FakeDomNode.prototype);
 
       function makeInput(type, opts) {
         opts = opts || {};
         const input = new FakeInput();
         input.type = type;
         input.tagName = 'INPUT';
+        input.parentNode = null;
         input.disabled = Boolean(opts.disabled);
         input.matches = function (selector) { return selector === ':disabled' && this.disabled; };
         input.multiple = Boolean(opts.multiple);
         input.__accept = Object.prototype.hasOwnProperty.call(opts, 'accept') ? opts.accept : '';
+        input.value = opts.value || '';
         input.events = [];
         input.dispatched = [];
+        input.clickEvents = [];
         input.getAttribute = function (name) { return name === 'accept' ? this.__accept : null; };
+        input.setAttribute = function (name, val) { if (name === 'accept') { this.__accept = String(val); } };
         input.dispatchEvent = function (event) {
+          if (event && event.type === 'click') {
+            this.clickEvents.push(event);
+            return dispatchDomEvent(this, event, global.document, null);
+          }
           this.events.push(event.type);
           this.dispatched.push({ type: event.type, bubbles: event.bubbles, composed: event.composed });
           return true;
@@ -173,6 +205,7 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       }
 
       global.Event = FakeEvent;
+      global.MouseEvent = FakeEvent;
       global.File = FakeFile;
       global.DataTransfer = FakeDataTransfer;
       global.HTMLInputElement = FakeInput;
@@ -190,17 +223,35 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
         global.acquireNexusWebUI = function () { return { resource: buildResource() }; };
       }
 
-      global.document = {
-        addEventListener(type, listener, capture) {
-          if (type === 'click') { documentClickListeners.push({ listener: listener, capture: capture }); }
-        },
-        removeEventListener() {}
+      const docNode = new FakeDomNode('#DOCUMENT');
+      const origDocAdd = docNode.addEventListener.bind(docNode);
+      const origDocRemove = docNode.removeEventListener.bind(docNode);
+      docNode.addEventListener = function (type, listener, options) {
+        const capture = typeof options === 'boolean' ? options : Boolean(options && options.capture);
+        if (type === 'click') { documentClickListeners.push({ listener: listener, capture: capture }); }
+        return origDocAdd(type, listener, options);
       };
+      docNode.removeEventListener = function (type, listener, options) {
+        const capture = typeof options === 'boolean' ? options : Boolean(options && options.capture);
+        if (type === 'click') {
+          const idx = documentClickListeners.findIndex((e) => e.listener === listener && e.capture === capture);
+          if (idx >= 0) { documentClickListeners.splice(idx, 1); }
+        }
+        return origDocRemove(type, listener, options);
+      };
+      global.document = docNode;
 
       function install() {
         eval(takeoverSource);
       }
       function dispatchDocumentClick(event) {
+        const target = event && event.target;
+        if (target && typeof target.addEventListener === 'function') {
+          if (!target.parentNode) { docNode.appendChild(target); }
+          event.bubbles = true;
+          dispatchDomEvent(target, event, docNode, null);
+          return event;
+        }
         documentClickListeners.slice().forEach((entry) => entry.listener(event));
         return event;
       }
@@ -211,6 +262,8 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
 
       return {
         makeInput: makeInput,
+        makeNode: (tag) => new FakeDomNode(tag),
+        doc: docNode,
         install: install,
         dispatchDocumentClick: dispatchDocumentClick,
         nativeClicks: nativeClicks,
@@ -241,13 +294,17 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       assert.strictEqual(env.nativeClicks[0], textInput);
 
       const delegated = documentClick(env.makeInput('file'));
+      delegated.bubbles = true;
+      env.doc.appendChild(delegated.target);
       env.dispatchDocumentClick(delegated);
       await settle();
-      assert.strictEqual(delegated.defaultPrevented, true, 'capture-phase file click must preventDefault the native dialog');
-      assert.strictEqual(delegated.immediateStopped, false, 'capture-phase file click must NOT stop propagation so page click handlers still run');
+      assert.strictEqual(delegated.defaultPrevented, true, 'real file click must preventDefault the native dialog');
+      assert.strictEqual(delegated.immediateStopped, false, 'real file click must NOT stop propagation so page click handlers still run');
       assert.strictEqual(env.pickFilesCalls.length, 2, 'delegated file click must route through pickFiles');
 
       const other = documentClick(env.makeInput('text'));
+      other.bubbles = true;
+      env.doc.appendChild(other.target);
       env.dispatchDocumentClick(other);
       await settle();
       assert.strictEqual(other.defaultPrevented, false, 'non-file document click must be ignored');
@@ -599,6 +656,137 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       assert.strictEqual(env.pickFilesCalls.length, 1, 'enable() restores takeover routing');
     }
 
+    async function scriptClickPreservesHandlersCancellationStopPropagationReentryAndShadow() {
+      const env = createEnv({ pickFilesResult: { cancelled: true } });
+      env.install();
+
+      // 1. Programmatic click runs page handler once, sees defaultPrevented=false, reads final accept before returning
+      const input = env.makeInput('file', { accept: '.jpg', value: 'old.jpg' });
+      env.doc.appendChild(input);
+      let seen = 0;
+      let sawDefaultPrevented = null;
+      input.addEventListener('click', (e) => {
+        seen += 1;
+        sawDefaultPrevented = e.defaultPrevented;
+        input.value = '';
+        input.setAttribute('accept', '.webp');
+      });
+      input.click();
+      input.setAttribute('accept', '.txt'); // mutated AFTER click() returns!
+      await settle();
+      assert.strictEqual(seen, 1, 'script click must invoke page handler exactly once');
+      assert.strictEqual(sawDefaultPrevented, false, 'page handler must see unpolluted defaultPrevented');
+      assert.strictEqual(input.value, '', 'page handler clearing value must run');
+      assert.strictEqual(env.pickFilesCalls.length, 1, 'script click must deduplicate into one host pick');
+      assert.strictEqual(env.pickFilesCalls[0].filterGlob, '*.webp', 'final accept must be read before click() returns');
+
+      // 2. Cancellation via preventDefault() and onclick return false suppresses host pick
+      const cancelInput = env.makeInput('file');
+      env.doc.appendChild(cancelInput);
+      cancelInput.onclick = () => false;
+      cancelInput.click();
+      await settle();
+      assert.strictEqual(env.pickFilesCalls.length, 1, 'onclick return false must cancel pick');
+
+      const pdInput = env.makeInput('file');
+      env.doc.appendChild(pdInput);
+      pdInput.addEventListener('click', (e) => e.preventDefault());
+      pdInput.click();
+      await settle();
+      assert.strictEqual(env.pickFilesCalls.length, 1, 'preventDefault must cancel pick');
+
+      // 3. stopPropagation & stopImmediatePropagation (allowed vs return false)
+      const stopInput = env.makeInput('file');
+      env.doc.appendChild(stopInput);
+      stopInput.addEventListener('click', (e) => e.stopPropagation());
+      stopInput.click();
+      await settle();
+      assert.strictEqual(env.pickFilesCalls.length, 2, 'stopPropagation without cancel must still open host pick');
+      stopInput.onclick = () => false;
+      stopInput.click();
+      await settle();
+      assert.strictEqual(env.pickFilesCalls.length, 2, 'stopPropagation + onclick return false must cancel pick');
+
+      const immInput = env.makeInput('file');
+      env.doc.appendChild(immInput);
+      immInput.onclick = (e) => { e.stopImmediatePropagation(); return false; };
+      immInput.click();
+      await settle();
+      assert.strictEqual(env.pickFilesCalls.length, 2, 'stopImmediatePropagation + onclick return false must cancel pick');
+
+      // 4. Re-entrant .click() must not recurse or open twice
+      const reInput = env.makeInput('file');
+      let reCount = 0;
+      reInput.onclick = () => { reCount += 1; reInput.click(); };
+      reInput.click();
+      await settle();
+      assert.strictEqual(reCount, 1, 're-entrant click must run handler once');
+      assert.strictEqual(env.pickFilesCalls.length, 3, 're-entrant click must open pick once');
+
+      // 5. Detached and closed Shadow DOM .click() work and honor outer document cancellation
+      const host = env.makeNode('div');
+      env.doc.appendChild(host);
+      const closedShadow = host.attachShadow({ mode: 'closed' });
+      const closedInput = env.makeInput('file', { accept: '.png' });
+      closedShadow.appendChild(closedInput);
+      closedInput.click();
+      await settle();
+      assert.strictEqual(env.pickFilesCalls.length, 4, 'closed shadow script click must open pick');
+      assert.strictEqual(env.pickFilesCalls[3].filterGlob, '*.png');
+
+      const cancelOuter = (e) => e.preventDefault();
+      env.doc.addEventListener('click', cancelOuter, false);
+      closedInput.click();
+      env.doc.removeEventListener('click', cancelOuter, false);
+      await settle();
+      assert.strictEqual(env.pickFilesCalls.length, 4, 'outer document cancel must cancel closed shadow script click');
+    }
+
+    async function realClickRecognizesOpenShadowAndSeparatesNativeFromPageCancel() {
+      const env = createEnv({ pickFilesResult: { cancelled: true } });
+      env.install();
+
+      const host = env.makeNode('div');
+      env.doc.appendChild(host);
+      const openShadow = host.attachShadow({ mode: 'open' });
+      const shadowInput = env.makeInput('file', { accept: '.gif' });
+      openShadow.appendChild(shadowInput);
+
+      let cbCount = 0;
+      let sawDefaultPrevented = null;
+      shadowInput.addEventListener('click', (e) => {
+        cbCount += 1;
+        sawDefaultPrevented = e.defaultPrevented;
+      });
+      const clickEv = new FakeEvent('click', { bubbles: true, cancelable: true, composed: true });
+      dispatchDomEvent(shadowInput, clickEv, env.doc, null);
+      await settle();
+      assert.strictEqual(cbCount, 1, 'open shadow file input callback must run once');
+      assert.strictEqual(sawDefaultPrevented, false, 'open shadow callback must see defaultPrevented=false');
+      assert.strictEqual(clickEv.defaultPrevented, true, 'native picker must be suppressed after handlers pass');
+      assert.strictEqual(env.pickFilesCalls.length, 1, 'open shadow real click must open host pick');
+      assert.strictEqual(env.pickFilesCalls[0].filterGlob, '*.gif');
+
+      // Now cancel via onclick return false -> neither native nor host pick opens
+      const userOnclick = () => false;
+      shadowInput.onclick = userOnclick;
+      const cancelEv = new FakeEvent('click', { bubbles: true, cancelable: true, composed: true });
+      dispatchDomEvent(shadowInput, cancelEv, env.doc, null);
+      await settle();
+      assert.strictEqual(cbCount, 2);
+      assert.strictEqual(shadowInput.onclick, userOnclick, 'onclick must be restored cleanly after dispatch');
+      assert.strictEqual(cancelEv.defaultPrevented, true, 'page return false keeps native dialog suppressed');
+      assert.strictEqual(env.pickFilesCalls.length, 1, 'cancelled open shadow click must not open host pick');
+
+      // Non-bubbling click on connected file input must still finalize at target phase
+      shadowInput.onclick = null;
+      const nonBubbleEv = new FakeEvent('click', { bubbles: false, cancelable: true, composed: true });
+      dispatchDomEvent(shadowInput, nonBubbleEv, env.doc, null);
+      await settle();
+      assert.strictEqual(nonBubbleEv.defaultPrevented, true, 'non-bubbling click must suppress native dialog');
+      assert.strictEqual(env.pickFilesCalls.length, 2, 'non-bubbling click must still trigger host pick');
+    }
+
     async function main() {
       await programmaticAndDelegatedFileClicks();
       await disabledFileInputDoesNotPick();
@@ -614,6 +802,8 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       await unavailableBridgeIsANoOp();
       await repeatedInstallIsIdempotent();
       await disableRestoresNativeBehavior();
+      await scriptClickPreservesHandlersCancellationStopPropagationReentryAndShadow();
+      await realClickRecognizesOpenShadowAndSeparatesNativeFromPageCancel();
       console.log('nexus-file-input-takeover behavior tests passed');
     }
 

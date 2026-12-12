@@ -13,15 +13,15 @@
  * and call `.click()` on it -- then works unmodified.
  *
  * Two activation paths are covered:
- * - Programmatic `input.click()` (incl. detached inputs a document-level
- *   listener could never see) via a guarded `HTMLInputElement.prototype.click`
- *   patch. The patch only diverts `type === "file"` inputs; everything else
- *   calls through to the native method.
- * - A user physically clicking an in-document file input, via one capture-
- *   phase `click` listener that `preventDefault()`s the native dialog while
- *   still letting the click keep propagating to the page's own handlers.
- * The two never double-fire: a diverted `.click()` returns without dispatching
- * a click event, so the capture listener does not also see it.
+ * - Programmatic `input.click()` (incl. detached inputs and closed Shadow DOM
+ *   controls a document listener cannot inspect) via a guarded
+ *   `HTMLInputElement.prototype.click` patch that still dispatches a normal
+ *   `click` event so page handlers run first and reads final attributes before
+ *   `.click()` returns. Non-file inputs call through to the native method.
+ * - Real clicks and label activations in the document or open Shadow DOM, via
+ *   one capture-phase `click` listener that inspects `composedPath()` and
+ *   defers suppressing the native dialog until page handlers finish.
+ * The two never double-fire: each click event is deduplicated across both paths.
  *
  * Requirements and boundaries:
  * - Zero-declaration: `pickFiles` works without any `resource_io` declaration;
@@ -56,6 +56,8 @@
   /* @include file-filter */
 
   /* @include takeover-data-core */
+
+  /* @include takeover-click-core */
 
   function throttledMap(items, limit, worker) {
     var results = new Array(items.length);
@@ -197,24 +199,61 @@
     takeover(input).catch(function (error) { recordDiagnostic('file_input_takeover_failed', error); });
   }
 
+  function isFileInput(el) {
+    return !!(el && el.tagName === 'INPUT' && el.type === 'file');
+  }
+
+  function isDisabledInput(el) {
+    return !!(el && (el.disabled || (typeof el.matches === 'function' && el.matches(':disabled'))));
+  }
+
+  function findFileInputInPath(path) {
+    for (var i = 0; i < path.length; i += 1) {
+      if (isFileInput(path[i])) { return path[i]; }
+    }
+    return null;
+  }
+
+  function finalizeFileClick(input, event, pageCancelled, suppressedByUs) {
+    if (pageCancelled || !enabled || !isFileInput(input) || isDisabledInput(input)) { return; }
+    if (event && !suppressedByUs) { callPreventDefault(event); }
+    activate(input);
+  }
+
   var nativeClick = InputProto.click;
   InputProto.click = function () {
-    if (enabled && this && this.type === 'file') {
-      if (!this.matches(':disabled')) { activate(this); }
-      return;
+    if (!enabled || !isFileInput(this)) { return nativeClick.apply(this, arguments); }
+    if (isDisabledInput(this) || (clickingElements && clickingElements.has(this))) { return; }
+    var input = this;
+    if (typeof input.dispatchEvent !== 'function') { activate(input); return; }
+    if (clickingElements) { clickingElements.add(input); }
+    try {
+      dispatchManagedClick(input, {
+        shouldSuppressNow: function () { return enabled && isFileInput(input) && !isDisabledInput(input); },
+        onFinalize: function (event, pageCancelled, suppressedByUs) {
+          finalizeFileClick(input, event, pageCancelled, suppressedByUs);
+        }
+      });
+    } finally {
+      if (clickingElements) { clickingElements.delete(input); }
     }
-    return nativeClick.apply(this, arguments);
   };
 
   doc.addEventListener('click', function (event) {
-    var target = event && event.target;
-    if (!enabled || !target || target.tagName !== 'INPUT' || target.type !== 'file' || target.matches(':disabled')) { return; }
-    // preventDefault alone suppresses the native picker; the click event keeps
-    // propagating so the page's own click handlers (React root delegation,
-    // menu-dismiss listeners, ...) still run. We replace only the file-open
-    // default action, not the whole click.
-    event.preventDefault();
-    activate(target);
+    if (!enabled || !event || (handledClicks && handledClicks.has(event))) { return; }
+    if (typeof event.button === 'number' && event.button !== 0) { return; }
+    var path = eventPath(event);
+    var input = findFileInputInPath(path);
+    if (!input || isDisabledInput(input)) { return; }
+    if (handledClicks) { handledClicks.add(event); }
+    if (event.defaultPrevented) { return; }
+    trackClick(event, path, {
+      fromDocCapture: true,
+      shouldSuppressNow: function () { return enabled && isFileInput(input) && !isDisabledInput(input); },
+      onFinalize: function (ev, pageCancelled, suppressedByUs) {
+        finalizeFileClick(input, ev, pageCancelled, suppressedByUs);
+      }
+    });
   }, true);
 
   root.NexusFileInputTakeover = {

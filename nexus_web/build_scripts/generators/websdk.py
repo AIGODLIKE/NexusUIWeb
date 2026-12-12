@@ -35,6 +35,7 @@ _FRAGMENT_ROOT: Final = _SOURCE_ROOT / "fragments"
 
 _TAKEOVER_BRIDGE_MARKER: Final = "  /* @include takeover-bridge-core */"
 _TAKEOVER_DATA_MARKER: Final = "  /* @include takeover-data-core */"
+_TAKEOVER_CLICK_MARKER: Final = "  /* @include takeover-click-core */"
 _ADAPTER_UMD_MARKER: Final = "/* @include adapter-umd */"
 _ADAPTER_BRIDGE_MARKER: Final = "    /* @include adapter-resolve-bridge */"
 _FILE_FILTER_MARKER: Final = "  /* @include file-filter */"
@@ -114,6 +115,8 @@ def _generated_takeover_source(spec: _TakeoverSpec) -> str:
     source = _replace_once(source, _TAKEOVER_BRIDGE_MARKER, _takeover_bridge_core(spec), path=path)
     data_core = _read_source(_FRAGMENT_ROOT / "takeover-data-core.js")
     source = _replace_once(source, _TAKEOVER_DATA_MARKER, data_core, path=path)
+    click_core = _read_source(_FRAGMENT_ROOT / "takeover-click-core.js")
+    source = _replace_once(source, _TAKEOVER_CLICK_MARKER, click_core, path=path)
     if spec.filename == "nexus-file-input-takeover.js":
         source = _replace_once(source, _FILE_FILTER_MARKER, _read_source(_FRAGMENT_ROOT / "file-filter.js"), path=path)
         source = _replace_once(source, "__NEXUS_RECEIPT_ITEM_LIMIT__", str(_MAX_ITEM_IDS_PER_RECORD), path=path)

@@ -18,9 +18,13 @@
  *
  * Two activation paths, mirroring the input takeover:
  * - Programmatic `anchor.click()` via a guarded `HTMLAnchorElement.prototype
- *   .click` patch (only download anchors are diverted).
- * - A user physically clicking an in-document `<a download>`, via one capture-
- *   phase click listener that `preventDefault()`s the native download.
+ *   .click` patch that preserves normal click event dispatch (incl. detached
+ *   and closed Shadow DOM anchors) and captures final href/download/Blob state
+ *   before `.click()` returns.
+ * - Real clicks on `<a download>` (incl. nested elements inside open Shadow
+ *   DOM) via one capture-phase click listener that inspects `composedPath()`,
+ *   defers suppressing the native download until page handlers finish, and
+ *   defers dropping revoked Blob URLs until the active click dispatch ends.
  *
  * Requirements and boundaries:
  * - Zero-declaration: the save operations work without any `resource_io`
@@ -48,10 +52,21 @@
   // the URL synchronously right after .click(). Entries are dropped on revoke;
   // a takeover already in flight keeps its own Blob reference regardless.
   var urlToBlob = {};
+  var pendingRevokes = [];
 
   /* @include takeover-bridge-core */
 
   /* @include takeover-data-core */
+
+  /* @include takeover-click-core */
+
+  function flushPendingRevokes() {
+    if (activeClickDepth > 0 || !pendingRevokes.length) { return; }
+    var list = pendingRevokes.splice(0, pendingRevokes.length);
+    for (var i = 0; i < list.length; i += 1) {
+      if (urlToBlob[list[i].url] === list[i].blob) { delete urlToBlob[list[i].url]; }
+    }
+  }
 
   // A Blender filter_glob hint from the download name's extension (display
   // only; the host enforces the window's declared export accept list).
@@ -93,11 +108,10 @@
 
   function saveViaBridge(resourceOps, name, mime, bytes) {
     var operationId = '';
-    return root.Promise.resolve(resourceOps.pickSaveTarget({
-      filterGlob: globFromName(name),
-      suggestedName: name || null,
-      initialPath: null
-    })).then(function (envelope) {
+    var pickParams = { suggestedName: name || null, initialPath: null };
+    var filterGlob = globFromName(name);
+    if (filterGlob) { pickParams.filterGlob = filterGlob; }
+    return root.Promise.resolve(resourceOps.pickSaveTarget(pickParams)).then(function (envelope) {
       operationId = envelope && envelope.operationId || '';
       return unwrapOperation(envelope);
     }).then(function (picked) {
@@ -187,8 +201,32 @@
     }).then(null, reportSaveFailure);
   }
 
+  function isAnchorElement(el) {
+    return !!(el && el.tagName === 'A');
+  }
+
+  function hasDownloadAttr(el) {
+    return !!(isAnchorElement(el) && el.hasAttribute && el.hasAttribute('download'));
+  }
+
   function isDownloadAnchor(el) {
-    return !!(el && el.tagName === 'A' && el.hasAttribute && el.hasAttribute('download') && el.href);
+    return !!(hasDownloadAttr(el) && el.href);
+  }
+
+  function findAnchorInPath(path, target) {
+    for (var i = 0; i < path.length; i += 1) {
+      if (isAnchorElement(path[i])) { return path[i]; }
+    }
+    if (target && typeof target.closest === 'function') {
+      return target.closest('a[download]') || target.closest('a');
+    }
+    return null;
+  }
+
+  function finalizeDownloadClick(anchor, event, pageCancelled, suppressedByUs) {
+    if (pageCancelled || !enabled || !isDownloadAnchor(anchor)) { return; }
+    if (event && !suppressedByUs) { callPreventDefault(event); }
+    takeoverDownload(anchor.download, anchor.href, urlToBlob[anchor.href]);
   }
 
   // Capture the Blob behind each object URL. This is transparent -- the real
@@ -207,28 +245,61 @@
   var origRevoke = root.URL && root.URL.revokeObjectURL;
   if (typeof origRevoke === 'function') {
     root.URL.revokeObjectURL = function (url) {
-      try { delete urlToBlob[url]; } catch (error) { /* ignore */ }
+      try {
+        if (activeClickDepth > 0) {
+          if (Object.prototype.hasOwnProperty.call(urlToBlob, url)) {
+            pendingRevokes.push({ url: url, blob: urlToBlob[url] });
+          }
+        } else {
+          delete urlToBlob[url];
+        }
+      } catch (error) { /* ignore */ }
       return origRevoke.call(root.URL, url);
     };
   }
 
   var nativeClick = AnchorProto.click;
   AnchorProto.click = function () {
-    if (enabled && isDownloadAnchor(this)) {
-      takeoverDownload(this.download, this.href, urlToBlob[this.href]);
-      return;
+    if (!enabled || !isAnchorElement(this)) { return nativeClick.apply(this, arguments); }
+    if (clickingElements && clickingElements.has(this)) { return; }
+    var anchor = this;
+    if (typeof anchor.dispatchEvent !== 'function') {
+      if (isDownloadAnchor(anchor)) {
+        takeoverDownload(anchor.download, anchor.href, urlToBlob[anchor.href]);
+        return;
+      }
+      return nativeClick.apply(this, arguments);
     }
-    return nativeClick.apply(this, arguments);
+    if (clickingElements) { clickingElements.add(anchor); }
+    try {
+      dispatchManagedClick(anchor, {
+        shouldSuppressNow: function () { return enabled && hasDownloadAttr(anchor); },
+        onFinalize: function (event, pageCancelled, suppressedByUs) {
+          finalizeDownloadClick(anchor, event, pageCancelled, suppressedByUs);
+        },
+        onDispatchEnd: flushPendingRevokes
+      });
+    } finally {
+      if (clickingElements) { clickingElements.delete(anchor); }
+    }
   };
 
   doc.addEventListener('click', function (event) {
-    var target = event && event.target;
-    var anchor = (target && typeof target.closest === 'function') ? target.closest('a[download]') : null;
-    if (!enabled || !isDownloadAnchor(anchor)) { return; }
-    // preventDefault suppresses the native download; the click keeps
-    // propagating so the page's own handlers still run.
-    event.preventDefault();
-    takeoverDownload(anchor.download, anchor.href, urlToBlob[anchor.href]);
+    if (!enabled || !event || (handledClicks && handledClicks.has(event))) { return; }
+    if (typeof event.button === 'number' && event.button !== 0) { return; }
+    var path = eventPath(event);
+    var anchor = findAnchorInPath(path, event.target);
+    if (!anchor) { return; }
+    if (handledClicks) { handledClicks.add(event); }
+    if (event.defaultPrevented) { return; }
+    trackClick(event, path, {
+      fromDocCapture: true,
+      shouldSuppressNow: function () { return enabled && hasDownloadAttr(anchor); },
+      onFinalize: function (ev, pageCancelled, suppressedByUs) {
+        finalizeDownloadClick(anchor, ev, pageCancelled, suppressedByUs);
+      },
+      onDispatchEnd: flushPendingRevokes
+    });
   }, true);
 
   root.NexusDownloadTakeover = {

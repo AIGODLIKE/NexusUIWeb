@@ -72,9 +72,19 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       constructor(type, options) {
         this.type = type;
         this.bubbles = Boolean(options && options.bubbles);
+        this.cancelable = options && 'cancelable' in options ? Boolean(options.cancelable) : true;
+        this.composed = Boolean(options && options.composed);
+        this.button = options && typeof options.button === 'number' ? options.button : 0;
         this.defaultPrevented = false;
+        this.stopped = false;
+        this.immediateStopped = false;
+        this.eventPhase = 0;
+        this.currentTarget = null;
+        this.target = null;
       }
       preventDefault() { this.defaultPrevented = true; }
+      stopPropagation() { this.stopped = true; }
+      stopImmediatePropagation() { this.stopped = true; this.immediateStopped = true; }
     }
 
     // Blob is shared (global.Blob) so the takeover's `obj instanceof root.Blob`
@@ -122,18 +132,46 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       class FakeAnchor {}
       FakeAnchor.prototype.click = function () { nativeClicks.push(this); };
 
+      class FakeDomNode {
+        constructor(tag) {
+          this.tagName = String(tag || 'DIV').toUpperCase();
+          this.parentNode = null;
+          this.host = null;
+          this.__shadowMode = null;
+        }
+        attachShadow(opts) {
+          const shadow = new FakeDomNode('#SHADOW');
+          shadow.host = this;
+          shadow.__shadowMode = opts && opts.mode === 'closed' ? 'closed' : 'open';
+          return shadow;
+        }
+      }
+      installDomHarness(FakeDomNode.prototype);
+
       function makeAnchor(opts) {
         opts = opts || {};
         const anchor = new FakeAnchor();
         anchor.tagName = 'A';
+        anchor.parentNode = null;
         anchor.download = Object.prototype.hasOwnProperty.call(opts, 'download') ? opts.download : 'export.png';
         anchor.href = Object.prototype.hasOwnProperty.call(opts, 'href') ? opts.href : '';
         anchor.__hasDownload = opts.hasDownload !== false;
         anchor.hasAttribute = function (name) { return name === 'download' ? this.__hasDownload : false; };
+        anchor.setAttribute = function (name, val) {
+          if (name === 'download') { this.__hasDownload = true; this.download = String(val); }
+        };
+        anchor.removeAttribute = function (name) {
+          if (name === 'download') { this.__hasDownload = false; this.download = ''; }
+        };
         anchor.getAttribute = function (name) { return name === 'download' ? this.download : null; };
         anchor.closest = function (selector) {
-          return (selector === 'a[download]' && this.__hasDownload && this.href) ? this : null;
+          if (selector === 'a[download]') { return (this.__hasDownload && this.href) ? this : null; }
+          return selector === 'a' ? this : null;
         };
+        if (opts.interactive) {
+          installDomHarness(anchor);
+          anchor.dispatchEvent = function (event) { return dispatchDomEvent(this, event, global.document, null); };
+        }
         return anchor;
       }
 
@@ -170,6 +208,7 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       }
 
       global.Event = FakeEvent;
+      global.MouseEvent = FakeEvent;
       global.Blob = FakeBlob;
       global.HTMLAnchorElement = FakeAnchor;
       global.__nexusHostMessageDiagnostics = {
@@ -196,12 +235,23 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
         global.acquireNexusWebUI = function () { return { resource: buildResource() }; };
       }
 
-      global.document = {
-        addEventListener(type, listener, capture) {
-          if (type === 'click') { documentClickListeners.push({ listener: listener, capture: capture }); }
-        },
-        removeEventListener() {}
+      const docNode = new FakeDomNode('#DOCUMENT');
+      const origDocAdd = docNode.addEventListener.bind(docNode);
+      const origDocRemove = docNode.removeEventListener.bind(docNode);
+      docNode.addEventListener = function (type, listener, options) {
+        const capture = typeof options === 'boolean' ? options : Boolean(options && options.capture);
+        if (type === 'click') { documentClickListeners.push({ listener: listener, capture: capture }); }
+        return origDocAdd(type, listener, options);
       };
+      docNode.removeEventListener = function (type, listener, options) {
+        const capture = typeof options === 'boolean' ? options : Boolean(options && options.capture);
+        if (type === 'click') {
+          const idx = documentClickListeners.findIndex((e) => e.listener === listener && e.capture === capture);
+          if (idx >= 0) { documentClickListeners.splice(idx, 1); }
+        }
+        return origDocRemove(type, listener, options);
+      };
+      global.document = docNode;
 
       function install() {
         eval(takeoverSource);
@@ -217,6 +267,8 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
 
       return {
         makeAnchor: makeAnchor,
+        makeNode: (tag) => new FakeDomNode(tag),
+        doc: docNode,
         install: install,
         dispatchDocumentClick: dispatchDocumentClick,
         createObjectURL: function (obj) { return global.URL.createObjectURL(obj); },
@@ -511,6 +563,82 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       } finally { global.fetch = originalFetch; }
     }
 
+    async function clickHandlersMutateLinkCancelRevokeAndOmitEmptyFilterGlob() {
+      const env = createEnv();
+      env.install();
+
+      // 1. Download name without extension omits filterGlob; handler mutates href & revokes synchronously
+      const anchor = env.makeAnchor({ interactive: true, href: '', download: 'old.bin' });
+      let createdUrl = '';
+      let seen = 0;
+      let sawDefaultPrevented = null;
+      anchor.addEventListener('click', (e) => {
+        seen += 1;
+        sawDefaultPrevented = e.defaultPrevented;
+        createdUrl = env.createObjectURL(new FakeBlob([9, 8, 7], { type: 'text/plain' }));
+        anchor.href = createdUrl;
+        anchor.download = 'README';
+        env.revokeObjectURL(createdUrl); // synchronous revoke INSIDE click handler!
+      });
+      anchor.click();
+      await settle();
+      assert.strictEqual(seen, 1, 'download anchor click handler must run once');
+      assert.strictEqual(sawDefaultPrevented, false, 'handler must see defaultPrevented=false');
+      assert.strictEqual(env.pickSaveTargetCalls.length, 1);
+      assert.strictEqual(env.pickSaveTargetCalls[0].suggestedName, 'README');
+      assert.strictEqual('filterGlob' in env.pickSaveTargetCalls[0], false, 'no-extension name must omit filterGlob');
+      assert.deepStrictEqual(Array.from(env.uploadCalls[0].bytes), [9, 8, 7], 'deferred revoke must keep final Blob alive');
+
+      // 2. Cancellation via onclick return false (even with stopImmediatePropagation) cancels download
+      const cancelAnchor = env.makeAnchor({ interactive: true, href: env.createObjectURL(new FakeBlob([1], { type: 'text/plain' })), download: 'x.txt' });
+      env.doc.appendChild(cancelAnchor);
+      cancelAnchor.onclick = (e) => { e.stopImmediatePropagation(); return false; };
+      cancelAnchor.click();
+      await settle();
+      assert.strictEqual(env.pickSaveTargetCalls.length, 1, 'cancelled download must not open save dialog');
+
+      // 3. Re-entrant anchor.click() runs handler once and saves once
+      const reAnchor = env.makeAnchor({ interactive: true, href: env.createObjectURL(new FakeBlob([3, 4], { type: 'text/plain' })), download: 're.txt' });
+      let reCount = 0;
+      reAnchor.onclick = () => { reCount += 1; reAnchor.click(); };
+      reAnchor.click();
+      await settle();
+      assert.strictEqual(reCount, 1);
+      assert.strictEqual(env.pickSaveTargetCalls.length, 2);
+
+      // 4. Open Shadow DOM nested span inside <a download> real click + handler mutation + ordinary link untouched
+      const host = env.makeNode('div');
+      env.doc.appendChild(host);
+      const openShadow = host.attachShadow({ mode: 'open' });
+      const shadowAnchor = env.makeAnchor({ interactive: true, href: '#init', download: 'init.txt' });
+      const innerSpan = env.makeNode('span');
+      shadowAnchor.appendChild(innerSpan);
+      openShadow.appendChild(shadowAnchor);
+      shadowAnchor.addEventListener('click', () => {
+        const u = env.createObjectURL(new FakeBlob([5, 6], { type: 'application/octet-stream' }));
+        shadowAnchor.href = u;
+        shadowAnchor.download = 'nested.bin';
+        env.revokeObjectURL(u);
+      });
+      const nestedEv = new FakeEvent('click', { bubbles: true, cancelable: true, composed: true });
+      dispatchDomEvent(innerSpan, nestedEv, env.doc, null);
+      await settle();
+      assert.strictEqual(nestedEv.defaultPrevented, true, 'open shadow nested download must suppress native download');
+      assert.strictEqual(env.pickSaveTargetCalls.length, 3);
+      assert.strictEqual(env.pickSaveTargetCalls[2].suggestedName, 'nested.bin');
+      assert.strictEqual(env.pickSaveTargetCalls[2].filterGlob, '*.bin');
+      assert.deepStrictEqual(Array.from(env.uploadCalls[2].bytes), [5, 6]);
+
+      // 5. Ordinary <a href="https://example.com"> without download stays completely untouched
+      const plainAnchor = env.makeAnchor({ interactive: true, hasDownload: false, href: 'https://example.com' });
+      env.doc.appendChild(plainAnchor);
+      const plainEv = new FakeEvent('click', { bubbles: true, cancelable: true, composed: true });
+      dispatchDomEvent(plainAnchor, plainEv, env.doc, null);
+      await settle();
+      assert.strictEqual(plainEv.defaultPrevented, false, 'ordinary link must not be preventDefaulted');
+      assert.strictEqual(env.pickSaveTargetCalls.length, 3);
+    }
+
     async function main() {
       await fetchedDownloadsKeepTypeAndRejectErrorPages();
       await programmaticAndDelegatedDownloadClicks();
@@ -523,6 +651,7 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       await saveFailureReleasesUnclaimedDestinationAndPreservesError();
       await repeatedInstallIsIdempotent();
       await disableRestoresNativeBehavior();
+      await clickHandlersMutateLinkCancelRevokeAndOmitEmptyFilterGlob();
       console.log('nexus-download-takeover behavior tests passed');
     }
 

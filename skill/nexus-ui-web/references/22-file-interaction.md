@@ -61,7 +61,7 @@ When `data-nexus-accept` is omitted, `data-nexus-pick="images"` defaults to `ima
 
 **Tier 2: standard web entry points** — ordinary `<input type="file">` and `<a download>` work directly, with no declarations. Include the two takeover scripts (`vendor/nexus-file-input-takeover.js` and `vendor/nexus-download-takeover.js`) with ordinary `script` tags. The scripts are enabled by default; when you explicitly need to disable or re-enable them temporarily, call `NexusFileInputTakeover.disable()`/`enable()` and `NexusDownloadTakeover.disable()`/`enable()` respectively.
 
-Disabled file inputs do not open a picker. A successful selection fires `input` followed by `change`. Canceling fires `cancel`. All three events bubble, and only `input` crosses a Shadow DOM boundary.
+Disabled file inputs do not open a picker. Both programmatic `.click()` (including detached controls and controls inside closed Shadow DOM) and real clicks (including inside open Shadow DOM) run the page's own click handlers once before takeover: handlers can clear previous values, update attributes or download links, stop propagation, or cancel with `preventDefault()` / `return false`, while download takeover retains the final Blob even when the URL is revoked immediately during or after the click. A successful selection fires `input` followed by `change`. Canceling fires `cancel`. All three events bubble, and only `input` crosses a Shadow DOM boundary.
 
 **Tier 3: component adapter** — register an adapter when a component has its own coordinate system (for example, a canvas library):
 
