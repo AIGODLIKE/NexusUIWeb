@@ -34,6 +34,17 @@ def load_gpu_module() -> ModuleType | None:
         raise
 
 
+def load_mathutils_module() -> ModuleType | None:
+    """Return Blender's ``mathutils`` module when running inside Blender."""
+
+    try:
+        return import_module("mathutils")
+    except ModuleNotFoundError as exc:
+        if exc.name == "mathutils":
+            return None
+        raise
+
+
 def require_bpy_module() -> ModuleType:
     """Return ``bpy`` or fail with the Web backend boundary error."""
 

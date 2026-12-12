@@ -1,5 +1,5 @@
 # 96 Page SDK Quick Reference
-<!-- source-sha256: 486861314bbf3d83fd0165b6f3477d483e2958e55cc2b42facfb62a7ac369fb9 -->
+<!-- source-sha256: 8d161f804873bb743cea6c2f6884e0cac718c76de723052db29a3ef0528c13fe -->
 
 ## When to use
 
@@ -463,7 +463,8 @@ export interface WebUIStateStore<TSnapshot extends WebUIStoreSnapshotBase = WebU
 
 /* ---------------------------------------------------------- interaction */
 
-export type WebUITransformPropertyPath = 'location' | 'rotation_euler' | 'scale';
+/** 'rotation' writes the active rotationMode as 3 radians (Euler order, or XYZ for QUATERNION/AXIS_ANGLE); 'rotation_euler' writes rotation_euler directly. */
+export type WebUITransformPropertyPath = 'location' | 'rotation' | 'rotation_euler' | 'scale';
 
 export type WebUIVector3 = readonly [number, number, number];
 

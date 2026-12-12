@@ -8,10 +8,11 @@ from dataclasses import dataclass
 from ....contracts.json import JSONValue
 from ....contracts.session import WebSessionInfo
 from ..protocol import WebUIResponse
-from ..protocol_base import WebUIErrorCode
+from ..protocol_base import WebUIErrorCode, WebUIProtocolError
 from ..state.types import StateReconcileRequest, StateSubscription
 from .transform_backend import (
     InteractionTransformBackendPort,
+    InteractionTransformBaseline,
     InteractionTransformCommitResult,
     InteractionTransformPreviewError,
     InteractionTransformPreviewValue,
@@ -20,6 +21,7 @@ from .transform_backend import (
 from .transform_controller_support import interaction_success_response, preview_interval
 from .transform_finalize import baseline_values_from_targets, finalize_result
 from .transform_ledger import InteractionTransformLatestValue, InteractionTransformTransaction
+from .transform_payload import transform_lock_key
 from .transform_protocol import WebUIInteractionTransformRequest
 from .transform_smoothing import (
     InteractionTransformSmoothingState,
@@ -98,6 +100,7 @@ class InteractionTransformControllerRuntimeMixin:
     def _flush_preview_values_unchecked(self) -> float | None:
         started = time.perf_counter()
         self._discard_expired_transactions(now=time.monotonic())
+        self.reconcile_stale_rotation_transactions()
         had_timer_work = bool(self.latest_values or self.pending_finalizations or self._smoothing_pending())
         if not had_timer_work:
             self.last_preview_beat_monotonic = None
@@ -122,11 +125,61 @@ class InteractionTransformControllerRuntimeMixin:
         )
         errors = self._apply_preview_values(backend, values) if values else ()
         self._record_preview_errors(errors, values_by_target=values_by_target)
+        self._terminate_resync_preview_transactions(errors)
         self._flush_finalizations()
         self._adapt_preview_interval(
             base_interval=preview_interval(backend=backend), elapsed_seconds=time.perf_counter() - started
         )
         return self._next_timer_interval(backend=backend, recently_active=had_timer_work)
+
+    def reconcile_stale_rotation_transactions(self) -> int:
+        backend = self.backend or current_interaction_transform_backend()
+        if backend is None:
+            return 0
+        baselines = tuple(
+            InteractionTransformBaseline(
+                target_id=target.target_id,
+                property_path=target.property_path,
+                value=target.baseline,
+                rotation_baseline=target.rotation_baseline,
+            )
+            for transaction_key, transaction in tuple(self.transactions.items())
+            if transaction_key not in self.pending_finalizations
+            for target in transaction.targets
+            if target.rotation_baseline is not None
+        )
+        if not baselines:
+            return 0
+        try:
+            stale_keys = set(backend.stale_rotation_targets(baselines))
+        except (WebUIProtocolError, RuntimeError):
+            return 0
+        if not stale_keys:
+            return 0
+        return self._terminate_stale_rotation_transactions(stale_keys)
+
+    def _terminate_stale_rotation_transactions(self, stale_keys: set[tuple[str, str]]) -> int:
+        terminated = 0
+        for transaction_key, transaction in tuple(self.transactions.items()):
+            if transaction_key in self.pending_finalizations:
+                continue
+            if any((target.target_id, target.property_path) in stale_keys for target in transaction.targets):
+                self._queue_state_reconcile(transaction)
+                self._discard_transaction(transaction_key)
+                terminated += 1
+        return terminated
+
+    def _terminate_resync_preview_transactions(
+        self,
+        errors: tuple[InteractionTransformPreviewError, ...],
+    ) -> None:
+        stale_keys = {
+            (error.target_id, error.property_path)
+            for error in errors
+            if error.code == WebUIErrorCode.RESYNC_REQUIRED.value
+        }
+        if stale_keys:
+            self._terminate_stale_rotation_transactions(stale_keys)
 
     def _smoothing_alpha(self, *, backend: InteractionTransformBackendPort) -> float:
         now = time.monotonic()
@@ -285,7 +338,9 @@ class InteractionTransformControllerRuntimeMixin:
         if transaction is None:
             return
         for target in transaction.targets:
-            self.locks.pop((target.target_id, target.property_path), None)
+            lock_key = transform_lock_key(target.target_id, target.property_path)
+            if self.locks.get(lock_key) == transaction_key:
+                self.locks.pop(lock_key, None)
         self._drop_latest_values_for_transaction(transaction_key)
         self.pending_finalizations.pop(transaction_key, None)
         if not self._has_timer_work():

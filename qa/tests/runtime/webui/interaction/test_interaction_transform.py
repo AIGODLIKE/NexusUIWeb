@@ -16,6 +16,7 @@ from nexus_web.runtime.webui.budget import RATE_LIMIT_PER_WINDOW
 from nexus_web.runtime.webui.helper_event import WebUIHelperEvent
 from nexus_web.runtime.webui.interaction.transform_backend import (
     InteractionTransformPreviewError,
+    InteractionTransformRotationBaseline,
     discard_interaction_transform_backend,
 )
 from nexus_web.runtime.webui.interaction.transform_controller import (
@@ -1550,3 +1551,145 @@ def test_interaction_transform_update_rejects_unsupported_envelope(field: str, v
     with pytest.raises(WebUIProtocolError) as exc_info:
         parse_interaction_transform_update(message, operation_key="test-operation")
     assert exc_info.value.code == WebUIErrorCode.INVALID_MESSAGE
+
+
+def test_webui_interaction_transform_rotation_and_rotation_euler_share_lock() -> None:
+    store = WebSessionStore()
+    first = store.create_waiting_session(
+        _webui_session_request(
+            plugin_id="plugin.rotation_lock",
+            client_key="client.rotation_lock.first",
+        )
+    )
+    second = store.create_waiting_session(
+        _webui_session_request(
+            plugin_id="plugin.rotation_lock",
+            client_key="client.rotation_lock.second",
+        )
+    )
+    backend = _FakeInteractionTransformBackend(
+        baselines={
+            ("obj:101", "rotation"): (0.1, 0.2, 0.3),
+            ("obj:101", "rotation_euler"): (0.1, 0.2, 0.3),
+        }
+    )
+    pump = _webui_pump_with_interaction_backend(store, backend)
+    combined = _FakeWebUIHelper(
+        (
+            WebUIHelperEvent(
+                sequence=1,
+                kind="ordered",
+                payload=encode_base64_json(
+                    _interaction_transform_request(
+                        session=first,
+                        request_id="request-rotation-combined",
+                        method="interaction.transform.begin",
+                        payload={
+                            "interactionId": "itx_combined",
+                            "targets": [
+                                {"targetId": "obj:101", "propertyPath": "rotation"},
+                                {"targetId": "obj:101", "propertyPath": "rotation_euler"},
+                            ],
+                        },
+                    )
+                ),
+                surface_id=first.surface_id,
+            ),
+        )
+    )
+    assert pump.pump_session(first, combined) == 1
+    combined_error = cast(dict[str, JSONValue], _decode_last_webui_response(combined)["error"])
+    assert combined_error["code"] == WebUIErrorCode.INVALID_PARAMS.value
+
+    first_begin = _FakeWebUIHelper(
+        (
+            WebUIHelperEvent(
+                sequence=2,
+                kind="ordered",
+                payload=encode_base64_json(
+                    _interaction_transform_request(
+                        session=first,
+                        request_id="request-rotation-first",
+                        method="interaction.transform.begin",
+                        payload=_interaction_transform_begin_payload(
+                            interaction_id="itx_rot",
+                            property_path="rotation",
+                        ),
+                    )
+                ),
+                surface_id=first.surface_id,
+            ),
+        )
+    )
+    second_begin = _FakeWebUIHelper(
+        (
+            WebUIHelperEvent(
+                sequence=1,
+                kind="ordered",
+                payload=encode_base64_json(
+                    _interaction_transform_request(
+                        session=second,
+                        request_id="request-rotation-second",
+                        method="interaction.transform.begin",
+                        payload=_interaction_transform_begin_payload(
+                            interaction_id="itx_euler",
+                            property_path="rotation_euler",
+                        ),
+                    )
+                ),
+                surface_id=second.surface_id,
+            ),
+        )
+    )
+    assert pump.pump_session(first, first_begin) == 1
+    assert _decode_last_webui_response(first_begin)["ok"] is True
+    assert pump.pump_session(second, second_begin) == 1
+    conflict_error = cast(dict[str, JSONValue], _decode_last_webui_response(second_begin)["error"])
+    assert conflict_error["code"] == WebUIErrorCode.INTERACTION_CONFLICT.value
+
+
+def test_webui_interaction_transform_external_mode_change_terminates_without_rollback() -> None:
+    store = WebSessionStore()
+    session = store.create_waiting_session(
+        _webui_session_request(
+            plugin_id="plugin.rotation_mode_switch",
+            client_key="client.rotation_mode_switch",
+        )
+    )
+    backend = _FakeInteractionTransformBackend(
+        baselines={("obj:101", "rotation"): (0.1, 0.2, 0.3)},
+        rotation_baselines={
+            ("obj:101", "rotation"): InteractionTransformRotationBaseline(
+                rotation_mode="QUATERNION",
+                raw_value=(1.0, 0.0, 0.0, 0.0),
+            )
+        },
+    )
+    pump = _webui_pump_with_interaction_backend(store, backend)
+    begin_helper = _FakeWebUIHelper(
+        (
+            WebUIHelperEvent(
+                sequence=1,
+                kind="ordered",
+                payload=encode_base64_json(
+                    _interaction_transform_request(
+                        session=session,
+                        request_id="request-rotation-mode-begin",
+                        method="interaction.transform.begin",
+                        payload=_interaction_transform_begin_payload(property_path="rotation"),
+                    )
+                ),
+                surface_id=session.surface_id,
+            ),
+        )
+    )
+    assert pump.pump_session(session, begin_helper) == 1
+    assert pump.interaction_transform.controller.transactions
+
+    backend.stale_targets.add(("obj:101", "rotation"))
+    assert backend.flush_once() is None
+
+    assert backend.restore_writes == []
+    assert pump.interaction_transform.controller.transactions == {}
+    assert pump.interaction_transform.controller.locks == {}
+    assert len(pump.interaction_transform.pop_pending_state_reconciles()) == 1

@@ -11,6 +11,7 @@ from .transform_backend import (
     InteractionTransformCommitResult,
     InteractionTransformPreviewError,
     InteractionTransformPreviewValue,
+    InteractionTransformRotationBaseline,
 )
 from .transform_payload import InteractionTransformEndPayload
 
@@ -24,6 +25,9 @@ class InteractionTransformTargetRecord(Protocol):
 
     @property
     def baseline(self) -> tuple[float, float, float]: ...
+
+    @property
+    def rotation_baseline(self) -> InteractionTransformRotationBaseline | None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +58,7 @@ def final_values_from_end_payload(
             target_id=target.target_id,
             property_path=target.property_path,
             value=updates_by_key[(target.target_id, target.property_path)].value,
+            rotation_baseline=target.rotation_baseline,
         )
         for target in targets
     )
@@ -68,6 +73,7 @@ def baseline_values_from_targets(
             target_id=target.target_id,
             property_path=target.property_path,
             value=target.baseline,
+            rotation_baseline=target.rotation_baseline,
         )
         for target in targets
     )

@@ -466,7 +466,7 @@
     var seen = {};
     return targets.map(function(target) {
       var normalized = normalizeTransformTarget(target);
-      var key = transformTargetKey(normalized.targetId, normalized.propertyPath);
+      var key = transformLockKey(normalized.targetId, normalized.propertyPath);
       if (seen[key]) {
         throw makeError('invalid_params', 'WebUI transform targets must be unique.');
       }
@@ -503,6 +503,10 @@
   }
   function transformTargetKey(targetId, propertyPath) {
     return String(targetId || '') + '\u0000' + String(propertyPath || '');
+  }
+  function transformLockKey(targetId, propertyPath) {
+    var channel = propertyPath === 'rotation' || propertyPath === 'rotation_euler' ? 'rotation' : propertyPath;
+    return transformTargetKey(targetId, channel);
   }
   function requireUpdatesWithinTargets(updates, targets) {
     var allowed = {};
@@ -593,7 +597,9 @@
     }, 250);
   }
   function transformSnapshotField(propertyPath) {
-    return propertyPath === 'rotation_euler' ? 'rotation' : propertyPath;
+    if (propertyPath === 'rotation_euler') { return 'rotation'; }
+    if (propertyPath === 'rotation') { return 'rotationEffective'; }
+    return propertyPath;
   }
   function snapshotObjectContainsTransformTarget(item, target) {
     if (!item || typeof item !== 'object') { return false; }

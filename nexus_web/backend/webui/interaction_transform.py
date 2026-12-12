@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
-from typing import Protocol, cast
+from typing import cast
 
 from ...runtime.webui.interaction.transform_backend import (
     InteractionTransformBaseline,
     InteractionTransformCommitResult,
     InteractionTransformPreviewError,
     InteractionTransformPreviewValue,
+    InteractionTransformRotationBaseline,
     InteractionTransformTargetSpec,
     TransformTimerCallback,
 )
@@ -25,10 +25,24 @@ from ..registry import (
     unregister_blender_class,
 )
 from ..viewport.display import current_web_frame_rate
-from .state.common import iter_collection_items, object_id_session_uid, session_uid
+from .state.common import (
+    EULER_ROTATION_MODES,
+    BlenderWebUIStateError,
+    axis_angle_to_xyz_euler,
+    exact_vector3,
+    exact_vector4,
+    iter_collection_items,
+    object_id_session_uid,
+    object_rotation_mode,
+    quaternion_to_xyz_euler,
+    session_uid,
+    xyz_euler_to_axis_angle,
+    xyz_euler_to_quaternion,
+)
 
 _WRITE_ERROR_EXCEPTIONS: tuple[type[Exception], ...] = (ReferenceError, RuntimeError, TypeError, ValueError)
 _VECTOR_READ_EXCEPTIONS: tuple[type[Exception], ...] = (
+    BlenderWebUIStateError,
     ReferenceError,
     RuntimeError,
     TypeError,
@@ -48,12 +62,6 @@ class _TransformWriteResult:
     wrote_any: bool
 
 
-class _IndexableVector(Protocol):
-    def __len__(self) -> int: ...
-
-    def __getitem__(self, index: int) -> object: ...
-
-
 class BlenderInteractionTransformBackend:
     """Apply transform previews through Blender RNA on the main-thread timer."""
 
@@ -68,13 +76,7 @@ class BlenderInteractionTransformBackend:
             obj = _object_by_id(objects_by_uid, target.target_id)
             if obj is None:
                 raise WebUIProtocolError(WebUIErrorCode.STATE_NOT_FOUND, "WebUI interaction target is not available.")
-            baselines.append(
-                InteractionTransformBaseline(
-                    target_id=target.target_id,
-                    property_path=target.property_path,
-                    value=_read_vector3(obj, target.property_path),
-                )
-            )
+            baselines.append(_read_target_baseline(obj, target))
         return tuple(baselines)
 
     def apply_preview_values(
@@ -103,7 +105,31 @@ class BlenderInteractionTransformBackend:
         self,
         values: tuple[InteractionTransformPreviewValue, ...],
     ) -> tuple[InteractionTransformPreviewError, ...]:
-        return _apply_transform_values(values).errors
+        return _apply_transform_values(values, restore=True).errors
+
+    def stale_rotation_targets(
+        self,
+        baselines: tuple[InteractionTransformBaseline, ...],
+    ) -> tuple[tuple[str, str], ...]:
+        if not baselines:
+            return ()
+        bpy = _require_bpy_for_interaction()
+        objects_by_uid = _objects_by_session_uid(bpy)
+        stale: list[tuple[str, str]] = []
+        for baseline in baselines:
+            rotation_baseline = baseline.rotation_baseline
+            if rotation_baseline is None:
+                continue
+            obj = _object_by_id(objects_by_uid, baseline.target_id)
+            if obj is None:
+                continue
+            try:
+                mode_matches = object_rotation_mode(obj) == rotation_baseline.rotation_mode
+            except BlenderWebUIStateError:
+                mode_matches = False
+            if not mode_matches:
+                stale.append((baseline.target_id, baseline.property_path))
+        return tuple(stale)
 
     def ensure_preview_timer(self, callback: TransformTimerCallback, *, first_interval: float) -> None:
         try:
@@ -133,6 +159,8 @@ def _preview_smoothing_tau_seconds() -> float:
 
 def _apply_transform_values(
     values: tuple[InteractionTransformPreviewValue, ...],
+    *,
+    restore: bool = False,
 ) -> _TransformWriteResult:
     if not values:
         return _TransformWriteResult(errors=(), wrote_any=False)
@@ -151,15 +179,110 @@ def _apply_transform_values(
         if obj is None:
             errors.append(_write_error(value, WebUIErrorCode.STATE_NOT_FOUND))
             continue
-        try:
-            setattr(obj, value.property_path, value.value)
-        except _WRITE_ERROR_EXCEPTIONS:
-            errors.append(_write_error(value, WebUIErrorCode.PROVIDER_FAILED))
+        error_code = _write_single_transform_value(obj, value, restore=restore)
+        if error_code is not None:
+            errors.append(_write_error(value, error_code))
             continue
         wrote_any = True
     if wrote_any:
         _tag_view3d_redraw(bpy)
     return _TransformWriteResult(errors=tuple(errors), wrote_any=wrote_any)
+
+
+def _write_single_transform_value(
+    obj: object,
+    value: InteractionTransformPreviewValue,
+    *,
+    restore: bool,
+) -> WebUIErrorCode | None:
+    try:
+        if value.property_path != "rotation":
+            setattr(obj, value.property_path, value.value)
+            return None
+        current_mode = _object_rotation_mode_for_interaction(obj)
+        baseline = value.rotation_baseline
+        if baseline is not None and current_mode != baseline.rotation_mode:
+            return WebUIErrorCode.RESYNC_REQUIRED
+        if restore and baseline is not None:
+            _write_raw_rotation(obj, mode=current_mode, raw_value=baseline.raw_value)
+            return None
+        _write_mode_rotation(obj, mode=current_mode, angles=value.value)
+        return None
+    except WebUIProtocolError as exc:
+        return exc.code
+    except BlenderWebUIStateError:
+        return WebUIErrorCode.PROVIDER_FAILED
+    except _WRITE_ERROR_EXCEPTIONS:
+        return WebUIErrorCode.PROVIDER_FAILED
+
+
+def _read_target_baseline(obj: object, target: InteractionTransformTargetSpec) -> InteractionTransformBaseline:
+    if target.property_path != "rotation":
+        return InteractionTransformBaseline(
+            target_id=target.target_id,
+            property_path=target.property_path,
+            value=_read_vector3(obj, target.property_path),
+        )
+    mode = _object_rotation_mode_for_interaction(obj)
+    display_value, raw_value = _read_mode_rotation_baseline(obj, mode=mode)
+    return InteractionTransformBaseline(
+        target_id=target.target_id,
+        property_path=target.property_path,
+        value=display_value,
+        rotation_baseline=InteractionTransformRotationBaseline(rotation_mode=mode, raw_value=raw_value),
+    )
+
+
+def _object_rotation_mode_for_interaction(obj: object) -> str:
+    try:
+        return object_rotation_mode(obj)
+    except BlenderWebUIStateError as exc:
+        raise WebUIProtocolError(WebUIErrorCode.PROVIDER_FAILED, exc.message) from exc
+
+
+def _read_mode_rotation_baseline(
+    obj: object,
+    *,
+    mode: str,
+) -> tuple[tuple[float, float, float], tuple[float, ...]]:
+    if mode in EULER_ROTATION_MODES:
+        euler = _read_vector3(obj, "rotation_euler")
+        return euler, euler
+    try:
+        if mode == "QUATERNION":
+            raw = _read_vector4(obj, "rotation_quaternion")
+            return quaternion_to_xyz_euler(raw), raw
+        if mode == "AXIS_ANGLE":
+            raw = _read_vector4(obj, "rotation_axis_angle")
+            return axis_angle_to_xyz_euler(raw), raw
+    except BlenderWebUIStateError as exc:
+        raise WebUIProtocolError(WebUIErrorCode.PROVIDER_FAILED, exc.message) from exc
+    raise WebUIProtocolError(WebUIErrorCode.PROVIDER_FAILED, "Blender object rotation mode is unsupported.")
+
+
+def _rotation_property_name(mode: str) -> str:
+    if mode in EULER_ROTATION_MODES:
+        return "rotation_euler"
+    if mode == "QUATERNION":
+        return "rotation_quaternion"
+    if mode == "AXIS_ANGLE":
+        return "rotation_axis_angle"
+    raise WebUIProtocolError(WebUIErrorCode.PROVIDER_FAILED, "Blender object rotation mode is unsupported.")
+
+
+def _write_mode_rotation(obj: object, *, mode: str, angles: tuple[float, float, float]) -> None:
+    prop_name = _rotation_property_name(mode)
+    if prop_name == "rotation_quaternion":
+        value: tuple[float, ...] = xyz_euler_to_quaternion(angles)
+    elif prop_name == "rotation_axis_angle":
+        value = xyz_euler_to_axis_angle(angles)
+    else:
+        value = angles
+    setattr(obj, prop_name, value)
+
+
+def _write_raw_rotation(obj: object, *, mode: str, raw_value: tuple[float, ...]) -> None:
+    setattr(obj, _rotation_property_name(mode), raw_value)
 
 
 def _require_bpy_for_interaction() -> object:
@@ -190,32 +313,23 @@ def _object_by_id(objects_by_uid: dict[int, object], object_id: str) -> object |
 
 
 def _read_vector3(obj: object, property_path: str) -> tuple[float, float, float]:
-    value = getattr(obj, property_path, None)
-    values = _vector_items(value)
-    if len(values) != 3:
-        raise WebUIProtocolError(WebUIErrorCode.INVALID_PARAMS, "WebUI interaction transform value is unavailable.")
-    components: list[float] = []
-    for item in values:
-        if isinstance(item, bool) or not isinstance(item, int | float):
-            raise WebUIProtocolError(WebUIErrorCode.INVALID_PARAMS, "WebUI interaction transform value is unavailable.")
-        components.append(float(item))
-    return (components[0], components[1], components[2])
-
-
-def _vector_items(value: object) -> list[object]:
     try:
-        if isinstance(value, Iterable):
-            iterable = cast(Iterable[object], value)
-            return list(iterable)
-        if hasattr(value, "__len__") and hasattr(value, "__getitem__"):
-            sequence = cast(_IndexableVector, value)
-            return [sequence[index] for index in range(len(sequence))]
+        return exact_vector3(getattr(obj, property_path, None))
     except _VECTOR_READ_EXCEPTIONS as exc:
         raise WebUIProtocolError(
             WebUIErrorCode.INVALID_PARAMS,
             "WebUI interaction transform value is unavailable.",
         ) from exc
-    raise WebUIProtocolError(WebUIErrorCode.INVALID_PARAMS, "WebUI interaction transform value is unavailable.")
+
+
+def _read_vector4(obj: object, property_path: str) -> tuple[float, float, float, float]:
+    try:
+        return exact_vector4(getattr(obj, property_path, None))
+    except _VECTOR_READ_EXCEPTIONS as exc:
+        raise WebUIProtocolError(
+            WebUIErrorCode.INVALID_PARAMS,
+            "WebUI interaction transform value is unavailable.",
+        ) from exc
 
 
 def _push_undo_step(message: str) -> str | None:

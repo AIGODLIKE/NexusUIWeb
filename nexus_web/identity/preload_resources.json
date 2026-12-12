@@ -19,8 +19,8 @@
       "order": 2,
       "path": "runtime/preload_resources/webui_bridge.generated.js",
       "format": "javascript",
-      "byte_length": 117846,
-      "sha256": "2cd26449e21b4194a18d3f3f6b4d805292638512d1b6b138985fb153cbd732e2"
+      "byte_length": 118206,
+      "sha256": "d1716e0e4ee0e107c647af7aefc8cde3e413638648e2c903f0e42fbf5e5bf113"
     },
     {
       "order": 3,
@@ -37,5 +37,5 @@
       "sha256": "21bb89f9b2ea0ec788533f30a524cbc2e6837fcf7ee8b83ed9f9de40b3982df4"
     }
   ],
-  "total_bytes": 161289
+  "total_bytes": 161649
 }

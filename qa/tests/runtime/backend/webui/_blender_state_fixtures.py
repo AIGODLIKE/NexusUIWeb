@@ -104,7 +104,10 @@ class _FakeObject:
     selected: bool = False
     visible: bool = True
     location: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    rotation_mode: str = "XYZ"
     rotation_euler: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    rotation_quaternion: tuple[float, float, float, float] = (1.0, 0.0, 0.0, 0.0)
+    rotation_axis_angle: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 0.0)
     scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
     mode: str = "OBJECT"
 
@@ -173,7 +176,10 @@ class _SequenceOnlyVector:
 
 class _MutableTransformObject(Protocol):
     location: object
+    rotation_mode: str
     rotation_euler: object
+    rotation_quaternion: object
+    rotation_axis_angle: object
     scale: object
 
 

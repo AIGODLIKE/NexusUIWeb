@@ -17,7 +17,7 @@
     <meta property="og:image" content="assets/share.jpg" />
     <title>Transform interactions · Nexus UI Web</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <script src="locales/en.js?v=29671b1f1e18df7e"></script>
+    <script src="locales/en.js?v=e2474c10edee88c4"></script>
     <script src="shared/i18n.js?v=f3e85c7641f3c0e3"></script>
     <script src="shared/theme.js?v=2a200db5ee334c32"></script>
     <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
@@ -39,7 +39,7 @@
       defer
     ></script>
     <script
-      src="content/generated/api-sources.js?v=abe6cb6b55da76f8"
+      src="content/generated/api-sources.js?v=7b971930da39f19c"
       defer
     ></script>
     <script src="shared/document.js?v=2354688533131e70" defer></script>
@@ -49,9 +49,9 @@
     <script src="content/api/state.js?v=b2edafbc612aa887" defer></script>
     <script src="content/api/events.js?v=5a377bce6501a503" defer></script>
     <script src="content/api/resources.js?v=2ac2f3f2487fa1bd" defer></script>
-    <script src="content/api/page-core.js?v=418146885ab6340f" defer></script>
+    <script src="content/api/page-core.js?v=23e069191923f75e" defer></script>
     <script
-      src="content/api/page-transform.js?v=21b2735f65fbf699"
+      src="content/api/page-transform.js?v=493a5ea47afc8181"
       defer
     ></script>
     <script src="content/faq/open.js?v=1b0827eb48ae7712" defer></script>
@@ -94,7 +94,7 @@
       src="content/guides/transparent.js?v=f7ef7c5272188b14"
     ></script>
     <script defer src="content/guides/input.js?v=1802c117399c137e"></script>
-    <script defer src="content/guides/transform.js?v=88bdd24bce90f36c"></script>
+    <script defer src="content/guides/transform.js?v=7ad1bb42f290224a"></script>
     <script
       defer
       src="content/guides/action-state.js?v=5a939c095cea0adf"
@@ -338,7 +338,7 @@
         <p>
           Use
           <code>webui.interaction.transform</code>
-          Provides begin → preview → commit/cancel for position, Euler rotation, and scale. It is not a general undo tool for materials, mesh editing, file writes, or arbitrary operations.
+          Provides begin → preview → commit/cancel for position, rotation, and scale. It is not a general undo tool for materials, mesh editing, file writes, or arbitrary operations.
         </p>
         <figure class="code-block"><figcaption><span>WebUITransformTarget</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-1" aria-label="Copy WebUITransformTarget">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUITransformTarget"><code id="sample-code-1">export interface WebUITransformTarget {
   targetId: string;
@@ -347,7 +347,7 @@
   value: WebUIVector3;
 }</code></pre></figure>
         <p>
-          targetId is an object ID from current scene state, not a display name or invented identifier. propertyPath accepts only location, rotation_euler, and scale. value is an array of three finite absolute numbers, not a mouse-move delta. Rotation uses radians; convert displayed degrees. Other values use the corresponding Blender property units.
+          targetId is an object ID from current scene state, not a display name or invented identifier. propertyPath accepts location, rotation, rotation_euler, and scale: rotation reads and writes three-axis radians for the object's active rotationMode (preserving Euler order, or XYZ for quaternion and axis-angle), rotation_euler preserves direct Euler-channel semantics, and both share one per-object rotation lock. value is an array of three finite absolute numbers, not a mouse-move delta. Rotation uses radians; convert displayed degrees. Other values use the corresponding Blender property units.
         </p>
         <p>
           Capture initial values when the gesture starts and calculate subsequent updates from that baseline. Do not repeatedly add to preview snapshots. location is the object's local property; world coordinates are not local coordinates for parented objects. If a target is deleted or unavailable, show failure and reread the scene.

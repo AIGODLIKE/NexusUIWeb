@@ -156,9 +156,11 @@ const SITE_API_PAGE_CORE = {
         <p>
           对象列表可按 type、visible、active、selected 筛选，按 id、type
           排序；name 必须通过 fields 显式请求，不是可排序字段。对象详情默认包括
-          id、type、location、rotation、scale、visible、selected； rotation
-          是弧度数组，对应变换接口的
-          rotation_euler。列表受条数和消息大小限制，检查
+          id、type、location、rotation、rotationMode、rotationEffective、scale、visible、selected；
+          rotation 保留直接读取欧拉通道的弧度数组，对应变换接口的
+          rotation_euler；rotationEffective 按当前 rotationMode
+          返回三轴弧度（欧拉沿用自身轴序，四元数与轴角约定 XYZ），对应变换接口的
+          rotation。列表受条数和消息大小限制，检查
           truncated，不能把列表长度当作全场景对象总数。
           单对象初次查询不存在会失败；已建立的详情订阅中对象随后删除，item
           可变为 null。

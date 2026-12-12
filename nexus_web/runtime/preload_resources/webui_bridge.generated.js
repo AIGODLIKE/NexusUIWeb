@@ -1126,7 +1126,7 @@
     var seen = {};
     return targets.map(function(target) {
       var normalized = normalizeTransformTarget(target);
-      var key = transformTargetKey(normalized.targetId, normalized.propertyPath);
+      var key = transformLockKey(normalized.targetId, normalized.propertyPath);
       if (seen[key]) {
         throw makeError('invalid_params', 'WebUI transform targets must be unique.');
       }
@@ -1163,6 +1163,10 @@
   }
   function transformTargetKey(targetId, propertyPath) {
     return String(targetId || '') + '\u0000' + String(propertyPath || '');
+  }
+  function transformLockKey(targetId, propertyPath) {
+    var channel = propertyPath === 'rotation' || propertyPath === 'rotation_euler' ? 'rotation' : propertyPath;
+    return transformTargetKey(targetId, channel);
   }
   function requireUpdatesWithinTargets(updates, targets) {
     var allowed = {};
@@ -1253,7 +1257,9 @@
     }, 250);
   }
   function transformSnapshotField(propertyPath) {
-    return propertyPath === 'rotation_euler' ? 'rotation' : propertyPath;
+    if (propertyPath === 'rotation_euler') { return 'rotation'; }
+    if (propertyPath === 'rotation') { return 'rotationEffective'; }
+    return propertyPath;
   }
   function snapshotObjectContainsTransformTarget(item, target) {
     if (!item || typeof item !== 'object') { return false; }
@@ -1388,12 +1394,13 @@
             active = false;
             pendingUpdate = false;
             latestUpdates = null;
-          }, null, { kind: 'ordered', key: operationKey, latency: 'end' }).then(function(result) {
-        if (method === 'end' && epoch === config.connectionEpoch) { releaseAfterAuthoritativeSnapshot(handle); }
-        else { forgetTransformHandle(handle); }
-        return result;
-      }, function(error) {
-        if (accepted && epoch === config.connectionEpoch) { failCommunication(); }
+          }, function() {
+            if (method === 'end' && epoch === config.connectionEpoch) { releaseAfterAuthoritativeSnapshot(handle); }
+            else { forgetTransformHandle(handle); }
+          }, { kind: 'ordered', key: operationKey, latency: 'end' }).then(null, function(error) {
+        if (accepted && epoch === config.connectionEpoch && (!error || error.code !== 'interaction_not_active')) {
+          failCommunication();
+        }
         else if (accepted) { forgetTransformHandle(handle); }
         else { finishing = false; }
         throw error;
@@ -2155,8 +2162,8 @@
     record.snapshotRevision = revision;
     record.snapshot = snapshot;
     if (payload.canonicalKey) { record.canonicalKey = String(payload.canonicalKey); }
-    notifySubscriptionHandlers(record, snapshot);
     settleTransformReconciles(snapshot);
+    notifySubscriptionHandlers(record, snapshot);
   }
     function deliverStateError(record, payload) {
       if (!record || !record.active || !payload || typeof payload !== 'object') { return; }

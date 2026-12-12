@@ -10,7 +10,7 @@ const SITE_API_PAGE_TRANSFORM = {
         <p>
           通过
           <code>webui.interaction.transform</code>
-          为位置、欧拉旋转和缩放建立一轮“开始 → 预览 →
+          为位置、旋转和缩放建立一轮“开始 → 预览 →
           确认或取消”。它不是材质、网格编辑、文件写入或任意业务操作的通用撤销工具。
         </p>
         ${definition("WebUITransformTarget")}${definition(
@@ -19,7 +19,9 @@ const SITE_API_PAGE_TRANSFORM = {
         <p>
           targetId
           来自当前场景状态的对象标识，不使用显示名称或自行构造的编号。propertyPath
-          只接受 location、rotation_euler、scale。value
+          接受 location、rotation、rotation_euler、scale：rotation 按对象当前
+          rotationMode 读写三轴弧度（欧拉沿用自身轴序，四元数与轴角按 XYZ
+          换算），rotation_euler 保留直接读写欧拉通道的旧语义，两者共用同一对象的旋转锁。value
           是三个有限数值组成的数组，传完整绝对值，不是本次鼠标移动的增量。旋转传弧度，页面显示角度时应换算；其余值使用对应
           Blender 属性的数值。
         </p>

@@ -17,6 +17,7 @@ from .common import (
     object_from_lookup,
     object_id,
     object_lookup_by_id,
+    object_rotation_mode,
     object_selected,
     object_type,
     object_visible,
@@ -102,7 +103,9 @@ def _selection_fingerprint(resolved: ResolvedBlenderContext) -> tuple[JSONValue,
 
 def _active_object_fingerprint(resolved: ResolvedBlenderContext) -> tuple[JSONValue, ...]:
     active = active_object(resolved.view_layer)
-    return (object_id(active) if active is not None else None, mode_for_context(resolved.view_layer))
+    if active is None:
+        return (None, mode_for_context(resolved.view_layer), None)
+    return (object_id(active), mode_for_context(resolved.view_layer), object_rotation_mode(active))
 
 
 def _object_target_fingerprint(
@@ -175,6 +178,8 @@ def _object_fingerprint_bits(
         bits.append(object_visible(obj, resolved=resolved))
     if _target_reads_field(target, "active"):
         bits.append(active_object(resolved.view_layer) is obj)
+    if _target_reads_field(target, "rotationMode") or _target_reads_field(target, "rotationEffective"):
+        bits.append(object_rotation_mode(obj))
     return tuple(bits)
 
 

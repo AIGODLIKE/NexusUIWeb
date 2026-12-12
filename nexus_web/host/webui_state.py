@@ -24,6 +24,8 @@ from ..backend.webui.state.context import (
     snapshot_blender_state_context_for_area,
 )
 from ..backend.webui.state.providers import (
+    BLENDER_ACTIVE_OBJECT_STATE_KEY,
+    BLENDER_OBJECT_STATE_KEY,
     BLENDER_STATE_KEYS,
     BlenderWebUIStateError,
     BlenderWebUIStateProviderSpec,
@@ -46,6 +48,7 @@ from ..runtime.webui.interaction.transform_backend import (
 )
 from ..runtime.webui.interaction.transform_controller import (
     cancel_all_interaction_transform_transactions,
+    reconcile_stale_interaction_rotation_transactions,
 )
 from ..runtime.webui.protocol_base import WebUIErrorCode, WebUIProtocolError
 from ..runtime.webui.state.provider_context import StateProviderContext, current_state_provider_context
@@ -235,6 +238,8 @@ def _webui_error_code(code: str) -> WebUIErrorCode:
 
 
 def _mark_blender_states_dirty(keys: tuple[str, ...]) -> None:
+    if BLENDER_ACTIVE_OBJECT_STATE_KEY in keys or BLENDER_OBJECT_STATE_KEY in keys:
+        reconcile_stale_interaction_rotation_transactions()
     for key in keys:
         if key in BLENDER_STATE_KEYS:
             invalidate_builtin_state_subscriptions(key=key)

@@ -19,10 +19,19 @@ class InteractionTransformTargetSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class InteractionTransformRotationBaseline:
+    """Original rotation mode and raw RNA components captured at transaction begin."""
+
+    rotation_mode: str
+    raw_value: tuple[float, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class InteractionTransformBaseline:
     target_id: str
     property_path: str
     value: tuple[float, float, float]
+    rotation_baseline: InteractionTransformRotationBaseline | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +39,7 @@ class InteractionTransformPreviewValue:
     target_id: str
     property_path: str
     value: tuple[float, float, float]
+    rotation_baseline: InteractionTransformRotationBaseline | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +99,11 @@ class InteractionTransformBackendPort(Protocol):
         values: tuple[InteractionTransformPreviewValue, ...],
     ) -> tuple[InteractionTransformPreviewError, ...]: ...
 
+    def stale_rotation_targets(
+        self,
+        baselines: tuple[InteractionTransformBaseline, ...],
+    ) -> tuple[tuple[str, str], ...]: ...
+
     def ensure_preview_timer(self, callback: TransformTimerCallback, *, first_interval: float) -> None: ...
 
     def is_preview_timer_registered(self, callback: TransformTimerCallback) -> bool: ...
@@ -146,6 +161,7 @@ __all__ = [
     "InteractionTransformCommitResult",
     "InteractionTransformPreviewError",
     "InteractionTransformPreviewValue",
+    "InteractionTransformRotationBaseline",
     "InteractionTransformTargetSpec",
     "TransformTimerCallback",
     "current_interaction_transform_backend",

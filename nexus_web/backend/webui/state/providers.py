@@ -74,6 +74,19 @@ class BlenderWebUIStateProviderSpec:
     sensitivity: WebStateSensitivity = "safe_metadata"
 
 
+_OBJECT_DETAIL_DEFAULT_FIELDS: tuple[str, ...] = (
+    "id",
+    "type",
+    "location",
+    "rotation",
+    "rotationMode",
+    "rotationEffective",
+    "scale",
+    "visible",
+    "selected",
+)
+
+
 def blender_webui_state_provider_specs() -> tuple[BlenderWebUIStateProviderSpec, ...]:
     """Return the builtin provider declarations for host injection."""
 
@@ -103,7 +116,7 @@ def blender_webui_state_provider_specs() -> tuple[BlenderWebUIStateProviderSpec,
             handler=_active_object_state,
             shape="item",
             fields=object_detail_fields(),
-            default_fields=("id", "type", "location", "rotation", "scale", "visible", "selected"),
+            default_fields=_OBJECT_DETAIL_DEFAULT_FIELDS,
             query_keys=("sceneId", "viewLayerId"),
         ),
         BlenderWebUIStateProviderSpec(
@@ -123,7 +136,7 @@ def blender_webui_state_provider_specs() -> tuple[BlenderWebUIStateProviderSpec,
             handler=_object_state,
             shape="item",
             fields=object_detail_fields(),
-            default_fields=("id", "type", "location", "rotation", "scale", "visible", "selected"),
+            default_fields=_OBJECT_DETAIL_DEFAULT_FIELDS,
             default_limit=100,
             max_limit=1000,
             query_keys=("id", "ids", "sceneId", "viewLayerId"),

@@ -14,6 +14,7 @@ from nexus_web.runtime.webui.interaction.transform_backend import (
     InteractionTransformCommitResult,
     InteractionTransformPreviewError,
     InteractionTransformPreviewValue,
+    InteractionTransformRotationBaseline,
     InteractionTransformTargetSpec,
     TransformTimerCallback,
 )
@@ -155,6 +156,8 @@ class _FakeInteractionTransformBackend:
         self,
         baselines: Mapping[tuple[str, str], tuple[float, float, float]] | None = None,
         *,
+        rotation_baselines: Mapping[tuple[str, str], InteractionTransformRotationBaseline] | None = None,
+        stale_targets: set[tuple[str, str]] | None = None,
         errors: tuple[InteractionTransformPreviewError, ...] = (),
         commit_errors: tuple[InteractionTransformPreviewError, ...] = (),
         restore_errors: tuple[InteractionTransformPreviewError, ...] = (),
@@ -165,6 +168,8 @@ class _FakeInteractionTransformBackend:
         smoothing_tau_seconds: float = 0.0,
     ) -> None:
         self.baselines = baselines if baselines is not None else {("obj:101", "location"): (1.0, 2.0, 3.0)}
+        self.rotation_baselines = dict(rotation_baselines) if rotation_baselines is not None else {}
+        self.stale_targets: set[tuple[str, str]] = set(stale_targets) if stale_targets is not None else set()
         self.errors = errors
         self.commit_errors = commit_errors
         self.restore_errors = restore_errors
@@ -188,6 +193,7 @@ class _FakeInteractionTransformBackend:
                 target_id=target.target_id,
                 property_path=target.property_path,
                 value=self.baselines[(target.target_id, target.property_path)],
+                rotation_baseline=self.rotation_baselines.get((target.target_id, target.property_path)),
             )
             for target in targets
         )
@@ -221,6 +227,16 @@ class _FakeInteractionTransformBackend:
     ) -> tuple[InteractionTransformPreviewError, ...]:
         self.restore_writes.extend(values)
         return self.restore_errors
+
+    def stale_rotation_targets(
+        self,
+        baselines: tuple[InteractionTransformBaseline, ...],
+    ) -> tuple[tuple[str, str], ...]:
+        return tuple(
+            (baseline.target_id, baseline.property_path)
+            for baseline in baselines
+            if (baseline.target_id, baseline.property_path) in self.stale_targets
+        )
 
     def ensure_preview_timer(self, callback: TransformTimerCallback, *, first_interval: float) -> None:
         del first_interval

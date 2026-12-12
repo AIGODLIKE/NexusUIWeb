@@ -11,7 +11,15 @@ from .transform_backend import InteractionTransformTargetSpec
 
 MAX_INTERACTION_TRANSFORM_TARGETS = 64
 MAX_INTERACTION_TRANSFORM_UPDATES = 128
-_ALLOWED_PROPERTY_PATHS = frozenset({"location", "rotation_euler", "scale"})
+_ALLOWED_PROPERTY_PATHS = frozenset({"location", "rotation", "rotation_euler", "scale"})
+_ROTATION_PROPERTY_PATHS = frozenset({"rotation", "rotation_euler"})
+
+
+def transform_lock_key(target_id: str, property_path: str) -> tuple[str, str]:
+    """Return the per-object channel lock key shared by old and new rotation paths."""
+
+    channel = "rotation" if property_path in _ROTATION_PROPERTY_PATHS else property_path
+    return (target_id, channel)
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +65,7 @@ def parse_interaction_transform_begin_payload(payload: JSONValue) -> Interaction
     if len(raw_targets) > MAX_INTERACTION_TRANSFORM_TARGETS:
         raise WebUIProtocolError(WebUIErrorCode.PAYLOAD_TOO_LARGE, "WebUI interaction has too many targets.")
     targets = tuple(_parse_target_spec(item) for item in raw_targets)
-    if len({(target.target_id, target.property_path) for target in targets}) != len(targets):
+    if len({transform_lock_key(target.target_id, target.property_path) for target in targets}) != len(targets):
         raise WebUIProtocolError(WebUIErrorCode.INVALID_PARAMS, "WebUI interaction targets must be unique.")
     return InteractionTransformBeginPayload(interaction_id=interaction_id, targets=targets)
 
@@ -197,4 +205,5 @@ __all__ = [
     "parse_interaction_transform_cancel_payload",
     "parse_interaction_transform_end_payload",
     "parse_interaction_transform_update_payload",
+    "transform_lock_key",
 ]

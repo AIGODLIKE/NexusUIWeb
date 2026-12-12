@@ -8,6 +8,7 @@ from ....contracts.session import WebSessionInfo
 from ..protocol_base import WebUIErrorCode, WebUIProtocolError
 from .transform_backend import (
     InteractionTransformBaseline,
+    InteractionTransformRotationBaseline,
     InteractionTransformTargetSpec,
 )
 
@@ -33,6 +34,7 @@ class InteractionTransformTarget:
     target_id: str
     property_path: str
     baseline: tuple[float, float, float]
+    rotation_baseline: InteractionTransformRotationBaseline | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +80,7 @@ def targets_from_baselines(
                 target_id=spec.target_id,
                 property_path=spec.property_path,
                 baseline=baseline.value,
+                rotation_baseline=baseline.rotation_baseline,
             )
         )
     return tuple(targets)

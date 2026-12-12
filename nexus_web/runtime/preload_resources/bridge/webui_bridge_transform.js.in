@@ -104,12 +104,13 @@
             active = false;
             pendingUpdate = false;
             latestUpdates = null;
-          }, null, { kind: 'ordered', key: operationKey, latency: 'end' }).then(function(result) {
-        if (method === 'end' && epoch === config.connectionEpoch) { releaseAfterAuthoritativeSnapshot(handle); }
-        else { forgetTransformHandle(handle); }
-        return result;
-      }, function(error) {
-        if (accepted && epoch === config.connectionEpoch) { failCommunication(); }
+          }, function() {
+            if (method === 'end' && epoch === config.connectionEpoch) { releaseAfterAuthoritativeSnapshot(handle); }
+            else { forgetTransformHandle(handle); }
+          }, { kind: 'ordered', key: operationKey, latency: 'end' }).then(null, function(error) {
+        if (accepted && epoch === config.connectionEpoch && (!error || error.code !== 'interaction_not_active')) {
+          failCommunication();
+        }
         else if (accepted) { forgetTransformHandle(handle); }
         else { finishing = false; }
         throw error;

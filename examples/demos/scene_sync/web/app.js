@@ -395,12 +395,47 @@
     });
   }
 
+  function activeRotationMode(item) {
+    return item && item.rotationMode ? String(item.rotationMode) : "XYZ";
+  }
+
+  function activeRotationValues(item) {
+    if (!item) { return [0, 0, 0]; }
+    return Array.isArray(item.rotationEffective) ? item.rotationEffective : item.rotation;
+  }
+
+  function abortRotationScrubForModeChange(drag) {
+    if (!drag || drag.abortedByModeChange) { return; }
+    drag.abortedByModeChange = true;
+    drag.finish(
+      t("status.connected", {}, "Connected"),
+      "live",
+      t("transform.modeChanged", {}, "Rotation mode changed · Reloaded")
+    );
+    if (drag.gesture && typeof drag.gesture.cancel === "function") {
+      drag.gesture.cancel();
+    }
+  }
+
   function renderActive(item) {
+    var targetId = transformTargetId(item);
+    var rotationMode = activeRotationMode(item);
     document.querySelectorAll(".xform-slider.is-editing").forEach(function (slider) {
-      if (sliderEditEl(slider).getAttribute("data-target") !== transformTargetId(item)) {
+      var edit = sliderEditEl(slider);
+      var field = slider.getAttribute("data-field");
+      if (edit.getAttribute("data-target") !== targetId ||
+          (field === "rotation" && edit.getAttribute("data-rotation-mode") !== rotationMode)) {
         revertSliderEdit(slider, false);
       }
     });
+    var abortedRotationScrub = false;
+    if (scrub.current && scrub.current.field === "rotation") {
+      var sameTarget = Boolean(item && targetId === scrub.current.target.targetId);
+      if (sameTarget && scrub.current.rotationMode && rotationMode !== scrub.current.rotationMode) {
+        abortRotationScrubForModeChange(scrub.current);
+        abortedRotationScrub = true;
+      }
+    }
     if (state.pendingDelete && (!item || String(item.id) !== state.pendingDelete.id)) {
       hideDeleteConfirmation();
     }
@@ -416,9 +451,10 @@
     addBasic(t("basic.type", {}, "Type"), text(item.type, t("fallback.unknown", {}, "Unknown")));
     addBasic(t("basic.visible", {}, "Visible"), item.visible ? t("value.yes", {}, "Yes") : t("value.no", {}, "No"));
     addBasic(t("basic.selected", {}, "Selected"), item.selected ? t("value.yes", {}, "Yes") : t("value.no", {}, "No"));
+    addBasic(t("basic.rotationMode", {}, "Rotation mode"), rotationMode);
     els.activeTransform.hidden = false;
     updateAxes("location", item.location);
-    updateAxes("rotation", item.rotation);
+    updateAxes("rotation", activeRotationValues(item), abortedRotationScrub);
     updateAxes("scale", item.scale);
   }
 
@@ -451,8 +487,8 @@
     slider.setAttribute("aria-valuenow", fmtNum(value));
   }
 
-  function updateAxes(field, values) {
-    if (shouldSuppressTransformEcho(field)) { return; }
+  function updateAxes(field, values, forceUpdate) {
+    if (!forceUpdate && shouldSuppressTransformEcho(field)) { return; }
     var arr = Array.isArray(values) ? values : [0, 0, 0];
     for (var axis = 0; axis < 3; axis++) {
       var slider = sliderEl(field, axis);
@@ -464,7 +500,7 @@
 
   function activeTransformValues(field) {
     var active = state.active || {};
-    var values = field === "rotation" ? active.rotation : active[field];
+    var values = field === "rotation" ? activeRotationValues(active) : active[field];
     var result = [];
     for (var axis = 0; axis < 3; axis++) {
       var num = Array.isArray(values) ? Number(values[axis]) : NaN;
@@ -474,7 +510,7 @@
   }
 
   function transformProperty(field) {
-    return field === "rotation" ? "rotation_euler" : field;
+    return field;
   }
 
   function transformTargetId(active) {
@@ -520,12 +556,24 @@
     }).then(function (result) {
       if (transformCommitFailed(result)) {
         var code = transformCommitErrorCode(result);
+        updateAxes(field, activeTransformValues(field), true);
+        if (field === "rotation" && code === "resync_required") {
+          setStatus(t("status.connected", {}, "Connected"), "live");
+          return;
+        }
         setStatus(t("transform.writeError", { code: code }, "Write error · " + code), "error");
         return;
       }
       setStatus(t("status.connected", {}, "Connected"), "live");
+      updateAxes(field, activeTransformValues(field));
       flashCard("active");
     }).catch(function (error) {
+      var code = error && error.code ? error.code : "";
+      updateAxes(field, activeTransformValues(field), true);
+      if (field === "rotation" && (code === "interaction_not_active" || code === "resync_required")) {
+        setStatus(t("status.connected", {}, "Connected"), "live");
+        return;
+      }
       setStatus(transformErrorLabel(error), "error");
     });
   }
@@ -613,6 +661,11 @@
       axis: axis,
       el: slider,
       target: target,
+      rotationMode: field === "rotation" ? activeRotationMode(state.active) : null,
+      gesture: null,
+      abortedByModeChange: false,
+      finished: false,
+      finish: null,
       baseVector: baseVector,
       startValue: baseVector[axis],
       accum: baseVector[axis],
@@ -658,12 +711,24 @@
     }
 
     function finish(label, statusName, summary) {
+      if (drag.finished) { return; }
+      drag.finished = true;
       slider.classList.remove("is-scrubbing");
       document.body.classList.remove("scrubbing");
       hideScrubHud();
       if (scrub.current === drag) { scrub.current = null; }
       setStatus(label, statusName);
       finishReadout(drag, summary);
+    }
+    drag.finish = finish;
+
+    function finishRotationModeChanged() {
+      updateAxes(drag.field, activeTransformValues(drag.field), true);
+      finish(
+        t("status.connected", {}, "Connected"),
+        "live",
+        t("transform.modeChanged", {}, "Rotation mode changed · Reloaded")
+      );
     }
 
     try {
@@ -676,19 +741,37 @@
           updateReadout(drag, t("transform.dragging", {}, "Dragging"));
         },
         onCommit: function (result) {
+          if (drag.abortedByModeChange) { return; }
           var commitMs = drag.commitStartedAt
             ? Math.round(performance.now() - drag.commitStartedAt)
             : null;
           if (transformCommitFailed(result)) {
             var code = transformCommitErrorCode(result);
+            if (drag.field === "rotation" && code === "resync_required") {
+              finishRotationModeChanged();
+              return;
+            }
             var label = t("transform.writeError", { code: code }, "Write error · " + code);
             finish(label, "error", label);
             return;
           }
           finish(t("status.connected", {}, "Connected"), "live", commitSummary(commitMs, result));
+          updateAxes(drag.field, activeTransformValues(drag.field));
           flashCard("active");
         },
         onCancel: function (result, meta) {
+          if (drag.abortedByModeChange) { return; }
+          if (transformCommitFailed(result)) {
+            var code = transformCommitErrorCode(result);
+            if (drag.field === "rotation" && code === "resync_required") {
+              finishRotationModeChanged();
+              return;
+            }
+            updateAxes(drag.field, activeTransformValues(drag.field), true);
+            var label = t("transform.writeError", { code: code }, "Write error · " + code);
+            finish(label, "error", label);
+            return;
+          }
           restoreDisplay();
           finish(
             t("transform.cancelled", {}, "Cancelled"),
@@ -699,16 +782,23 @@
           );
         },
         onError: function (error, meta) {
+          if (drag.abortedByModeChange) { return; }
+          var code = error && error.code ? error.code : "";
+          if (drag.field === "rotation" && (code === "interaction_not_active" || code === "resync_required")) {
+            finishRotationModeChanged();
+            return;
+          }
           restoreDisplay();
           finish(
             transformErrorLabel(error, meta),
             "error",
             t("transform.error", {
-              code: error && error.code ? error.code : t("fallback.unknown", {}, "Unknown")
-            }, "Error · " + (error && error.code ? error.code : t("fallback.unknown", {}, "Unknown")))
+              code: code || t("fallback.unknown", {}, "Unknown")
+            }, "Error · " + (code || t("fallback.unknown", {}, "Unknown")))
           );
         }
       });
+      drag.gesture = gesture;
       gesture.ready.catch(function () {});
     } catch (error) {
       restoreDisplay();
@@ -797,6 +887,7 @@
     input.value = fmtNum(initial);
     input.setAttribute("data-initial", input.value);
     input.setAttribute("data-target", transformTargetId(state.active));
+    input.setAttribute("data-rotation-mode", activeRotationMode(state.active));
     input.focus();
     input.select();
   }
@@ -823,7 +914,9 @@
   function commitSliderEdit(slider, restoreFocus) {
     var fieldAndAxis = sliderFieldAndAxis(slider);
     var input = sliderEditEl(slider);
-    if (!input || input.getAttribute("data-target") !== transformTargetId(state.active)) {
+    if (!input || input.getAttribute("data-target") !== transformTargetId(state.active) ||
+        (fieldAndAxis.field === "rotation" &&
+          input.getAttribute("data-rotation-mode") !== activeRotationMode(state.active))) {
       revertSliderEdit(slider, restoreFocus);
       return;
     }
@@ -976,7 +1069,7 @@
       });
     }).then(function () {
       return startStore(webui, "blender.activeObject", {
-        fields: ["id", "name", "type", "location", "rotation", "scale", "visible", "selected"]
+        fields: ["id", "name", "type", "location", "rotation", "rotationMode", "rotationEffective", "scale", "visible", "selected"]
       }, "item", function (snapshot, meta) {
         var source = snapshotSource("blender.activeObject", snapshot, meta);
         var pending = state.pendingDelete;

@@ -355,7 +355,8 @@ export interface WebUIStateStore<TSnapshot extends WebUIStoreSnapshotBase = WebU
 
 /* ---------------------------------------------------------- interaction */
 
-export type WebUITransformPropertyPath = 'location' | 'rotation_euler' | 'scale';
+/** 'rotation' writes the active rotationMode as 3 radians (Euler order, or XYZ for QUATERNION/AXIS_ANGLE); 'rotation_euler' writes rotation_euler directly. */
+export type WebUITransformPropertyPath = 'location' | 'rotation' | 'rotation_euler' | 'scale';
 
 export type WebUIVector3 = readonly [number, number, number];
 

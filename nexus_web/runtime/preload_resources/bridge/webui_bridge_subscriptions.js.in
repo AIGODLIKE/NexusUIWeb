@@ -410,8 +410,8 @@
     record.snapshotRevision = revision;
     record.snapshot = snapshot;
     if (payload.canonicalKey) { record.canonicalKey = String(payload.canonicalKey); }
-    notifySubscriptionHandlers(record, snapshot);
     settleTransformReconciles(snapshot);
+    notifySubscriptionHandlers(record, snapshot);
   }
     function deliverStateError(record, payload) {
       if (!record || !record.active || !payload || typeof payload !== 'object') { return; }

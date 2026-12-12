@@ -11,9 +11,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from .transform_backend import InteractionTransformPreviewValue
+from .transform_backend import InteractionTransformPreviewValue, InteractionTransformRotationBaseline
 from .transform_ledger import (
     InteractionTransformLatestValue,
+    InteractionTransformTarget,
     InteractionTransformTransaction,
 )
 
@@ -33,6 +34,7 @@ class InteractionTransformSmoothingState:
     property_path: str
     current: tuple[float, float, float]
     goal: tuple[float, float, float]
+    rotation_baseline: InteractionTransformRotationBaseline | None = None
 
 
 def new_smoothing_map() -> dict[str, InteractionTransformSmoothingState]:
@@ -64,12 +66,14 @@ def ingest_smoothing_goals(
         if state is None:
             # Seed the eased value from the begin-time baseline so the very
             # first preview ramps away from the object's real value.
+            target = _transaction_target(transaction, latest)
             smoothing[latest_key] = InteractionTransformSmoothingState(
                 transaction_key=latest.transaction_key,
                 target_id=latest.target_id,
                 property_path=latest.property_path,
-                current=_transaction_baseline(transaction, latest) or latest.value,
+                current=target.baseline if target is not None else latest.value,
                 goal=latest.value,
+                rotation_baseline=target.rotation_baseline if target is not None else None,
             )
             continue
         state.goal = latest.value
@@ -106,6 +110,7 @@ def step_smoothing_values(
                 target_id=state.target_id,
                 property_path=state.property_path,
                 value=state.current,
+                rotation_baseline=state.rotation_baseline,
             )
         )
         values_by_target[(state.target_id, state.property_path)] = state
@@ -129,13 +134,13 @@ def smoothing_alpha(
     return 1.0 - math.exp(-elapsed / tau_seconds)
 
 
-def _transaction_baseline(
+def _transaction_target(
     transaction: InteractionTransformTransaction,
     latest: InteractionTransformLatestValue,
-) -> tuple[float, float, float] | None:
+) -> InteractionTransformTarget | None:
     for target in transaction.targets:
         if target.target_id == latest.target_id and target.property_path == latest.property_path:
-            return target.baseline
+            return target
     return None
 
 

@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import cast
+from typing import Protocol, cast
 
 from ....contracts.json import JSONValue
 from ....public import WebStateFieldSchema, WebStateQuery
+from ... import environment
 from .context import BlenderStateContextHint, current_blender_state_context_hint
 
 NEXUS_WEB_STATE_BLENDER_READ = "nexus_web.state.blender.read"
@@ -49,6 +51,15 @@ _OBJECT_TYPES: tuple[str, ...] = (
     "CAMERA",
     "SPEAKER",
 )
+EULER_ROTATION_MODES: tuple[str, ...] = ("XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX")
+ROTATION_MODES: tuple[str, ...] = (*EULER_ROTATION_MODES, "QUATERNION", "AXIS_ANGLE")
+_ROTATION_MODE_SET: frozenset[str] = frozenset(ROTATION_MODES)
+
+
+class _SizedIndexable(Protocol):
+    def __len__(self) -> int: ...
+
+    def __getitem__(self, index: int) -> object: ...
 
 
 class BlenderWebUIStateError(RuntimeError):
@@ -191,8 +202,11 @@ def object_item(obj: object, *, resolved: ResolvedBlenderContext, detail: bool =
         "active": active_object(resolved.view_layer) is obj,
     }
     if detail:
+        mode = object_rotation_mode(obj)
         item["location"] = vector3(getattr(obj, "location", None))
         item["rotation"] = vector3(getattr(obj, "rotation_euler", None))
+        item["rotationMode"] = mode
+        item["rotationEffective"] = list(object_rotation_effective(obj, mode=mode))
         item["scale"] = vector3(getattr(obj, "scale", None))
     return item
 
@@ -277,6 +291,8 @@ def object_detail_fields() -> dict[str, WebStateFieldSchema]:
         {
             "location": {"type": "array", "nullable": False},
             "rotation": {"type": "array", "nullable": False},
+            "rotationMode": {"type": "string", "nullable": False, "enum": ROTATION_MODES},
+            "rotationEffective": {"type": "array", "nullable": False},
             "scale": {"type": "array", "nullable": False},
         }
     )
@@ -335,6 +351,119 @@ def view_layer_id_for(scene: object, view_layer: object) -> str:
 
 def object_type(obj: object) -> str:
     return str(getattr(obj, "type", "UNKNOWN"))
+
+
+def object_rotation_mode(obj: object) -> str:
+    raw = getattr(obj, "rotation_mode", None)
+    if raw is None or raw == "":
+        return "XYZ"
+    mode = str(raw)
+    if mode in _ROTATION_MODE_SET:
+        return mode
+    raise BlenderWebUIStateError("provider_failed", "Blender object rotation mode is unsupported.")
+
+
+def object_rotation_effective(obj: object, *, mode: str | None = None) -> tuple[float, float, float]:
+    resolved_mode = object_rotation_mode(obj) if mode is None else mode
+    if resolved_mode in EULER_ROTATION_MODES:
+        raw = vector3(getattr(obj, "rotation_euler", None))
+        return (float(cast(float, raw[0])), float(cast(float, raw[1])), float(cast(float, raw[2])))
+    if resolved_mode == "QUATERNION":
+        return quaternion_to_xyz_euler(exact_vector4(getattr(obj, "rotation_quaternion", None)))
+    if resolved_mode == "AXIS_ANGLE":
+        return axis_angle_to_xyz_euler(exact_vector4(getattr(obj, "rotation_axis_angle", None)))
+    raise BlenderWebUIStateError("provider_failed", "Blender object rotation mode is unsupported.")
+
+
+def quaternion_to_xyz_euler(raw: tuple[float, float, float, float]) -> tuple[float, float, float]:
+    quaternion_cls = _mathutils_attr("Quaternion")
+    quaternion = cast(Callable[[tuple[float, float, float, float]], object], quaternion_cls)(raw)
+    return _call_to_xyz_euler(quaternion)
+
+
+def axis_angle_to_xyz_euler(raw: tuple[float, float, float, float]) -> tuple[float, float, float]:
+    angle, axis_x, axis_y, axis_z = raw
+    quaternion_cls = _mathutils_attr("Quaternion")
+    quaternion = cast(Callable[[tuple[float, float, float], float], object], quaternion_cls)(
+        (axis_x, axis_y, axis_z), angle
+    )
+    return _call_to_xyz_euler(quaternion)
+
+
+def xyz_euler_to_quaternion(angles: tuple[float, float, float]) -> tuple[float, float, float, float]:
+    return exact_vector4(_xyz_euler_quaternion(angles))
+
+
+def xyz_euler_to_axis_angle(angles: tuple[float, float, float]) -> tuple[float, float, float, float]:
+    quaternion = _xyz_euler_quaternion(angles)
+    to_axis_angle = getattr(quaternion, "to_axis_angle", None)
+    if not callable(to_axis_angle):
+        raise BlenderWebUIStateError("provider_failed", "Blender mathutils Quaternion.to_axis_angle is unavailable.")
+    axis_and_angle = cast(tuple[object, object], to_axis_angle())
+    axis = exact_vector3(axis_and_angle[0])
+    angle = _finite_component(axis_and_angle[1])
+    return (angle, axis[0], axis[1], axis[2])
+
+
+def exact_vector3(value: object) -> tuple[float, float, float]:
+    items = _exact_float_tuple(value, 3)
+    return (items[0], items[1], items[2])
+
+
+def exact_vector4(value: object) -> tuple[float, float, float, float]:
+    items = _exact_float_tuple(value, 4)
+    return (items[0], items[1], items[2], items[3])
+
+
+def _mathutils_attr(name: str) -> object:
+    module = environment.load_mathutils_module()
+    attr = getattr(module, name, None) if module is not None else None
+    if not callable(attr):
+        raise BlenderWebUIStateError("provider_failed", "Blender mathutils is unavailable for rotation conversion.")
+    return attr
+
+
+def _call_to_xyz_euler(quaternion: object) -> tuple[float, float, float]:
+    to_euler = getattr(quaternion, "to_euler", None)
+    if not callable(to_euler):
+        raise BlenderWebUIStateError("provider_failed", "Blender mathutils Quaternion.to_euler is unavailable.")
+    return exact_vector3(to_euler("XYZ"))
+
+
+def _xyz_euler_quaternion(angles: tuple[float, float, float]) -> object:
+    euler_cls = _mathutils_attr("Euler")
+    euler = cast(Callable[[tuple[float, float, float], str], object], euler_cls)(angles, "XYZ")
+    to_quaternion = getattr(euler, "to_quaternion", None)
+    if not callable(to_quaternion):
+        raise BlenderWebUIStateError("provider_failed", "Blender mathutils Euler.to_quaternion is unavailable.")
+    return to_quaternion()
+
+
+def _exact_float_tuple(value: object, size: int) -> tuple[float, ...]:
+    items = _sequence_items(value)
+    if items is None or len(items) != size:
+        raise BlenderWebUIStateError("provider_failed", "Blender rotation value is unavailable.")
+    return tuple(_finite_component(item) for item in items)
+
+
+def _sequence_items(value: object) -> list[object] | None:
+    if isinstance(value, str | bytes):
+        return None
+    if isinstance(value, Iterable):
+        return list(cast(Iterable[object], value))
+    if hasattr(value, "__len__") and hasattr(value, "__getitem__"):
+        sequence = cast(_SizedIndexable, value)
+        return [sequence[index] for index in range(len(sequence))]
+    return None
+
+
+def _finite_component(item: object) -> float:
+    if isinstance(item, bool) or not isinstance(item, (int, float)):
+        raise BlenderWebUIStateError("provider_failed", "Blender rotation value is unavailable.")
+    number = float(item)
+    if not math.isfinite(number):
+        raise BlenderWebUIStateError("provider_failed", "Blender rotation value is not finite.")
+    return number
 
 
 def name(value: object) -> str:
@@ -437,11 +566,16 @@ __all__ = [
     "BLENDER_SELECTION_STATE_KEY",
     "BLENDER_STATE_KEYS",
     "BlenderWebUIStateError",
+    "EULER_ROTATION_MODES",
     "NEXUS_WEB_STATE_BLENDER_READ",
     "NEXUS_WEB_STATE_BLENDER_USER_CONTENT",
+    "ROTATION_MODES",
     "ResolvedBlenderContext",
     "active_object",
+    "axis_angle_to_xyz_euler",
     "context_fields",
+    "exact_vector3",
+    "exact_vector4",
     "filtered_sorted_items",
     "iter_collection_items",
     "iter_context_objects",
@@ -454,13 +588,18 @@ __all__ = [
     "object_item",
     "object_list_fields",
     "object_lookup_by_id",
+    "object_rotation_effective",
+    "object_rotation_mode",
     "object_selected",
     "object_type",
     "object_visible",
+    "quaternion_to_xyz_euler",
     "query_string",
     "query_string_list",
     "resolve_blender_context",
     "scene_id_for",
     "session_uid",
     "view_layer_id_for",
+    "xyz_euler_to_axis_angle",
+    "xyz_euler_to_quaternion",
 ]

@@ -8,7 +8,7 @@ const SITE_GUIDE_TRANSFORM = {
         <h2 id="scope">连续拖动是一项完整操作</h2>
         <p>
           拖动位置、旋转或缩放时，用户期待移动过程中看到预览，松开后确认，取消后恢复。这和每移动一像素就发一次普通动作不同。当前变换接口的属性范围是
-          location、rotation_euler 与 scale，不是所有 Blender 属性的通用撤销器。
+          location、rotation、rotation_euler 与 scale，不是所有 Blender 属性的通用撤销器。
         </p>
         <p>
           已有插件应复用自己的操作与撤销逻辑。需要这套属性变换能力时，先阅读${link(
@@ -25,8 +25,8 @@ const SITE_GUIDE_TRANSFORM = {
           </li>
           <li>一次操作开始时固定目标及属性，取得开始时的三个轴数值。</li>
           <li>
-            位置与缩放传三维数值；rotation_euler
-            传弧度，界面若显示角度应在两端边界明确换算。
+            位置与缩放传三维数值；rotation 按对象当前旋转模式传三轴弧度，rotation_euler
+            保留直接写入欧拉通道的旧语义，界面若显示角度应在两端边界明确换算。
           </li>
           <li>对象删除、目标失效或模式改变时报告失败，不能继续显示成功。</li>
         </ol>

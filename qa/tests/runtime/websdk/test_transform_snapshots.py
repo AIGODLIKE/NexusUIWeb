@@ -13,7 +13,8 @@ from qa.tests._paths import REPO_ROOT
 
 
 @pytest.mark.parametrize(
-    "case", ["snapshots", "pending_begin", "end_fallback", "admission", "limits", "release", "identity"]
+    "case",
+    ["snapshots", "pending_begin", "end_fallback", "admission", "limits", "release", "identity", "rotation_reconcile"],
 )
 def test_transform_snapshots_and_finalization(tmp_path: Path, case: str) -> None:
     node = shutil.which("node")
@@ -42,6 +43,7 @@ function page() {
   const context = vm.createContext({
     btoa: value => Buffer.from(value,'binary').toString('base64'),
     atob: value => Buffer.from(value,'base64').toString('binary'),
+    TextDecoder,
     performance:{now:() => now},
     setTimeout(callback, ms) { const token = {}; timers.set(token,{callback,ms}); return token; },
     clearTimeout: token => timers.delete(token),
@@ -227,7 +229,53 @@ async function identity() {
   assert.deepStrictEqual(p.wire.at(-1),{raw:'',kind:'ordered',key,latency:'end'});
   p.close();
 }
-const cases = {snapshots,pending_begin,end_fallback,admission,limits,release,identity};
+async function rotation_reconcile() {
+  const p = page(); await p.ready();
+  await failure(p.api.interaction.transform.begin({targets:[
+    {targetId:'obj:1',propertyPath:'rotation'},
+    {targetId:'obj:1',propertyPath:'rotation_euler'}
+  ]}), 'invalid_params');
+  let observedSuppressed = null;
+  const subPromise = p.api.state.subscribe('blender.activeObject', {}, () => {
+    observedSuppressed = p.api.interaction.transform.isSuppressed('obj:1', 'rotation');
+  });
+  await tick();
+  const subReq = p.take('state.subscribe');
+  p.context.testNativeReceivers[0](Buffer.from(JSON.stringify({
+    ...subReq, messageType:'response', ok:true,
+    result:{subscriptionId:'sub_rot',canonicalKey:'blender.activeObject:{}'}
+  })).toString('base64'));
+  await subPromise;
+  const handle = await p.begin([{targetId:'obj:1',propertyPath:'rotation'}]);
+  assert.strictEqual(p.api.interaction.transform.isSuppressed('obj:1', 'rotation'), true);
+  const committed = handle.commit([{targetId:'obj:1',propertyPath:'rotation',value:[0.5,0.6,0.7]}]);
+  await tick();
+  p.respond(p.take('interaction.transform.end'));
+  // Same-batch post-commit reconcile snapshot arriving right after the end response
+  // must lift suppression before notifying listeners, even before commit microtasks run.
+  p.context.testNativeReceivers[1](Buffer.from(JSON.stringify({
+    protocolVersion:1, channel:'state', kind:'state.snapshot',
+    sessionId:'s', documentId:'d',
+    payload:{
+      subscriptionId:'sub_rot', canonicalKey:'blender.activeObject:{}', connectionEpoch:1, forceReconcile:true,
+      snapshot:{key:'blender.activeObject', snapshotRevision:1, item:{id:'obj:1', rotationMode:'QUATERNION', rotationEffective:[0.5,0.6,0.7]}}
+    }
+  })).toString('base64'));
+  await committed;
+  await tick();
+  assert.strictEqual(observedSuppressed, false);
+  assert.strictEqual(p.api.interaction.transform.isSuppressed('obj:1', 'rotation'), false);
+  // External termination (interaction_not_active) releases handle without failing communication.
+  const staleHandle = await p.begin([{targetId:'obj:1',propertyPath:'rotation'}]);
+  const staleCancel = staleHandle.cancel();
+  await tick();
+  p.respond(p.take('interaction.transform.cancel'), {code:'interaction_not_active', message:'ended'});
+  await failure(staleCancel, 'interaction_not_active');
+  assert.strictEqual(p.failures(), 0);
+  assert.strictEqual(p.api.interaction.transform.isSuppressed('obj:1', 'rotation'), false);
+  p.close();
+}
+const cases = {snapshots,pending_begin,end_fallback,admission,limits,release,identity,rotation_reconcile};
 cases[process.argv[2]]().then(() => console.log(process.argv[2])).catch(error => {console.error(error);process.exit(1);});
 """
 )

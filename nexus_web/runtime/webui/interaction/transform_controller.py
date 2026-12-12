@@ -55,6 +55,7 @@ from .transform_payload import (
     parse_interaction_transform_cancel_payload,
     parse_interaction_transform_end_payload,
     parse_interaction_transform_update_payload,
+    transform_lock_key,
 )
 from .transform_protocol import WebUIInteractionTransformRequest, WebUIInteractionTransformUpdate
 from .transform_smoothing import (
@@ -285,7 +286,7 @@ class WebUIInteractionTransformController(InteractionTransformControllerRuntimeM
             last_activity_monotonic=now,
         )
         for target in targets:
-            self.locks[(target.target_id, target.property_path)] = transaction_key
+            self.locks[transform_lock_key(target.target_id, target.property_path)] = transaction_key
         timer_error = self._ensure_timer()
         if timer_error is not None:
             self._discard_transaction(transaction_key)
@@ -415,7 +416,7 @@ class WebUIInteractionTransformController(InteractionTransformControllerRuntimeM
         targets: tuple[InteractionTransformTargetSpec, ...],
     ) -> InteractionTransformTargetSpec | None:
         for target in targets:
-            if (target.target_id, target.property_path) in self.locks:
+            if transform_lock_key(target.target_id, target.property_path) in self.locks:
                 return target
         return None
 
@@ -537,6 +538,10 @@ def cancel_all_interaction_transform_transactions(*, flush: bool = False) -> Non
         controller.cancel_all_transactions(flush=flush)
 
 
+def reconcile_stale_interaction_rotation_transactions() -> int:
+    return sum(controller.reconcile_stale_rotation_transactions() for controller in tuple(_CONTROLLERS))
+
+
 __all__ = [
     "cancel_all_interaction_transform_transactions",
     "INTERACTION_TRANSFORM_TIMEOUT_SECONDS",
@@ -545,4 +550,5 @@ __all__ = [
     "MAX_INTERACTION_TRANSFORM_UPDATES_PER_PUMP",
     "WebUIInteractionTransformController",
     "discard_interaction_transform_client",
+    "reconcile_stale_interaction_rotation_transactions",
 ]
