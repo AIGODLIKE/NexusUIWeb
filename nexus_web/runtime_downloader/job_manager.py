@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ..runtime.availability.package.file_lock import SystemFileLock
 from ..runtime.availability.package.file_operations import fsync_directory
-from .controller_contracts import DownloaderError, JobBusyError, JobNotFoundError, empty_snapshot
+from .controller_contracts import DownloaderError, JobBusyError, JobNotFoundError, WorkerLaunchError, empty_snapshot
 from .diagnostics import failure_facts, read_failure, write_failure
 from .job_runtime import (
     JobRecoveryScan,
@@ -206,10 +206,28 @@ class DownloaderJobManager:
         )
         if offline_recovery:
             argv = (*argv, "--offline-recovery")
-        handle = self._launcher.launch(argv, job_dir=paths.job_dir, stderr_path=paths.worker_stderr_path)
+        handle = self._launch_worker(argv, paths)
         self._accepted_states.pop(job_id, None)
         self._workers[job_id] = handle
         self._last_exit_codes.pop(job_id, None)
+
+    def _launch_worker(self, argv: tuple[str, ...], paths: JobPaths) -> WorkerHandle:
+        try:
+            return self._launcher.launch(argv, job_dir=paths.job_dir, stderr_path=paths.worker_stderr_path)
+        except DownloaderError:
+            raise
+        except OSError as exc:
+            filename = os.fsdecode(exc.filename) if exc.filename is not None else None
+            if filename is not None and Path(filename) == paths.worker_stderr_path:
+                raise
+            location = filename if filename is not None else str(paths.job_dir)
+            raise WorkerLaunchError(
+                f"runtime downloader worker could not start: {exc}", reason="worker", location=location
+            ) from exc
+        except (ValueError, RuntimeError) as exc:
+            raise WorkerLaunchError(
+                f"runtime downloader worker could not start: {exc}", reason="worker", location=str(paths.job_dir)
+            ) from exc
 
     def _bind_start_coordinator(self, paths: JobPaths, state: JobState | None, *, file_only: bool) -> None:
         request = self.read_request(paths.job_dir.name)
@@ -475,7 +493,7 @@ class DownloaderJobManager:
     def _completed_paths(self, job_id: str) -> JobPaths:
         root = self._jobs_root / "completed"
         if root.is_symlink() or (root.exists() and not root.is_dir()):
-            raise DownloaderError("completed job storage is unsafe")
+            raise DownloaderError("completed job storage is unsafe", reason="directory_conflict", location=str(root))
         return job_paths_for(root, job_id)
 
     def _remove_completed_job(self, job_id: str) -> None:
@@ -504,7 +522,11 @@ class DownloaderJobManager:
             if not self._job_dir_is_safe(paths):
                 if not paths.job_dir.is_symlink() and not paths.job_dir.exists():
                     raise JobBusyError("Another coordinator has already retired this installation")
-                raise DownloaderError(f"refusing to supersede unsafe downloader job directory: {paths.job_dir}")
+                raise DownloaderError(
+                    f"refusing to supersede unsafe downloader job directory: {paths.job_dir}",
+                    reason="directory_conflict",
+                    location=str(paths.job_dir),
+                )
             if self._worker_alive(supersedes_job_id, paths):
                 raise JobBusyError(f"the superseded downloader job still has a running worker: {supersedes_job_id}")
             state = self._read_tracked_state(supersedes_job_id, paths)

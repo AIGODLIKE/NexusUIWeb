@@ -574,6 +574,7 @@ paths = [
   "nexus_web/runtime_downloader/platform_identity.py",
   "nexus_web/runtime_downloader/prepared_package.py",
   "nexus_web/runtime_downloader/recovery.py",
+  "nexus_web/runtime_downloader/request_startup.py",
   "nexus_web/runtime_downloader/selection.py",
   "nexus_web/runtime_downloader/transfer.py",
   "nexus_web/runtime_downloader/transactions.py",

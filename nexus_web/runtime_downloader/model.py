@@ -149,6 +149,11 @@ class ControlCommand(StrEnum):
 class JobFileError(ValueError):
     """Raised when downloader job storage or a job file fails strict validation."""
 
+    def __init__(self, message: str, *, reason: str | None = None, path: Path | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.path = path
+
 
 class PauseRequested(Exception):
     """The user asked to pause; persist a resumable snapshot and exit cleanly."""
@@ -456,7 +461,7 @@ def _validate_job_request(request: JobRequest) -> None:
         if not request.local_zip_path or request.manifest_url is not None:
             raise JobFileError("local 来源必须提供 local_zip_path 且 manifest_url 为空。")
         if not Path(request.local_zip_path).is_absolute():
-            raise JobFileError("local_zip_path 必须是绝对路径。")
+            raise JobFileError("local_zip_path 必须是绝对路径。", reason="invalid_package")
     validate_update_request(
         purpose=request.purpose,
         source_is_online=request.source is JobSource.ONLINE,
@@ -511,18 +516,20 @@ def _read_strict_object(path: Path, allowed_keys: frozenset[str]) -> dict[str, o
         with path.open("rb") as handle:
             encoded = handle.read(_JOB_FILE_MAX_BYTES + 1)
         if len(encoded) > _JOB_FILE_MAX_BYTES:
-            raise JobFileError(f"{path.name} 超过大小限制。")
+            raise JobFileError(f"{path.name} 超过大小限制。", path=path)
         raw: object = json.loads(encoded.decode("utf-8"), object_pairs_hook=_strict_pairs)
-    except JobFileError:
+    except JobFileError as exc:
+        if exc.path is None:
+            raise JobFileError(str(exc), reason=exc.reason, path=path) from exc
         raise
     except (OSError, ValueError, RecursionError) as exc:
-        raise JobFileError(f"{path.name} 无法读取：{exc}") from exc
+        raise JobFileError(f"{path.name} 无法读取：{exc}", path=path) from exc
     if not isinstance(raw, dict):
-        raise JobFileError(f"{path.name} 必须是对象。")
+        raise JobFileError(f"{path.name} 必须是对象。", path=path)
     payload: dict[str, object] = cast("dict[str, object]", raw)
     unknown = tuple(key for key in payload if key not in allowed_keys)
     if unknown:
-        raise JobFileError(f"{path.name} 存在未知字段：{unknown!r}")
+        raise JobFileError(f"{path.name} 存在未知字段：{unknown!r}", path=path)
     return payload
 
 

@@ -588,7 +588,10 @@ class InstallOrchestrator:
             self._close_confirmation()
             self._services.stop_helper()
             if not self._record_start_failure(job_id, self._jobs.read_request(job_id)):
-                raise DownloaderError("Runtime installation could not be cancelled; rollback still needs recovery.")
+                raise DownloaderError(
+                    "Runtime installation could not be cancelled; rollback still needs recovery.",
+                    reason="transaction_conflict",
+                )
             self._macos_approval_jobs.pop(job_id, None)
             self._macos_confirmation_jobs.pop(job_id, None)
         try:

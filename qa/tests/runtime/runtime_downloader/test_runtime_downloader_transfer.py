@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ssl
 from http.client import HTTPException
+from pathlib import Path
 
 import pytest
 
@@ -115,5 +116,80 @@ def test_speed_sampler_smoothing() -> None:
     sampler.add(3000)
     assert sampler.speed == pytest.approx(1500.0)
     current = 10.0
-    sampler.add(4000)
+    # Real stall before any new bytes arrive reports zero speed.
     assert sampler.speed == 0.0
+    # Slow progress across the window borrows only the immediately preceding sample.
+    sampler.add(4000)
+    assert sampler.speed == pytest.approx(125.0)
+    current = 11.0
+    # Once two samples exist inside the window, the older pre-window sample is ignored.
+    sampler.add(6000)
+    assert sampler.speed == pytest.approx(2000.0)
+    current = 16.0
+    # Zero new bytes after a long wait stays at zero speed (real stall).
+    sampler.add(6000)
+    assert sampler.speed == 0.0
+
+
+@pytest.mark.parametrize("offset", (0, 512 * 1024), ids=("fresh", "resumed"))
+def test_slow_stream_reports_speed_on_first_chunk_from_initial_offset(tmp_path: Path, offset: int) -> None:
+    from nexus_web.runtime_downloader.artifact_download import (
+        _DownloadContext,
+        _stream_response,
+    )
+    from nexus_web.runtime_downloader.download_cache import artifact_cache_paths
+    from qa.tests.runtime.runtime_downloader._transfer_fixtures import _artifact, _hooks, _identity
+
+    chunk_size = 256 * 1024
+    total_bytes = offset + 2 * chunk_size
+    now = 100.0
+
+    class _SlowResponse:
+        def __init__(self) -> None:
+            self._remaining = 2
+
+        def read(self, size: int) -> bytes:
+            nonlocal now
+            assert size == chunk_size
+            if self._remaining == 0:
+                return b""
+            self._remaining -= 1
+            now += 4.0  # 256 KiB / 4 s = 64 KiB/s
+            return b"x" * chunk_size
+
+    reported: list[tuple[int, int | None, float]] = []
+    paths = artifact_cache_paths(tmp_path / "cache", "source-key", "artifact-slow")
+    paths.directory.mkdir(parents=True)
+    if offset:
+        paths.part_path.write_bytes(b"p" * offset)
+    artifact = _artifact(artifact_id="artifact-slow", size=total_bytes)
+    hooks = _hooks()
+    hooks = transfer_module.TransferHooks(
+        check_control=hooks.check_control,
+        report_stage=hooks.report_stage,
+        report_progress=lambda downloaded, total, speed: reported.append((downloaded, total, speed)),
+        report_lock_wait=hooks.report_lock_wait,
+        sleep=hooks.sleep,
+        monotonic=lambda: now,
+    )
+    _stream_response(
+        _SlowResponse(),
+        _DownloadContext(
+            paths=paths,
+            artifact=artifact,
+            identity=_identity(),
+            source_key="source-key",
+            check_space=None,
+        ),
+        offset=offset,
+        etag='"v1"',
+        last_modified=None,
+        expected_response_bytes=2 * chunk_size,
+        hooks=hooks,
+    )
+
+    assert len(reported) >= 2
+    assert reported[0][:2] == (offset + chunk_size, total_bytes)
+    assert reported[0][2] == pytest.approx(64 * 1024)
+    assert reported[1][:2] == (total_bytes, total_bytes)
+    assert reported[1][2] == pytest.approx(64 * 1024)

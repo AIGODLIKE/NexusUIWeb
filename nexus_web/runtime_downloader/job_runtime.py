@@ -256,10 +256,10 @@ def worker_lock_held(paths: JobPaths) -> bool:
 def job_storage_lock(jobs_root: Path) -> SystemFileLock:
     """Serialize worker entry and record retirement without deleting the lock."""
     if jobs_root.is_symlink() or (jobs_root.exists() and not jobs_root.is_dir()):
-        raise JobFileError("downloader job storage is unsafe")
+        raise JobFileError("downloader job storage is unsafe", reason="directory_conflict", path=jobs_root)
     path = jobs_root / ".lifecycle.lock"
     if path.is_symlink():
-        raise JobFileError("downloader lifecycle lock is unsafe")
+        raise JobFileError("downloader lifecycle lock is unsafe", reason="directory_conflict", path=path)
     return SystemFileLock(path, write_diagnostics=False)
 
 

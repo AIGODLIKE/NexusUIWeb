@@ -13,7 +13,9 @@ from .controller_contracts import (
     InstallGate,
     JobBusyError,
     JobNotFoundError,
+    RetryStage,
     RuntimeServiceGateway,
+    StartupFailure,
 )
 from .download_cache import artifact_download_cache_present, clear_artifact_download_cache
 from .install_orchestration import InstallOrchestrator
@@ -34,6 +36,7 @@ from .job_runtime import (
 from .model import (
     ErrorCode,
     HostRequirement,
+    JobFileError,
     JobPurpose,
     JobSource,
     RuntimeArtifactTarget,
@@ -43,7 +46,7 @@ from .model import (
 from .panel import PanelState, panel_refresh_interval_seconds
 from .panel_session import PanelSession
 from .recovery import DownloaderRecovery
-from .transactions import local_recovery_material
+from .request_startup import RequestStartupCoordinator
 from .update_coordinator import UpdateCoordinator
 
 
@@ -61,6 +64,7 @@ class DownloaderController:
         clock: Callable[[], float] = time.time,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._jobs_root = storage.jobs_root
         self._cache_root = storage.cache_root
         self._services = services
         self._platform = identity.platform
@@ -73,12 +77,11 @@ class DownloaderController:
             monotonic=monotonic,
         )
         self._active_job_id: str | None = None
+        self._active_job_origin: tuple[JobSource, Path | None] | None = None
         self._prompt_pending = False
         self._panel_target_pending = False
         self._startup_prompt_consumed = False
         self._binding_observed = False
-        self._prompt_error: tuple[ErrorCode, str] | None = None
-        self._prompt_offline_override = False
         self._install_orchestrator = InstallOrchestrator(
             jobs=self._jobs,
             identity=identity,
@@ -96,6 +99,7 @@ class DownloaderController:
             launcher=launcher,
             services=services,
         )
+        self._requests = RequestStartupCoordinator(self, services=services)
         self._panel_session = PanelSession(self, services=services, monotonic=monotonic)
 
     @property
@@ -106,15 +110,24 @@ class DownloaderController:
 
     @property
     def prompt_error(self) -> tuple[ErrorCode, str] | None:
-        """Return the last pre-job prompt error (offline or no manifest)."""
+        """Return the last pre-job or startup error."""
 
-        return self._prompt_error
+        return self._requests.failures.prompt_error
 
     @property
     def prompt_offline_override(self) -> bool:
         """Return whether the offline prompt comes from a command-line override."""
 
-        return self._prompt_offline_override
+        return self._requests.failures.offline_override
+
+    def startup_failure_for_prompt(self) -> StartupFailure | None:
+        return self._requests.failures.for_prompt()
+
+    def startup_failure_for_update(self, target: RuntimeArtifactTarget) -> StartupFailure | None:
+        return self._requests.failures.for_update(target)
+
+    def startup_failure_for_job(self, job_id: str) -> StartupFailure | None:
+        return self._requests.failures.for_job(job_id)
 
     @property
     def update_target(self) -> RuntimeArtifactTarget | None:
@@ -174,92 +187,23 @@ class DownloaderController:
     def request_download(self) -> ErrorCode | None:
         """Create the online job and start the worker after the download click."""
 
-        candidate = self._jobs.scan().resume_candidate
-        if candidate is not None and candidate.request.source is JobSource.ONLINE:
-            if local_recovery_material(candidate.request, self._jobs._paths(candidate.job_id)):
-                return self._resume_selection(candidate.job_id, offline=not self._services.online_state().allowed)
-        online = self._services.online_state()
-        if not online.allowed:
-            self._prompt_error = (ErrorCode.OFFLINE, "online access is disabled")
-            self._prompt_offline_override = online.override_forced
-            return ErrorCode.OFFLINE
-        manifest_url = self._services.manifest_url()
-        if manifest_url is None:
-            self._prompt_error = (ErrorCode.NO_PACKAGE, "no runtime manifest URL is configured")
-            return ErrorCode.NO_PACKAGE
-        return self._begin_request(JobSource.ONLINE, manifest_url=manifest_url)
+        return self._requests.request_download()
 
     def request_local_install(self, zip_path: Path) -> ErrorCode | None:
         """Create the local job and start the worker after a ZIP was chosen."""
 
-        candidate = self._jobs.scan().resume_candidate
-        if candidate is not None:
-            if candidate.request.local_zip_path == str(zip_path) and not candidate.selection_rejected:
-                return self._resume_selection(candidate.job_id, offline=True)
-            if self.active_job_id is None and candidate.failed_before_commit:
-                self._adopt_job(candidate.job_id)
-        return self._begin_request(JobSource.LOCAL, zip_path=zip_path)
-
-    def _resume_selection(self, job_id: str, *, offline: bool) -> ErrorCode | None:
-        self._adopt_job(job_id)
-        try:
-            self._start_worker(job_id, offline_recovery=offline)
-        except (JobBusyError, JobNotFoundError) as exc:
-            self._prompt_error = (ErrorCode.IN_USE, str(exc))
-            return ErrorCode.IN_USE
-        self._prompt_error = None
-        return None
+        return self._requests.request_local_install(zip_path)
 
     def request_compatible_update(self) -> ErrorCode | None:
         """Start the immutable target currently displayed by the update card."""
 
-        target = self._updates.target
-        if target is None:
-            return ErrorCode.NO_PACKAGE
-        manifest_url = self._services.manifest_url()
-        error = self._updates.check_start(manifest_url)
-        if error is not None:
-            return error
-        assert manifest_url is not None
-        error = self._begin_request(JobSource.ONLINE, manifest_url=manifest_url, target=target)
-        if error is None:
-            self._updates.clear_offer()
-        return error
-
-    def _begin_request(
-        self,
-        source: JobSource,
-        *,
-        manifest_url: str | None = None,
-        zip_path: Path | None = None,
-        target: RuntimeArtifactTarget | None = None,
-    ) -> ErrorCode | None:
-        try:
-            superseded = self._superseded_active_job_id()
-            job_id = self._jobs.create(
-                source=source,
-                manifest_url=manifest_url,
-                local_zip_path=zip_path,
-                supersedes_job_id=superseded,
-                target=target,
-                confirm_start=self._platform == "macos" or (self._platform == "windows" and target is None),
-                before_supersede=self._install_orchestrator.abandon_job,
-            )
-            self._adopt_job(job_id)
-            self._start_worker(job_id)
-        except JobBusyError as exc:
-            if self.active_job_id is None and not self._services.has_active_web_sessions():
-                self._services.stop_helper()
-            self._prompt_error = (ErrorCode.IN_USE, str(exc))
-            return ErrorCode.IN_USE
-        self._prompt_error = None
-        self._prompt_offline_override = False
-        return None
+        return self._requests.request_compatible_update()
 
     def dismiss_compatible_update(self) -> None:
         """Suppress this check key until the next Blender process."""
 
         self._updates.dismiss()
+        self._clear_startup_failure()
         self._panel_session.refresh_for_bindings()
 
     def download_cache_present(self) -> bool:
@@ -299,8 +243,7 @@ class DownloaderController:
             snapshot = self._job_snapshot(job_id)
             self._pump_active_job(job_id, snapshot)
         except JobNotFoundError:
-            self._active_job_id = None
-            self._panel_session.refresh_for_bindings()
+            self._handle_missing_active_job(job_id)
             return DownloaderPumpResult(keep_timer=self.has_active_work(), interval_seconds=0.5)
         interval_seconds = panel_refresh_interval_seconds(
             drawing=self._panel_session.drawing,
@@ -400,7 +343,8 @@ class DownloaderController:
 
         started = self._install_orchestrator.finalize_service_start(job_id, retry=retry)
         if started and self._active_job_id == job_id:
-            self._active_job_id = None
+            self._clear_active_job()
+            self._clear_startup_failure()
         return started
 
     def _cancel_unconfirmed_start(self) -> None:
@@ -409,7 +353,8 @@ class DownloaderController:
             return
         self._install_orchestrator.abandon_job(job_id)
         self._jobs.discard(job_id)
-        self._active_job_id = None
+        self._clear_active_job()
+        self._clear_startup_failure()
 
     def reconcile_worker_exit(self, job_id: str) -> None:
         """Restore the temporarily stopped frame broker when the install never committed."""
@@ -426,19 +371,51 @@ class DownloaderController:
         except JobBusyError:
             return
         if self._active_job_id == job_id:
-            self._active_job_id = None
+            self._clear_active_job()
         if request.purpose is JobPurpose.REPAIR:
-            self._prompt_error = (ErrorCode.TARGET_CHANGED, "The previously accepted component is no longer available")
+            self._requests.failures.record_precheck(
+                ErrorCode.TARGET_CHANGED,
+                "The previously accepted component is no longer available",
+                source=JobSource.ONLINE,
+                retry_stage=RetryStage.DOWNLOAD,
+                job_id=None,
+            )
             self._prompt_pending = True
             return
+        self._clear_startup_failure()
         self._updates.restart_for_changed_target(
             binding_observed=self._binding_observed,
             active_job_id=self._active_job_id,
         )
 
     def _adopt_job(self, job_id: str) -> None:
+        if self._active_job_id != job_id:
+            self._clear_startup_failure()
         self._active_job_id = job_id
+        self._active_job_origin = self._read_job_origin(job_id)
         self._prompt_pending = False
+
+    def _clear_active_job(self, *, reopen_prompt: bool = False) -> None:
+        self._active_job_id = None
+        self._active_job_origin = None
+        if reopen_prompt:
+            self._prompt_pending = True
+
+    def _handle_missing_active_job(self, job_id: str) -> None:
+        if self._active_job_id == job_id:
+            self._clear_active_job()
+            self._requests.failures.clear_for_job(job_id)
+        self._panel_session.refresh_for_bindings()
+
+    def _clear_startup_failure(self) -> None:
+        self._requests.failures.clear()
+
+    def _read_job_origin(self, job_id: str) -> tuple[JobSource, Path | None] | None:
+        try:
+            request = self._jobs.read_request(job_id)
+        except (DownloaderError, JobFileError, OSError):
+            return None
+        return request.source, (Path(request.local_zip_path) if request.local_zip_path is not None else None)
 
     def _job_snapshot(self, job_id: str) -> JobSnapshot:
         snapshot = self._jobs.snapshot(job_id)
@@ -461,73 +438,20 @@ class DownloaderController:
 
     def _pause_active_job(self) -> bool:
         job_id = self._active_job_id
-        return False if job_id is None else self._jobs.pause(job_id)
+        paused = False if job_id is None else self._jobs.pause(job_id)
+        if paused:
+            self._clear_startup_failure()
+        return paused
 
     def _resume_active_job(self) -> bool:
-        job_id = self._active_job_id
-        if job_id is None:
-            return False
-        self._start_worker(job_id, offline_recovery=not self._services.online_state().allowed)
-        return True
+        return self._requests.resume_active_job()
 
     def _retry_active_job(self) -> bool:
-        job_id = self._active_job_id
-        if job_id is None:
-            if self._prompt_error is None:
-                return False
-            self.request_download()
-            return True
-        snapshot = self._job_snapshot(job_id)
-        if snapshot.error_code is ErrorCode.START:
-            self.finalize_service_start(job_id, retry=True)
-            return True
-        if snapshot.error_code is None:
-            return False
-        if self._repair_source_changed(snapshot):
-            self._restart_changed_update_job(job_id)
-            return True
-        if (
-            snapshot.error_code is ErrorCode.INSTALL
-            and not snapshot.worker_alive
-            and self._jobs.read_request(job_id).confirm_start
-        ):
-            self._install_orchestrator.abandon_job(job_id)
-        self._start_worker(job_id, offline_recovery=not self._services.online_state().allowed)
-        return True
-
-    def _repair_source_changed(self, snapshot: JobSnapshot) -> bool:
-        if snapshot.worker_alive or snapshot.commit_started:
-            return False
-        request = self._jobs.read_request(snapshot.job_id)
-        if (
-            request.purpose is not JobPurpose.REPAIR
-            or request.source is not JobSource.ONLINE
-            or not self._services.online_state().allowed
-            or self._services.manifest_url() == request.manifest_url
-        ):
-            return False
-        if snapshot.error_code is ErrorCode.INCOMPATIBLE:
-            return True  # The original input was rejected, including during install or handoff.
-        return snapshot.stage not in (WorkStage.INSTALL, WorkStage.START) and not local_recovery_material(
-            request, self._jobs._paths(snapshot.job_id)
-        )
+        return self._requests.retry_active_job()
 
     def _runtime_package_repair_required(self) -> bool:
         blockers = self._services.runtime_package_blocker_codes()
         return any(code in RUNTIME_PACKAGE_REPAIR_BLOCKER_CODES for code in blockers)
-
-    def _superseded_active_job_id(self) -> str | None:
-        job_id = self._active_job_id
-        if job_id is None:
-            return None
-        try:
-            snapshot = self._job_snapshot(job_id)
-        except JobNotFoundError:
-            self._active_job_id = None
-            return None
-        if snapshot.worker_alive or snapshot.commit_started:
-            raise JobBusyError(f"the active downloader job is still running: {job_id}")
-        return job_id
 
 
 __all__ = [

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import Final, Protocol
@@ -12,11 +13,16 @@ from .job_runtime import (
     DownloaderTrigger,
     JobSnapshot,
 )
-from .model import TaskStatus, WorkStage
+from .model import ErrorCode, JobSource, RuntimeArtifactTarget, TaskStatus, WorkStage
 
 
 class DownloaderError(RuntimeError):
     """Base error for main-process downloader orchestration failures."""
+
+    def __init__(self, message: str, *, reason: str | None = None, location: str | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.location = location
 
 
 class JobBusyError(DownloaderError):
@@ -25,6 +31,10 @@ class JobBusyError(DownloaderError):
 
 class JobNotFoundError(DownloaderError):
     """The referenced job directory does not exist."""
+
+
+class WorkerLaunchError(DownloaderError):
+    """The downloader worker subprocess could not be started."""
 
 
 class RuntimeServiceGateway(Protocol):
@@ -90,6 +100,32 @@ class InstallGate(StrEnum):
     WORKER_NOT_READY = "worker_not_ready"
 
 
+class RetryStage(StrEnum):
+    """Safely retryable stage preserved across a main-process startup failure."""
+
+    DOWNLOAD = "download"
+    LOCAL = "local"
+    UPDATE = "update"
+    START_JOB = "start_job"
+    RETRY_JOB = "retry_job"
+
+
+@dataclass(frozen=True, slots=True)
+class StartupFailure:
+    """Actionable startup failure shown on prompt, update, or active-job views."""
+
+    code: ErrorCode
+    message: str
+    reason: str | None
+    location: str | None
+    source: JobSource | None
+    retry_stage: RetryStage
+    local_zip_path: Path | None = None
+    job_id: str | None = None
+    offline_recovery: bool = False
+    update_target: RuntimeArtifactTarget | None = None
+
+
 RUNTIME_PACKAGE_REPAIR_BLOCKER_CODES: Final = frozenset(
     f"runtime_package_{suffix}"
     for suffix in ("missing", "incompatible", "platform_mismatch", "corrupt", "download_required", "upgrade_required")
@@ -122,6 +158,9 @@ __all__ = [
     "JobBusyError",
     "JobNotFoundError",
     "RUNTIME_PACKAGE_REPAIR_BLOCKER_CODES",
+    "RetryStage",
     "RuntimeServiceGateway",
+    "StartupFailure",
+    "WorkerLaunchError",
     "empty_snapshot",
 ]

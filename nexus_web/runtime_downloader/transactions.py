@@ -131,7 +131,10 @@ def job_has_pending_transaction(identity: HostRequirement, job_id: str) -> bool:
 
 def assert_job_unreferenced(identity: HostRequirement, job_id: str) -> None:
     if job_has_pending_transaction(identity, job_id):
-        raise DownloaderError("The runtime transaction still references this job; recovery must finish first")
+        raise DownloaderError(
+            "The runtime transaction still references this job; recovery must finish first",
+            reason="transaction_conflict",
+        )
 
 
 def cleanup_failed_preparation(identity: HostRequirement, job_id: str) -> None:

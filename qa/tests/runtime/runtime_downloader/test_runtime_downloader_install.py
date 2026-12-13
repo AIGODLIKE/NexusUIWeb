@@ -1279,8 +1279,9 @@ def test_retry_does_not_abandon_worker_that_has_not_exited(tmp_path: Path) -> No
         error_code=model.ErrorCode.NETWORK,
     )
 
-    with pytest.raises(JobBusyError):
-        controller._retry_active_job()
+    assert controller._retry_active_job() is True
+    assert controller.prompt_error is not None and controller.prompt_error[0] is model.ErrorCode.IN_USE
+    assert len(launcher.launches) == 1
     assert services.activated_broker == 0
 
     launcher.handle.exit_code = 0

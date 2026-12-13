@@ -281,10 +281,11 @@ def _stream_response(
 ) -> None:
     paths = context.paths
     artifact = context.artifact
-    sampler = _SpeedSampler(hooks.monotonic)
+    started_at = hooks.monotonic()
+    sampler = _SpeedSampler(hooks.monotonic, initial_bytes=offset, initial_time=started_at)
     downloaded = offset
     response_bytes = 0
-    last_report_time = hooks.monotonic()
+    last_report_time = started_at
     last_report_bytes = offset
 
     def _persist_metadata(durable: bool) -> None:
@@ -322,15 +323,15 @@ def _stream_response(
             handle.write(chunk)
             downloaded += len(chunk)
             response_bytes += len(chunk)
-            sampler.add(downloaded)
             now = hooks.monotonic()
+            sampler.add(downloaded, now=now)
             if (now - last_report_time >= _PROGRESS_MAX_INTERVAL) or (
                 downloaded - last_report_bytes >= _PROGRESS_MIN_BYTES
                 and now - last_report_time >= _PROGRESS_MIN_INTERVAL
             ):
                 last_report_time = now
                 last_report_bytes = downloaded
-                hooks.report_progress(downloaded, artifact.size_bytes, sampler.speed)
+                hooks.report_progress(downloaded, artifact.size_bytes, sampler.speed_at(now))
                 handle.flush()
                 _persist_metadata(False)
         handle.flush()
@@ -458,26 +459,49 @@ def _check_download_space(check_space: Callable[[int], None] | None, remaining_b
 class _SpeedSampler:
     """Short-window smoothed download speed from cumulative byte samples."""
 
-    def __init__(self, monotonic: Callable[[], float]) -> None:
+    def __init__(
+        self,
+        monotonic: Callable[[], float],
+        *,
+        initial_bytes: int | None = None,
+        initial_time: float | None = None,
+    ) -> None:
         self._monotonic = monotonic
         self._samples: list[tuple[float, int]] = []
+        self._previous: tuple[float, int] | None = None
+        if initial_bytes is not None:
+            self.add(initial_bytes, now=initial_time)
 
-    def add(self, downloaded_bytes: int) -> None:
-        now = self._monotonic()
-        self._samples.append((now, downloaded_bytes))
-        cutoff = now - _SPEED_WINDOW_SECONDS
+    def add(self, downloaded_bytes: int, *, now: float | None = None) -> None:
+        timestamp = self._monotonic() if now is None else now
+        self._samples.append((timestamp, downloaded_bytes))
+        cutoff = timestamp - _SPEED_WINDOW_SECONDS
+        expired = [sample for sample in self._samples if sample[0] < cutoff]
+        if expired:
+            self._previous = expired[-1]
         self._samples = [sample for sample in self._samples if sample[0] >= cutoff]
+
+    def speed_at(self, now: float) -> float:
+        if not self._samples:
+            return 0.0
+        last_time, last_bytes = self._samples[-1]
+        if now - last_time > _SPEED_WINDOW_SECONDS:
+            return 0.0
+        if len(self._samples) >= 2:
+            first_time, first_bytes = self._samples[0]
+        elif self._previous is not None:
+            first_time, first_bytes = self._previous
+        else:
+            return 0.0
+        span = last_time - first_time
+        delta = last_bytes - first_bytes
+        if span <= 0 or delta <= 0:
+            return 0.0
+        return delta / span
 
     @property
     def speed(self) -> float:
-        if len(self._samples) < 2:
-            return 0.0
-        first_time, first_bytes = self._samples[0]
-        last_time, last_bytes = self._samples[-1]
-        span = last_time - first_time
-        if span <= 0:
-            return 0.0
-        return (last_bytes - first_bytes) / span
+        return self.speed_at(self._monotonic())
 
 
 __all__ = [

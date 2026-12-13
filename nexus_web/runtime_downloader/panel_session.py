@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from .controller_contracts import RuntimeServiceGateway
+from .controller_contracts import JobNotFoundError, RuntimeServiceGateway, StartupFailure
 from .job_runtime import (
     DownloaderTrigger,
     JobSnapshot,
@@ -37,7 +37,11 @@ class PanelSession:
         self._pressed_button: str | None = None
         self._pressed_update_target: RuntimeArtifactTarget | None = None
         self._hovered_button: str | None = None
-        self._eta_samples: list[tuple[float, int]] = []
+        self._eta_job_id: str | None = None
+        self._eta_started_at: float | None = None
+        self._eta_last_bytes: int | None = None
+        self._eta_last_progress_at: float | None = None
+        self._eta_progressed = False
 
     @property
     def visible(self) -> bool:
@@ -99,6 +103,7 @@ class PanelSession:
         host._prompt_pending = False
         host._panel_target_pending = False
         host._updates.clear_offer()
+        host._clear_startup_failure()
         self.clear_area()
         return True
 
@@ -159,19 +164,21 @@ class PanelSession:
 
     def _prompt_state(self) -> PanelState:
         host = self._host
-        prompt_error = host._prompt_error
+        failure = host.startup_failure_for_prompt()
         assert self._panel_area is not None
         return PanelState(
             status=TaskStatus.PROMPT,
             stage=WorkStage.NONE,
-            error_code=prompt_error[0] if prompt_error is not None else None,
-            error_message=prompt_error[1] if prompt_error is not None else None,
-            source=None,
+            error_code=None if failure is None else failure.code,
+            error_message=None if failure is None else failure.message,
+            failure_reason=None if failure is None else failure.reason,
+            failure_location=None if failure is None else failure.location,
+            source=None if failure is None else failure.source,
             downloaded_bytes=0,
             total_bytes=None,
             speed_bytes_per_second=0.0,
             eta_seconds=None,
-            offline_override=host._prompt_offline_override,
+            offline_override=host.prompt_offline_override,
             download_cache_present=host.download_cache_present(),
             visible=self._visible,
             window_pointer=self._panel_area[0],
@@ -182,16 +189,17 @@ class PanelSession:
 
     def _update_state(self, size_bytes: int) -> PanelState:
         assert self._panel_area is not None
+        target = self._host._updates.target
         error, forced_offline = self._host._updates.offer_feedback()
-        prompt_error = self._host.prompt_error
-        if error is None and prompt_error is not None and prompt_error[0] is ErrorCode.IN_USE:
-            error = ErrorCode.IN_USE
+        failure = None if error is not None or target is None else self._host.startup_failure_for_update(target)
         return PanelState(
             status=TaskStatus.UPDATE_AVAILABLE,
             stage=WorkStage.NONE,
-            error_code=error,
-            error_message=None,
-            source=None,
+            error_code=error if error is not None else (None if failure is None else failure.code),
+            error_message=None if failure is None else failure.message,
+            failure_reason=None if failure is None else failure.reason,
+            failure_location=None if failure is None else failure.location,
+            source=None if failure is None else failure.source,
             downloaded_bytes=0,
             total_bytes=size_bytes,
             speed_bytes_per_second=0.0,
@@ -205,15 +213,20 @@ class PanelSession:
             pressed_button=self._pressed_button,
             update_version_unknown=self._host._updates.version_unknown,
             current_runtime_version=self._host._updates.current_version,
-            target_runtime_version=(
-                None if self._host._updates.target is None else self._host._updates.target.runtime_release_version
-            ),
+            target_runtime_version=None if target is None else target.runtime_release_version,
         )
 
-    def _job_state(self, job_id: str) -> PanelState:
+    def _job_state(self, job_id: str) -> PanelState | None:
         host = self._host
         assert self._panel_area is not None
-        snapshot = host._job_snapshot(job_id)
+        try:
+            snapshot = host._job_snapshot(job_id)
+        except JobNotFoundError:
+            host._handle_missing_active_job(job_id)
+            return self.state()
+        failure = host.startup_failure_for_job(job_id)
+        if failure is not None:
+            return self._job_startup_failure_state(snapshot, failure)
         error_code = (
             ErrorCode.IN_USE
             if snapshot.status is TaskStatus.WAITING
@@ -222,6 +235,7 @@ class PanelSession:
             else snapshot.error_code
         )
         approval_app = host._install_orchestrator.approval_app(job_id)
+        speed, eta = self._track_download_progress(snapshot)
         return PanelState(
             status=snapshot.status,
             stage=snapshot.stage,
@@ -235,14 +249,38 @@ class PanelSession:
             source=snapshot.source,
             downloaded_bytes=snapshot.downloaded_bytes,
             total_bytes=snapshot.total_bytes,
-            speed_bytes_per_second=snapshot.speed_bytes_per_second,
-            eta_seconds=self._track_eta(snapshot),
+            speed_bytes_per_second=speed,
+            eta_seconds=eta,
             offline_override=False,
             download_cache_present=(
                 not snapshot.worker_alive
                 and snapshot.status in (TaskStatus.PAUSED, TaskStatus.ERROR)
                 and host.download_cache_present()
             ),
+            visible=self._visible,
+            window_pointer=self._panel_area[0],
+            area_pointer=self._panel_area[1],
+            hovered_button=self._hovered_button,
+            pressed_button=self._pressed_button,
+        )
+
+    def _job_startup_failure_state(self, snapshot: JobSnapshot, failure: StartupFailure) -> PanelState:
+        assert self._panel_area is not None
+        self._reset_eta_tracking()
+        return PanelState(
+            status=TaskStatus.ERROR,
+            stage=snapshot.stage,
+            error_code=failure.code,
+            error_message=failure.message,
+            failure_reason=failure.reason,
+            failure_location=failure.location,
+            source=failure.source if failure.source is not None else snapshot.source,
+            downloaded_bytes=snapshot.downloaded_bytes,
+            total_bytes=snapshot.total_bytes,
+            speed_bytes_per_second=0.0,
+            eta_seconds=None,
+            offline_override=self._host.prompt_offline_override,
+            download_cache_present=not snapshot.worker_alive and self._host.download_cache_present(),
             visible=self._visible,
             window_pointer=self._panel_area[0],
             area_pointer=self._panel_area[1],
@@ -348,27 +386,54 @@ class PanelSession:
         self._hovered_button = None
         return False
 
-    def _track_eta(self, snapshot: JobSnapshot) -> float | None:
-        downloading = (
+    def _reset_eta_tracking(self) -> None:
+        self._eta_job_id = None
+        self._eta_started_at = None
+        self._eta_last_bytes = None
+        self._eta_last_progress_at = None
+        self._eta_progressed = False
+
+    def _is_active_download(self, snapshot: JobSnapshot) -> bool:
+        return (
             snapshot.worker_alive
             and snapshot.status is TaskStatus.RUNNING
             and snapshot.stage is WorkStage.DOWNLOAD
             and snapshot.total_bytes is not None
         )
-        if not downloading:
-            self._eta_samples = []
-            return None
+
+    def _update_eta_progress(self, snapshot: JobSnapshot, now: float) -> tuple[float, float]:
+        if (
+            self._eta_job_id != snapshot.job_id
+            or self._eta_last_bytes is None
+            or snapshot.downloaded_bytes < self._eta_last_bytes
+        ):
+            self._eta_job_id = snapshot.job_id
+            self._eta_started_at = now
+            self._eta_last_bytes = snapshot.downloaded_bytes
+            self._eta_last_progress_at = now
+            self._eta_progressed = False
+        elif snapshot.downloaded_bytes > self._eta_last_bytes:
+            self._eta_last_bytes = snapshot.downloaded_bytes
+            self._eta_last_progress_at = now
+            self._eta_progressed = True
+        assert self._eta_started_at is not None and self._eta_last_progress_at is not None
+        return self._eta_started_at, self._eta_last_progress_at
+
+    def _track_download_progress(self, snapshot: JobSnapshot) -> tuple[float, float | None]:
+        if not self._is_active_download(snapshot):
+            self._reset_eta_tracking()
+            return snapshot.speed_bytes_per_second, None
         now = self._monotonic()
-        self._eta_samples.append((now, snapshot.downloaded_bytes))
-        cutoff = now - 5.0
-        self._eta_samples = [sample for sample in self._eta_samples if sample[0] >= cutoff]
-        first_time, _first_bytes = self._eta_samples[0]
-        if now - first_time < 3.0 or snapshot.speed_bytes_per_second <= 0 or snapshot.total_bytes is None:
-            return None
-        remaining = snapshot.total_bytes - snapshot.downloaded_bytes
-        if remaining <= 0:
-            return None
-        return remaining / snapshot.speed_bytes_per_second
+        started_at, last_progress_at = self._update_eta_progress(snapshot, now)
+        if now - last_progress_at >= 5.0:
+            return 0.0, None
+        if now - started_at < 3.0 or not self._eta_progressed:
+            return snapshot.speed_bytes_per_second, None
+        speed = snapshot.speed_bytes_per_second
+        total = snapshot.total_bytes
+        if speed <= 0 or total is None or total <= snapshot.downloaded_bytes:
+            return speed, None
+        return speed, (total - snapshot.downloaded_bytes) / speed
 
 
 __all__ = ["PanelSession"]

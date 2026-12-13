@@ -253,14 +253,17 @@ def _error_copy_key(state: PanelState) -> str | None:
     if state.status is TaskStatus.UPDATE_AVAILABLE:
         if state.error_code is ErrorCode.OFFLINE:
             return "update_offline_forced" if state.offline_override else "offline"
-        if state.error_code is ErrorCode.IN_USE:
-            return "in_use"
-        return "update_source_unavailable" if state.error_code is ErrorCode.NO_PACKAGE else None
+        if state.error_code is ErrorCode.NO_PACKAGE:
+            return "update_source_unavailable"
     return _install_error_copy_key(state)
 
 
 def _install_error_copy_key(state: PanelState) -> str | None:
-    if state.error_code is None or state.status not in (TaskStatus.ERROR, TaskStatus.PROMPT):
+    if state.error_code is None or state.status not in (
+        TaskStatus.ERROR,
+        TaskStatus.PROMPT,
+        TaskStatus.UPDATE_AVAILABLE,
+    ):
         return None
     if state.error_code is ErrorCode.OFFLINE and state.offline_override:
         return "offline_forced"
@@ -386,7 +389,7 @@ def _format_bytes(value: int) -> str:
     mib = value / (1024 * 1024)
     if mib >= 1:
         text = f"{mib:.1f}"
-        return f"{text.removesuffix('.0')} MB"
+        return f"{text.removesuffix('.0')} MiB"
     kib = value / 1024
     if kib >= 1:
         return f"{kib:.0f} KiB"
@@ -409,7 +412,7 @@ def _button_specs(state: PanelState, *, chinese: bool) -> tuple[tuple[str, str, 
     specs = _base_button_specs(state, chinese=chinese)
     if state.macos_approval_pending and state.failure_location is not None:
         return (_action_spec("open_location_action", chinese=chinese), *specs)
-    if state.status is TaskStatus.ERROR and state.failure_reason is not None:
+    if _error_copy_key(state) is not None and state.failure_reason is not None:
         extra: tuple[tuple[str, str, bool], ...] = (_action_spec("details_action", chinese=chinese),)
         if state.failure_location is not None:
             extra = (_action_spec("open_location_action", chinese=chinese), *extra)
@@ -536,7 +539,11 @@ def _layout_buttons(
 
 
 def _uses_action_grid(specs: tuple[tuple[str, str, bool], ...]) -> bool:
-    return len(specs) >= 3 and any(key == "clear_cache_action" for key, _label, _primary in specs)
+    return (
+        len(specs) >= 3
+        and any(primary for _key, _label, primary in specs)
+        and any(not primary for _key, _label, primary in specs)
+    )
 
 
 def _layout_button_row(

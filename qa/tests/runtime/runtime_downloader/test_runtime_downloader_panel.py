@@ -366,7 +366,22 @@ def test_download_progress_percent_and_eta_text() -> None:
     )
     model = _model(state, measure=lambda text, size: 0.0)
     assert model.progress == pytest.approx(state.downloaded_bytes / (356 * 1024 * 1024))
-    assert model.info_lines == ("128.4 MB / 356 MB · 36%", "3.2 MB/s · 2 minutes remaining")
+    assert model.info_lines == ("128.4 MiB / 356 MiB · 36%", "3.2 MiB/s · 2 minutes remaining")
+
+    decimal_100m = _state(
+        TaskStatus.RUNNING,
+        WorkStage.DOWNLOAD,
+        downloaded=64 * 1024,
+        total=100_000_000,
+        speed=64 * 1024,
+        eta=1525.0,
+    )
+    assert _model(decimal_100m, measure=lambda text, size: 0.0).info_lines == (
+        "64 KiB / 95.4 MiB · 0%",
+        "64 KiB/s · 26 minutes remaining",
+    )
+    update_100m = _state(TaskStatus.UPDATE_AVAILABLE, total=100_000_000)
+    assert _model(update_100m, chinese=True, measure=lambda text, size: 0.0).info_lines[-1] == "下载大小：95.4 MiB"
 
     state_short = _state(TaskStatus.RUNNING, WorkStage.DOWNLOAD, downloaded=10, total=100, speed=50.0, eta=30.0)
     assert _model(state_short, chinese=True).info_lines[1].endswith("· 预计剩余 不到 1 分钟")
@@ -384,7 +399,7 @@ def test_download_progress_percent_and_eta_text() -> None:
         eta=61.0,
     )
     zh_model = _model(zh_state, chinese=True)
-    assert zh_model.info_lines == ("128.4 MB / 356 MB · 36%", "3.2 MB/s · 预计剩余 2 分钟")
+    assert zh_model.info_lines == ("128.4 MiB / 356 MiB · 36%", "3.2 MiB/s · 预计剩余 2 分钟")
 
 
 def test_indeterminate_stages_show_no_percent() -> None:
@@ -838,3 +853,178 @@ def test_gpu_batch_draw_uses_blender_positional_shader_contract(monkeypatch: pyt
     backend_adapter._draw_shader_batch(shader, "LINES", [(0.0, 0.0), (1.0, 1.0)], (1.0, 1.0, 1.0, 1.0))
 
     assert calls[-1] is shader
+
+
+def test_slow_download_panel_shows_eta_on_first_chunk_and_clears_real_stall(tmp_path: Path) -> None:
+    services = _FakeServices()
+    clock_value = 0.0
+
+    def clock() -> float:
+        return clock_value
+
+    controller = _controller(tmp_path, _RecordingLauncher(), services, monotonic=clock)
+    controller.notify_client_bound()
+    job_id = controller._jobs.create(source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json")
+    controller._adopt_job(job_id)
+    paths = model.job_paths_for(tmp_path / "jobs", job_id)
+    total_bytes = 1024 * 1024  # 1 MiB
+    chunk_bytes = 256 * 1024
+
+    def write_state(sequence: int, downloaded: int, speed: float) -> None:
+        model.write_job_state(
+            paths.state_path,
+            model.JobState(
+                sequence=sequence,
+                status=model.TaskStatus.RUNNING,
+                stage=model.WorkStage.DOWNLOAD,
+                source=model.JobSource.ONLINE,
+                artifact_id="a",
+                artifact_url="https://example.test/x.zip",
+                local_zip_path=None,
+                downloaded_bytes=downloaded,
+                total_bytes=total_bytes,
+                speed_bytes_per_second=speed,
+                prepared_dir=None,
+                commit_started=False,
+                error_code=None,
+                error_message=None,
+            ),
+            durable=False,
+        )
+
+    controller._jobs.start(job_id)
+    write_state(1, 0, 0.0)
+    for second in (0.0, 1.0, 2.0, 3.0):
+        clock_value = second
+        initial = controller.panel_state()
+        assert initial is not None
+        assert initial.speed_bytes_per_second == 0.0
+        assert initial.eta_seconds is None
+
+    # First 256 KiB chunk arrives at t = 4.0 s (64 KiB/s): speed and ETA appear immediately.
+    clock_value = 4.0
+    write_state(2, chunk_bytes, float(64 * 1024))
+    first_chunk = controller.panel_state()
+    assert first_chunk is not None
+    assert first_chunk.speed_bytes_per_second == pytest.approx(64 * 1024)
+    assert first_chunk.eta_seconds == pytest.approx((total_bytes - chunk_bytes) / (64 * 1024))
+    zh_card = _model(first_chunk, chinese=True, measure=lambda text, size: 0.0)
+    assert zh_card.info_lines == ("256 KiB / 1 MiB · 25%", "64 KiB/s · 预计剩余 不到 1 分钟")
+
+    # Between slow chunks (including sparse polling 3+ seconds after chunk 1), ETA stays steady.
+    clock_value = 7.0
+    between = controller.panel_state()
+    assert between is not None
+    assert between.speed_bytes_per_second == pytest.approx(64 * 1024)
+    assert between.eta_seconds == pytest.approx((total_bytes - chunk_bytes) / (64 * 1024))
+
+    clock_value = 7.9
+    just_before_second = controller.panel_state()
+    assert just_before_second is not None
+    assert just_before_second.eta_seconds == pytest.approx((total_bytes - chunk_bytes) / (64 * 1024))
+
+    clock_value = 8.0
+    write_state(3, 2 * chunk_bytes, float(64 * 1024))
+    second_chunk = controller.panel_state()
+    assert second_chunk is not None
+    assert second_chunk.eta_seconds == pytest.approx((total_bytes - 2 * chunk_bytes) / (64 * 1024))
+
+    # Real stall: 5 seconds with no new bytes -> speed drops to zero and ETA disappears.
+    stalled: PanelState | None = None
+    for second in (9.0, 10.0, 11.0, 12.0, 13.0):
+        clock_value = second
+        stalled = controller.panel_state()
+    assert stalled is not None
+    assert stalled.speed_bytes_per_second == 0.0
+    assert stalled.eta_seconds is None
+
+    # Sparse polling of a 64 KiB/s download (only polled at t=0, 4, 7, 8) also avoids false stalls.
+    sparse_clock = 0.0
+    sparse_controller = _controller(tmp_path / "sparse", _RecordingLauncher(), services, monotonic=lambda: sparse_clock)
+    sparse_controller.notify_client_bound()
+    sparse_job = sparse_controller._jobs.create(
+        source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json"
+    )
+    sparse_controller._adopt_job(sparse_job)
+    sparse_paths = model.job_paths_for(tmp_path / "sparse" / "jobs", sparse_job)
+    sparse_controller._jobs.start(sparse_job)
+
+    def write_sparse(sequence: int, downloaded: int, speed: float) -> None:
+        model.write_job_state(
+            sparse_paths.state_path,
+            model.JobState(
+                sequence=sequence,
+                status=model.TaskStatus.RUNNING,
+                stage=model.WorkStage.DOWNLOAD,
+                source=model.JobSource.ONLINE,
+                artifact_id="a",
+                artifact_url="https://example.test/x.zip",
+                local_zip_path=None,
+                downloaded_bytes=downloaded,
+                total_bytes=total_bytes,
+                speed_bytes_per_second=speed,
+                prepared_dir=None,
+                commit_started=False,
+                error_code=None,
+                error_message=None,
+            ),
+            durable=False,
+        )
+
+    write_sparse(1, 0, 0.0)
+    assert sparse_controller.panel_state() is not None
+    sparse_clock = 4.0
+    write_sparse(2, chunk_bytes, float(64 * 1024))
+    assert sparse_controller.panel_state() is not None
+    sparse_clock = 7.0
+    sparse_mid = sparse_controller.panel_state()
+    assert sparse_mid is not None
+    assert sparse_mid.speed_bytes_per_second == pytest.approx(64 * 1024)
+    assert sparse_mid.eta_seconds == pytest.approx((total_bytes - chunk_bytes) / (64 * 1024))
+    sparse_clock = 9.0
+    sparse_stalled = sparse_controller.panel_state()
+    assert (
+        sparse_stalled is not None
+        and sparse_stalled.speed_bytes_per_second == 0.0
+        and sparse_stalled.eta_seconds is None
+    )
+
+
+@pytest.mark.parametrize("status", (TaskStatus.PROMPT, TaskStatus.UPDATE_AVAILABLE, TaskStatus.ERROR))
+@pytest.mark.parametrize(
+    ("code", "reason", "expected_copy"),
+    (
+        (ErrorCode.INSTALL, "directory_conflict", "directory_conflict"),
+        (ErrorCode.INSTALL, "write", "write"),
+        (ErrorCode.SPACE, "space", "space"),
+        (ErrorCode.WORKER, "worker", "worker"),
+        (ErrorCode.INSTALL, "transaction_conflict", "transaction_conflict"),
+    ),
+)
+def test_startup_failure_cards_render_reason_and_fit_actions(
+    status: TaskStatus,
+    code: ErrorCode,
+    reason: str,
+    expected_copy: str,
+) -> None:
+    state = replace(
+        _state(
+            status,
+            error_code=code,
+            error_message="detailed error",
+            total=100_000_000 if status is TaskStatus.UPDATE_AVAILABLE else None,
+            failure_reason=reason,
+        ),
+        failure_location="/tmp/nexus/jobs",
+    )
+    card = _model(state, chinese=True)
+    assert card.accent == COLOR_ERROR
+    assert "".join(card.status_lines) == copy_text(expected_copy, chinese=True)
+    keys = _button_keys(card)
+    assert "open_location_action" in keys
+    assert "details_action" in keys
+    card_x, card_y, card_w, card_h = card.card_rect
+    for button in card.buttons:
+        bx, by, bw, bh = button.rect
+        assert card_x <= bx and bx + bw <= card_x + card_w
+        assert card_y <= by and by + bh <= card_y + card_h

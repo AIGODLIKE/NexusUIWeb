@@ -12,7 +12,8 @@ from urllib.parse import urlsplit, urlunsplit
 
 from ..contracts.json import is_object_mapping
 from ..runtime.availability.package.install_model import PublicRuntimeInstallError
-from .model import ErrorCode, JobState, write_json_text_atomic
+from .controller_contracts import DownloaderError, JobBusyError, JobNotFoundError, WorkerLaunchError
+from .model import ErrorCode, JobFileError, JobState, write_json_text_atomic
 from .prepared_package import PackageError
 from .transfer import TransferError
 
@@ -23,6 +24,14 @@ class FailureFacts:
     detail: str
     location: str | None = None
     remaining: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class StartupFailureDetail:
+    code: ErrorCode
+    message: str
+    reason: str | None = None
+    location: str | None = None
 
 
 def redact_detail(detail: str) -> str:
@@ -70,6 +79,90 @@ def _classified_facts(error: BaseException) -> FailureFacts | None:
 def _os_failure(error: OSError) -> tuple[str, str | None]:
     reason = "space" if error.errno in (errno.ENOSPC, getattr(errno, "EDQUOT", -1)) else "write"
     return reason, redact_detail(str(error.filename)) if error.filename else None
+
+
+def _safe_location(location: str | None, default_location: Path | None) -> str | None:
+    for candidate in (location, None if default_location is None else str(default_location)):
+        if not candidate:
+            continue
+        redacted = redact_detail(candidate)
+        if Path(redacted).is_absolute():
+            return redacted
+    return None
+
+
+def startup_failure_detail(error: Exception, *, default_location: Path | None = None) -> StartupFailureDetail:
+    """Classify one main-process startup failure into an actionable card verdict."""
+
+    if isinstance(error, JobBusyError):
+        return StartupFailureDetail(ErrorCode.IN_USE, redact_detail(str(error)))
+    if isinstance(error, WorkerLaunchError):
+        return StartupFailureDetail(
+            ErrorCode.WORKER,
+            redact_detail(str(error)),
+            reason="worker",
+            location=_safe_location(error.location, default_location),
+        )
+    facts = failure_facts(error)
+    if isinstance(error, JobFileError):
+        return _job_file_startup_failure(error, facts, default_location=default_location)
+    if isinstance(error, OSError):
+        return _os_startup_failure(error, facts, default_location=default_location)
+    return _other_startup_failure(error, facts, default_location=default_location)
+
+
+def _os_startup_failure(error: OSError, facts: FailureFacts, *, default_location: Path | None) -> StartupFailureDetail:
+    location = _safe_location(facts.location, default_location)
+    if facts.reason == "space":
+        return StartupFailureDetail(ErrorCode.SPACE, facts.detail, reason="space", location=location)
+    reason = "directory_conflict" if isinstance(error, (FileExistsError, NotADirectoryError)) else "write"
+    return StartupFailureDetail(ErrorCode.INSTALL, facts.detail, reason=reason, location=location)
+
+
+def _other_startup_failure(
+    error: Exception, facts: FailureFacts, *, default_location: Path | None
+) -> StartupFailureDetail:
+    if isinstance(error, JobNotFoundError):
+        return StartupFailureDetail(
+            ErrorCode.INSTALL, facts.detail, reason="install", location=_safe_location(None, default_location)
+        )
+    if isinstance(error, DownloaderError):
+        reason = error.reason or facts.reason
+        code = ErrorCode.SPACE if reason == "space" else ErrorCode.INSTALL
+        return StartupFailureDetail(
+            code,
+            facts.detail,
+            reason=reason,
+            location=_safe_location(error.location or facts.location, default_location),
+        )
+    code = ErrorCode.SPACE if facts.reason == "space" else ErrorCode.INSTALL
+    return StartupFailureDetail(
+        code, facts.detail, reason=facts.reason, location=_safe_location(facts.location, default_location)
+    )
+
+
+def _job_file_startup_failure(
+    error: JobFileError, facts: FailureFacts, *, default_location: Path | None
+) -> StartupFailureDetail:
+    if facts.reason in ("space", "write"):
+        code = ErrorCode.SPACE if facts.reason == "space" else ErrorCode.INSTALL
+        return StartupFailureDetail(
+            code, facts.detail, reason=facts.reason, location=_safe_location(facts.location, default_location)
+        )
+    path_text = None if error.path is None else str(error.path)
+    if error.reason == "invalid_package":
+        return StartupFailureDetail(
+            ErrorCode.INVALID_PACKAGE,
+            facts.detail,
+            reason="invalid_package",
+            location=_safe_location(path_text, None),
+        )
+    return StartupFailureDetail(
+        ErrorCode.INSTALL,
+        facts.detail,
+        reason=error.reason or "install",
+        location=_safe_location(path_text, default_location),
+    )
 
 
 def write_failure(path: Path, state: JobState, facts: FailureFacts) -> None:

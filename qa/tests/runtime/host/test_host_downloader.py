@@ -1135,3 +1135,430 @@ def test_recovery_does_not_reread_request_after_another_host_removes_job(
     controller.pump()
     assert controller.active_job_id is None
     assert not model.job_paths_for(tmp_path / "jobs", job).job_dir.exists()
+
+
+def _click_card_button(controller: DownloaderController, services: _FakeServices, key: str) -> PanelEventResult:
+    view = controller.panel_state()
+    assert view is not None
+    card = build_panel_model(view, scale=1.0, chinese=True, measure=services.measure_panel_text)
+    button = next(item for item in card.buttons if item.key == key)
+    cx = button.rect[0] + button.rect[2] / 2
+    cy = button.rect[1] + button.rect[3] / 2
+    assert controller.panel_event(
+        window_pointer=view.window_pointer, area_pointer=view.area_pointer, x=cx, y=cy, kind="press"
+    ).consumed
+    return controller.panel_event(
+        window_pointer=view.window_pointer, area_pointer=view.area_pointer, x=cx, y=cy, kind="release"
+    )
+
+
+def test_occupied_jobs_root_reports_reason_and_retries_online_and_offline_local_zip(tmp_path: Path) -> None:
+    jobs_root = tmp_path / "jobs"
+    jobs_root.write_text("blocking regular file", encoding="utf-8")
+    services = _FakeServices()
+    launcher = _RecordingLauncher()
+    controller = _controller(tmp_path, launcher, services)
+    controller.notify_client_bound()
+
+    # Online install reports directory_conflict with locatable jobs_root.
+    assert controller.request_download() is model.ErrorCode.INSTALL
+    view = controller.panel_state()
+    assert view is not None and view.status is model.TaskStatus.PROMPT
+    assert view.error_code is model.ErrorCode.INSTALL
+    assert view.failure_reason == "directory_conflict"
+    assert view.failure_location == str(jobs_root)
+    assert _click_card_button(controller, services, "open_location_action").open_location == str(jobs_root)
+    assert _click_card_button(controller, services, "details_action").copy_error is not None
+
+    # Local ZIP install while forced offline preserves the original ZIP for Retry.
+    services.online_allowed = False
+    services.online_override = True
+    zip_path = tmp_path / "offline-runtime.zip"
+    zip_path.write_bytes(b"zip")
+    assert controller.request_local_install(zip_path) is model.ErrorCode.INSTALL
+    local_view = controller.panel_state()
+    assert local_view is not None and local_view.status is model.TaskStatus.PROMPT
+    assert local_view.failure_reason == "directory_conflict"
+    assert local_view.failure_location == str(jobs_root)
+    assert local_view.source is model.JobSource.LOCAL
+
+    # After removing the blocking file, clicking Retry offline retries the exact original ZIP.
+    jobs_root.unlink()
+    _click_card_button(controller, services, "retry_action")
+    assert controller.active_job_id is not None
+    created = controller._jobs.read_request(controller.active_job_id)
+    assert created.source is model.JobSource.LOCAL
+    assert created.local_zip_path == str(zip_path)
+    assert created.manifest_url is None
+
+
+def _prepare_update_card(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    launcher: object,
+) -> tuple[DownloaderController, _FakeServices, model.RuntimeArtifactTarget]:
+    from nexus_web.runtime.availability.package.macos import expected_macos_runtime_identity
+    from nexus_web.runtime_downloader import update_coordinator as update_coordinator_module
+    from nexus_web.runtime_downloader.job_runtime import WorkerLauncher
+    from nexus_web.runtime_downloader.transfer import runtime_artifact_target, source_key_for_manifest_url
+    from qa.tests.runtime._runtime_fixtures import _artifact_for, _macos_zip
+
+    def no_installation(_self: object) -> tuple[None, None]:
+        return (None, None)
+
+    monkeypatch.setattr(update_coordinator_module.UpdateCoordinator, "_current_installation", no_installation)
+    expected = expected_macos_runtime_identity()
+    identity = model.RuntimeCompatibilityIdentity(
+        platform="macos",
+        arch="arm64",
+        cef_version=expected.cef_version,
+        chromium_version=expected.chromium_version,
+        web_protocol=expected.web_protocol,
+        bridge_abi=expected.bridge_abi,
+    )
+    services = _FakeServices()
+    services.runtime_available = True
+    services.blocker_codes = ()
+    controller = _controller(tmp_path, cast(WorkerLauncher, launcher), services, identity=identity)
+    target = runtime_artifact_target(_artifact_for(_macos_zip(tmp_path)))
+    assert services.manifest is not None
+    key = (identity, source_key_for_manifest_url(services.manifest))
+    assert controller._updates.accept_target(target, key=key)
+    controller.notify_client_bound()
+    return controller, services, target
+
+
+def test_update_card_reports_occupied_and_permission_failures_and_retries(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import errno
+
+    jobs_root = tmp_path / "jobs"
+    jobs_root.write_text("blocker", encoding="utf-8")
+    controller, services, target = _prepare_update_card(monkeypatch, tmp_path, _RecordingLauncher())
+
+    assert controller.request_compatible_update() is model.ErrorCode.INSTALL
+    view = controller.panel_state()
+    assert view is not None and view.status is model.TaskStatus.UPDATE_AVAILABLE
+    assert view.failure_reason == "directory_conflict"
+    assert view.failure_location == str(jobs_root)
+    assert controller.update_target == target
+
+    # Permission error on create reports write failure on the update card.
+    jobs_root.unlink()
+
+    def deny_create(*_args: object, **_kwargs: object) -> str:
+        raise PermissionError(errno.EACCES, "permission denied", str(jobs_root / ".lifecycle.lock"))
+
+    with monkeypatch.context() as denied:
+        denied.setattr(controller._jobs, "create", deny_create)
+        assert controller.request_compatible_update() is model.ErrorCode.INSTALL
+        denied_view = controller.panel_state()
+        assert denied_view is not None and denied_view.status is model.TaskStatus.UPDATE_AVAILABLE
+        assert denied_view.failure_reason == "write"
+        assert denied_view.failure_location == str(jobs_root / ".lifecycle.lock")
+
+    # Retrying after the blocker clears creates and starts the update job cleanly.
+    _click_card_button(controller, services, "update_action")
+    assert controller.active_job_id is not None
+    assert controller.update_target is None
+
+
+def test_update_card_launch_failure_adopts_created_job_and_retries_launch_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    class _ToggleLauncher:
+        def __init__(self) -> None:
+            self.fail = True
+            self.launched: list[Path] = []
+
+        def launch(self, argv: tuple[str, ...], *, job_dir: Path, stderr_path: Path) -> _FakeHandle:
+            del argv, stderr_path
+            if self.fail:
+                raise OSError("worker spawn failed")
+            self.launched.append(job_dir)
+            return _FakeHandle(exit_code=None)
+
+    launcher = _ToggleLauncher()
+    controller, services, _target = _prepare_update_card(monkeypatch, tmp_path, launcher)
+
+    assert controller.request_compatible_update() is model.ErrorCode.WORKER
+    created = controller.active_job_id
+    assert created is not None and controller.update_target is None
+    view = controller.panel_state()
+    assert view is not None and view.status is model.TaskStatus.ERROR and view.failure_reason == "worker"
+
+    launcher.fail = False
+    _click_card_button(controller, services, "retry_action")
+    assert controller.active_job_id == created
+    assert launcher.launched == [tmp_path / "jobs" / created]
+    assert controller.prompt_error is None
+
+
+def test_update_card_keeps_offer_when_jobs_root_is_replaced_between_create_and_start(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    controller, services, target = _prepare_update_card(monkeypatch, tmp_path, _RecordingLauncher())
+    jobs_root = tmp_path / "jobs"
+    real_start = controller._jobs.start
+
+    def replace_then_start(job_id: str, *, offline_recovery: bool = False) -> None:
+        shutil.rmtree(jobs_root)
+        jobs_root.write_text("file replaced jobs root", encoding="utf-8")
+        real_start(job_id, offline_recovery=offline_recovery)
+
+    with monkeypatch.context() as replaced:
+        replaced.setattr(controller._jobs, "start", replace_then_start)
+        assert controller.request_compatible_update() is model.ErrorCode.INSTALL
+    assert controller.active_job_id is None
+    assert controller.update_target == target
+    view = controller.panel_state()
+    assert view is not None and view.status is model.TaskStatus.UPDATE_AVAILABLE
+    assert view.failure_reason == "directory_conflict"
+    assert view.failure_location == str(jobs_root)
+
+    jobs_root.unlink()
+    _click_card_button(controller, services, "update_action")
+    assert controller.active_job_id is not None and controller.update_target is None
+
+
+def test_worker_launch_and_stderr_permission_failures_preserve_created_job_stage(tmp_path: Path) -> None:
+    import errno
+
+    class _SwitchableLauncher:
+        def __init__(self) -> None:
+            self.error: Exception | None = None
+            self.launched_job_dirs: list[Path] = []
+
+        def launch(self, argv: tuple[str, ...], *, job_dir: Path, stderr_path: Path) -> _FakeHandle:
+            del argv
+            if self.error is not None:
+                if isinstance(self.error, PermissionError) and self.error.filename == "STDERR":
+                    raise PermissionError(errno.EACCES, "cannot open stderr", str(stderr_path))
+                raise self.error
+            self.launched_job_dirs.append(job_dir)
+            return _FakeHandle(exit_code=None)
+
+    services = _FakeServices()
+    services.online_allowed = False
+    launcher = _SwitchableLauncher()
+    launcher.error = OSError("python executable unavailable")
+    controller = _controller(tmp_path, launcher, services)
+    controller.notify_client_bound()
+
+    zip_path = tmp_path / "local.zip"
+    zip_path.write_bytes(b"zip")
+    assert controller.request_local_install(zip_path) is model.ErrorCode.WORKER
+    created_job_id = controller.active_job_id
+    assert created_job_id is not None
+    view = controller.panel_state()
+    assert view is not None and view.status is model.TaskStatus.ERROR
+    assert view.error_code is model.ErrorCode.WORKER
+    assert view.failure_reason == "worker"
+    assert view.failure_location == str(tmp_path / "jobs" / created_job_id)
+
+    # A stderr permission error on retry is classified as write instead of worker launch.
+    launcher.error = PermissionError(errno.EACCES, "stderr denied", "STDERR")
+    _click_card_button(controller, services, "retry_action")
+    assert controller.active_job_id == created_job_id
+    stderr_view = controller.panel_state()
+    assert stderr_view is not None and stderr_view.error_code is model.ErrorCode.INSTALL
+    assert stderr_view.failure_reason == "write"
+    assert stderr_view.failure_location == str(tmp_path / "jobs" / created_job_id / "worker.stderr.log")
+
+    # Once launch succeeds, Retry reuses the already-created job without recreating a duplicate.
+    launcher.error = None
+    _click_card_button(controller, services, "retry_action")
+    assert controller.active_job_id == created_job_id
+    assert launcher.launched_job_dirs == [tmp_path / "jobs" / created_job_id]
+    assert controller.prompt_error is None
+
+
+def test_existing_paused_job_displays_startup_failures_and_preserves_retry_source(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import errno
+
+    services = _FakeServices()
+    launcher = _RecordingLauncher()
+    controller = _controller(tmp_path, launcher, services)
+    controller.notify_client_bound()
+    old_job = controller._jobs.create(source=model.JobSource.ONLINE, manifest_url="https://example.test/m.json")
+    controller._adopt_job(old_job)
+    paths = model.job_paths_for(tmp_path / "jobs", old_job)
+    model.write_job_state(
+        paths.state_path,
+        model.JobState(
+            sequence=1,
+            status=model.TaskStatus.PAUSED,
+            stage=model.WorkStage.DOWNLOAD,
+            source=model.JobSource.ONLINE,
+            artifact_id="a",
+            artifact_url="https://example.test/x.zip",
+            local_zip_path=None,
+            downloaded_bytes=128,
+            total_bytes=1024,
+            speed_bytes_per_second=0.0,
+            prepared_dir=None,
+            commit_started=False,
+            error_code=None,
+            error_message=None,
+        ),
+        durable=True,
+    )
+
+    # Picking a local ZIP while an existing job is paused reports storage failure on the job card
+    # and retries that exact local ZIP offline rather than restarting the old online job.
+    services.online_allowed = False
+    new_zip = tmp_path / "replacement.zip"
+    new_zip.write_bytes(b"zip")
+
+    def deny_scan() -> object:
+        raise PermissionError(errno.EACCES, "jobs unreadable", str(tmp_path / "jobs" / ".lifecycle.lock"))
+
+    with monkeypatch.context() as denied:
+        denied.setattr(controller._jobs, "scan", deny_scan)
+        assert controller.request_local_install(new_zip) is model.ErrorCode.INSTALL
+        view = controller.panel_state()
+        assert view is not None and view.status is model.TaskStatus.ERROR
+        assert view.failure_reason == "write"
+        assert view.failure_location == str(tmp_path / "jobs" / ".lifecycle.lock")
+        assert controller.active_job_id == old_job
+
+    _click_card_button(controller, services, "retry_action")
+    assert controller.active_job_id is not None and controller.active_job_id != old_job
+    replacement = controller._jobs.read_request(controller.active_job_id)
+    assert replacement.source is model.JobSource.LOCAL
+    assert replacement.local_zip_path == str(new_zip)
+
+
+def test_windows_local_path_and_repair_branch_startup_failures(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import errno
+
+    from nexus_web.runtime.availability.package.metadata import CURRENT_WEB_PROTOCOL
+    from nexus_web.runtime_downloader.controller_contracts import DownloaderError
+
+    win_identity = model.RuntimeCompatibilityIdentity(
+        platform="windows",
+        arch="x64",
+        cef_version="cef-1",
+        chromium_version="chr-1",
+        web_protocol=CURRENT_WEB_PROTOCOL,
+        bridge_abi=1,
+    )
+    services = _FakeServices()
+    launcher = _RecordingLauncher()
+    controller = _controller(tmp_path, launcher, services, identity=win_identity)
+    controller.notify_client_bound()
+
+    # Relative local path fails validation cleanly without pointing open_location at jobs_root.
+    assert controller.request_local_install(Path("relative/runtime.zip")) is model.ErrorCode.INVALID_PACKAGE
+    rel_view = controller.panel_state()
+    assert rel_view is not None and rel_view.failure_reason == "invalid_package"
+    assert rel_view.failure_location is None
+
+    # Windows repair job with confirm_start=True reports abandon_job transaction conflict and keeps retry stage.
+    win_zip = tmp_path / "windows-runtime.zip"
+    win_zip.write_bytes(b"zip")
+    assert controller.request_local_install(win_zip) is None
+    job_id = controller.active_job_id
+    assert job_id is not None and controller._jobs.read_request(job_id).confirm_start is True
+    launcher.handle.exit_code = 1
+    paths = model.job_paths_for(tmp_path / "jobs", job_id)
+    model.write_job_state(
+        paths.state_path,
+        model.JobState(
+            sequence=1,
+            status=model.TaskStatus.ERROR,
+            stage=model.WorkStage.INSTALL,
+            source=model.JobSource.LOCAL,
+            artifact_id=None,
+            artifact_url=None,
+            local_zip_path=str(win_zip),
+            downloaded_bytes=0,
+            total_bytes=None,
+            speed_bytes_per_second=0.0,
+            prepared_dir=None,
+            commit_started=False,
+            error_code=model.ErrorCode.INSTALL,
+            error_message="install failed",
+        ),
+        durable=True,
+    )
+
+    abandon_calls = 0
+
+    def fail_abandon(_job_id: str) -> None:
+        nonlocal abandon_calls
+        abandon_calls += 1
+        raise DownloaderError("rollback still needs recovery", reason="transaction_conflict")
+
+    with monkeypatch.context() as blocked:
+        blocked.setattr(controller._install_orchestrator, "abandon_job", fail_abandon)
+        _click_card_button(controller, services, "retry_action")
+        view = controller.panel_state()
+        assert view is not None and view.status is model.TaskStatus.ERROR
+        assert view.failure_reason == "transaction_conflict"
+        assert abandon_calls == 1
+
+    # Retrying after the conflict clears still runs abandon_job before relaunching the worker.
+    real_abandon = controller._install_orchestrator.abandon_job
+
+    def record_abandon(target_job_id: str) -> None:
+        nonlocal abandon_calls
+        abandon_calls += 1
+        real_abandon(target_job_id)
+
+    monkeypatch.setattr(controller._install_orchestrator, "abandon_job", record_abandon)
+    launcher.handle = _FakeHandle(exit_code=None)
+    _click_card_button(controller, services, "retry_action")
+    assert abandon_calls == 2
+    assert controller.prompt_error is None
+
+    # Windows legacy file-only CLI repair (confirm_start=False) fails cleanly if request rewrite is denied.
+    cli_controller = _controller(tmp_path / "cli_win", _RecordingLauncher(), services, identity=win_identity)
+    cli_controller.notify_client_bound()
+    legacy_job = cli_controller._jobs.create(source=model.JobSource.LOCAL, local_zip_path=win_zip, confirm_start=False)
+    cli_controller._adopt_job(legacy_job)
+
+    def deny_write(_path: Path, _request: object) -> None:
+        raise PermissionError(errno.EACCES, "request.json read-only", str(_path))
+
+    monkeypatch.setattr("nexus_web.runtime_downloader.job_manager.write_job_request", deny_write)
+    assert cli_controller._resume_active_job() is True
+    cli_view = cli_controller.panel_state()
+    assert cli_view is not None and cli_view.status is model.TaskStatus.ERROR
+    assert cli_view.failure_reason == "write"
+    assert cli_view.failure_location == str(tmp_path / "cli_win" / "jobs" / legacy_job / "request.json")
+
+
+def test_mid_job_replaced_jobs_root_falls_back_to_prompt_and_preserves_local_zip(tmp_path: Path) -> None:
+    services = _FakeServices()
+    services.online_allowed = False
+    launcher = _RecordingLauncher()
+    controller = _controller(tmp_path, launcher, services)
+    controller.notify_client_bound()
+    local_zip = tmp_path / "keep-local.zip"
+    local_zip.write_bytes(b"zip")
+    assert controller.request_local_install(local_zip) is None
+    old_job = controller.active_job_id
+    assert old_job is not None
+    launcher.handle.exit_code = 0
+
+    # Replace jobs directory with a regular file while the job is active.
+    jobs_root = tmp_path / "jobs"
+    shutil.rmtree(jobs_root)
+    jobs_root.write_text("file replaced jobs dir", encoding="utf-8")
+
+    assert controller._resume_active_job() is True
+    assert controller.active_job_id is None
+    view = controller.panel_state()
+    assert view is not None and view.status is model.TaskStatus.PROMPT
+    assert view.failure_reason == "directory_conflict"
+    assert view.failure_location == str(jobs_root)
+
+    jobs_root.unlink()
+    _click_card_button(controller, services, "retry_action")
+    assert controller.active_job_id is not None
+    req = controller._jobs.read_request(controller.active_job_id)
+    assert req.source is model.JobSource.LOCAL and req.local_zip_path == str(local_zip)
