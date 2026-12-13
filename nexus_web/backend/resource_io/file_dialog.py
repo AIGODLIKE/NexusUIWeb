@@ -11,9 +11,10 @@ Blender window; that path has not been exercised outside source review.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from ...contracts.errors import RECOVERABLE_EXCEPTIONS, ignore_exception
 from ...identity.runtime import PYTHON_PACKAGE
@@ -36,7 +37,7 @@ class _DialogRegistrationParts:
 
 @dataclass(frozen=True, slots=True)
 class _DialogKindSpec:
-    """Static shape for one of the three dialog operators.
+    """Static shape for one of the four dialog operators.
 
     No "kind" tag travels in the result payload: ``host/resource_io/operations.py``'s
     ``OperationKind`` already distinguishes ``pick_files`` / ``import_directory`` /
@@ -50,6 +51,8 @@ class _DialogKindSpec:
     affect generic redo-panel UI generation, not the dedicated file-browser
     widgets that read these property names by convention. ``files`` keeps the
     HIDDEN/SKIP_SAVE pair every multi-file Blender import operator uses.
+    ``include_check_existing`` is separated from ``include_filepath`` so the
+    single-file open dialog never triggers save-style overwrite checks.
     """
 
     operator_name: str
@@ -59,9 +62,23 @@ class _DialogKindSpec:
     include_directory: bool
     include_files: bool
     include_filepath: bool
+    include_check_existing: bool
     include_filter_glob: bool
+    reject_directory_filepath: bool = False
 
 
+_PICK_FILE_SPEC = _DialogKindSpec(
+    operator_name="resource_pick_file",
+    idname=f"{PYTHON_PACKAGE}.resource_pick_file",
+    class_name="NEXUS_WEB_OT_resource_pick_file",
+    label="Nexus Web Pick File",
+    include_directory=False,
+    include_files=False,
+    include_filepath=True,
+    include_check_existing=False,
+    include_filter_glob=True,
+    reject_directory_filepath=True,
+)
 _PICK_FILES_SPEC = _DialogKindSpec(
     operator_name="resource_pick_files",
     idname=f"{PYTHON_PACKAGE}.resource_pick_files",
@@ -70,6 +87,7 @@ _PICK_FILES_SPEC = _DialogKindSpec(
     include_directory=True,
     include_files=True,
     include_filepath=False,
+    include_check_existing=False,
     include_filter_glob=True,
 )
 _PICK_DIRECTORY_SPEC = _DialogKindSpec(
@@ -80,6 +98,7 @@ _PICK_DIRECTORY_SPEC = _DialogKindSpec(
     include_directory=True,
     include_files=False,
     include_filepath=False,
+    include_check_existing=False,
     include_filter_glob=False,
 )
 _SAVE_FILE_SPEC = _DialogKindSpec(
@@ -90,9 +109,15 @@ _SAVE_FILE_SPEC = _DialogKindSpec(
     include_directory=False,
     include_files=False,
     include_filepath=True,
+    include_check_existing=True,
     include_filter_glob=True,
 )
-_DIALOG_SPECS: tuple[_DialogKindSpec, ...] = (_PICK_FILES_SPEC, _PICK_DIRECTORY_SPEC, _SAVE_FILE_SPEC)
+_DIALOG_SPECS: tuple[_DialogKindSpec, ...] = (
+    _PICK_FILE_SPEC,
+    _PICK_FILES_SPEC,
+    _PICK_DIRECTORY_SPEC,
+    _SAVE_FILE_SPEC,
+)
 
 DialogCompletion = Callable[[tuple[str, ...] | None], None]
 _installed_dialog_classes: tuple[type[object], ...] | None = None
@@ -200,8 +225,9 @@ def _make_dialog_operator_class(parts: _DialogRegistrationParts, spec: _DialogKi
     }
     if spec.include_directory:
         annotations["directory"] = parts.string_property(subtype="DIR_PATH")
-    if spec.include_filepath:
+    if spec.include_check_existing:
         annotations["check_existing"] = parts.bool_property(default=True, options={"HIDDEN", "SKIP_SAVE"})
+    if spec.include_filepath:
         annotations["filepath"] = parts.string_property(subtype="FILE_PATH")
     if spec.include_files:
         annotations["files"] = parts.collection_property(
@@ -313,8 +339,53 @@ def _operator_selected_paths(operator: object, *, spec: _DialogKindSpec) -> tupl
         return (directory,) if directory else ()
     if spec.include_filepath:
         filepath = str(getattr(operator, "filepath", "") or "")
-        return (filepath,) if filepath else ()
+        if not filepath:
+            return ()
+        if spec.reject_directory_filepath and not _is_selected_file_path(filepath):
+            return ()
+        return (filepath,)
     return ()
+
+
+def _is_windows_drive_path(path: str) -> bool:
+    return len(path) >= 2 and path[0].isascii() and path[0].isalpha() and path[1] == ":"
+
+
+def _initial_single_file_path(initial_directory: str | None) -> str:
+    """Format an initial directory for a single-file ``filepath`` browser."""
+
+    if not initial_directory:
+        return ""
+    candidate = (
+        str(Path(initial_directory).parent)
+        if "\x00" not in initial_directory and os.path.isfile(initial_directory)
+        else initial_directory
+    )
+    if candidate.endswith(("/", "\\")):
+        return candidate
+    if "\\" in candidate:
+        return f"{candidate}\\"
+    if "/" in candidate:
+        return f"{candidate}/"
+    if _is_windows_drive_path(candidate):
+        return f"{candidate}\\"
+    return f"{candidate}{os.sep}"
+
+
+def _is_selected_file_path(filepath: str) -> bool:
+    """Return True when a single-file open dialog returned a file, not a directory."""
+
+    if not filepath or filepath.endswith(("/", "\\")):
+        return False
+    if len(filepath) == 2 and _is_windows_drive_path(filepath):
+        return False
+    if _is_windows_drive_path(filepath) or "\\" in filepath:
+        name = PureWindowsPath(filepath).name
+    else:
+        name = PurePosixPath(filepath).name
+    if not name or name in {".", ".."}:
+        return False
+    return not os.path.isdir(filepath)
 
 
 def _collection_item_names(raw_files: Iterable[object] | None) -> tuple[str, ...]:
@@ -351,17 +422,26 @@ def invoke_pick_files(
     on_complete: DialogCompletion,
     filter_glob: str = "",
     initial_directory: str | None = None,
+    multiple: bool = True,
 ) -> bool:
-    """Open the multi-file picker; its callback records the result for delivery.
+    """Open the multi-file or single-file picker; its callback records the result.
 
     Requires a live Blender window; not exercised outside source review.
     """
 
+    if multiple:
+        return _invoke_dialog_operator(
+            _PICK_FILES_SPEC.operator_name,
+            operation_id=operation_id,
+            on_complete=on_complete,
+            directory=initial_directory or "",
+            filter_glob=filter_glob,
+        )
     return _invoke_dialog_operator(
-        _PICK_FILES_SPEC.operator_name,
+        _PICK_FILE_SPEC.operator_name,
         operation_id=operation_id,
         on_complete=on_complete,
-        directory=initial_directory or "",
+        filepath=_initial_single_file_path(initial_directory),
         filter_glob=filter_glob,
     )
 

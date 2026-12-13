@@ -83,6 +83,18 @@ def test_collection_item_names_handles_none() -> None:
 # ---------------------------------------------------------------------------
 
 
+def test_make_dialog_operator_class_pick_file_shape() -> None:
+    operator_class = dialog_module._make_dialog_operator_class(_fake_parts(), dialog_module._PICK_FILE_SPEC)
+
+    assert operator_class.bl_idname == "nexus_web.resource_pick_file"  # type: ignore[attr-defined]
+    assert operator_class.bl_options == {"INTERNAL"}  # type: ignore[attr-defined]
+    assert operator_class.__annotations__ == {
+        "operation_id": ("string", {"options": {"HIDDEN", "SKIP_SAVE"}}),
+        "filepath": ("string", {"subtype": "FILE_PATH"}),
+        "filter_glob": ("string", {"options": {"HIDDEN"}}),
+    }
+
+
 def test_make_dialog_operator_class_pick_files_shape() -> None:
     operator_class = dialog_module._make_dialog_operator_class(_fake_parts(), dialog_module._PICK_FILES_SPEC)
 
@@ -121,6 +133,67 @@ def test_make_dialog_operator_class_save_file_shape() -> None:
 # ---------------------------------------------------------------------------
 # _operator_selected_paths per dialog kind.
 # ---------------------------------------------------------------------------
+
+
+def test_operator_selected_paths_pick_file_returns_only_files(tmp_path: Path) -> None:
+    sample_file = tmp_path / "sample.png"
+    sample_file.write_bytes(b"png")
+
+    assert dialog_module._operator_selected_paths(
+        SimpleNamespace(filepath=str(sample_file)), spec=dialog_module._PICK_FILE_SPEC
+    ) == (str(sample_file),)
+    assert dialog_module._operator_selected_paths(
+        SimpleNamespace(filepath=r"C:\pics\sample.png"), spec=dialog_module._PICK_FILE_SPEC
+    ) == (r"C:\pics\sample.png",)
+    assert dialog_module._operator_selected_paths(
+        SimpleNamespace(filepath="C:/pics/sample.png"), spec=dialog_module._PICK_FILE_SPEC
+    ) == ("C:/pics/sample.png",)
+    assert dialog_module._operator_selected_paths(
+        SimpleNamespace(filepath=r"\\server\share\sample.png"), spec=dialog_module._PICK_FILE_SPEC
+    ) == (r"\\server\share\sample.png",)
+
+    for non_file in (
+        "",
+        "/",
+        "\\",
+        "/tmp/pics/",
+        r"C:\pics\\",
+        r"C:\pics" + "\\",
+        "C:\\",
+        "C:/",
+        "C:",
+        r"\\server\share",
+        ".",
+        "..",
+        "/tmp/pics/..",
+        str(tmp_path),
+    ):
+        assert (
+            dialog_module._operator_selected_paths(
+                SimpleNamespace(filepath=non_file), spec=dialog_module._PICK_FILE_SPEC
+            )
+            == ()
+        ), f"expected empty selection for non-file path {non_file!r}"
+
+
+def test_initial_single_file_path_handles_posix_and_windows_directories(tmp_path: Path) -> None:
+    sample_file = tmp_path / "nested.txt"
+    sample_file.write_text("hi", encoding="utf-8")
+
+    assert dialog_module._initial_single_file_path(None) == ""
+    assert dialog_module._initial_single_file_path("") == ""
+    assert dialog_module._initial_single_file_path("/") == "/"
+    assert dialog_module._initial_single_file_path("/tmp/pics") == "/tmp/pics/"
+    assert dialog_module._initial_single_file_path("/tmp/pics/") == "/tmp/pics/"
+    assert dialog_module._initial_single_file_path("C:") == "C:\\"
+    assert dialog_module._initial_single_file_path("C:\\") == "C:\\"
+    assert dialog_module._initial_single_file_path("C:/") == "C:/"
+    assert dialog_module._initial_single_file_path(r"C:\pics") == "C:\\pics\\"
+    assert dialog_module._initial_single_file_path("C:\\pics\\") == "C:\\pics\\"
+    assert dialog_module._initial_single_file_path("C:/pics") == "C:/pics/"
+    assert dialog_module._initial_single_file_path(r"\\server\share") == "\\\\server\\share\\"
+    assert dialog_module._initial_single_file_path(str(sample_file)) == f"{tmp_path}/"
+    assert dialog_module._initial_single_file_path("/tmp/bad\x00path") == "/tmp/bad\x00path/"
 
 
 def test_operator_selected_paths_pick_files_combines_directory_and_files() -> None:
@@ -346,18 +419,21 @@ class _FakeDialogOps:
         self.calls: list[dict[str, object]] = []
         self._result = result if result is not None else {"RUNNING_MODAL"}
 
-    def _record(self, execution_context: str, **kwargs: object) -> set[str]:
-        self.calls.append({"execution_context": execution_context, **kwargs})
+    def _record(self, operator_name: str, execution_context: str, **kwargs: object) -> set[str]:
+        self.calls.append({"operator": operator_name, "execution_context": execution_context, **kwargs})
         return self._result
 
+    def resource_pick_file(self, execution_context: str, **kwargs: object) -> set[str]:
+        return self._record("resource_pick_file", execution_context, **kwargs)
+
     def resource_pick_files(self, execution_context: str, **kwargs: object) -> set[str]:
-        return self._record(execution_context, **kwargs)
+        return self._record("resource_pick_files", execution_context, **kwargs)
 
     def resource_pick_directory(self, execution_context: str, **kwargs: object) -> set[str]:
-        return self._record(execution_context, **kwargs)
+        return self._record("resource_pick_directory", execution_context, **kwargs)
 
     def resource_save_file(self, execution_context: str, **kwargs: object) -> set[str]:
-        return self._record(execution_context, **kwargs)
+        return self._record("resource_save_file", execution_context, **kwargs)
 
 
 def _fake_bpy_module(ops: _FakeDialogOps, *, has_window: bool = True) -> ModuleType:
@@ -387,6 +463,7 @@ def test_invoke_pick_files_calls_operator_with_expected_kwargs(monkeypatch: pyte
     )
     assert ops.calls == [
         {
+            "operator": "resource_pick_files",
             "execution_context": "INVOKE_DEFAULT",
             "operation_id": "op-1",
             "directory": "/tmp/pics",
@@ -395,12 +472,78 @@ def test_invoke_pick_files_calls_operator_with_expected_kwargs(monkeypatch: pyte
     ]
 
 
+def test_invoke_pick_files_single_select_uses_pick_file_operator(monkeypatch: pytest.MonkeyPatch) -> None:
+    ops = _FakeDialogOps()
+    monkeypatch.setattr(dialog_module, "require_bpy_module", lambda: _fake_bpy_module(ops))
+
+    assert (
+        dialog_module.invoke_pick_files(
+            operation_id="op-single-1",
+            on_complete=_ignore_completion,
+            filter_glob="*.excalidraw",
+            initial_directory="/tmp/boards",
+            multiple=False,
+        )
+        is True
+    )
+    assert (
+        dialog_module.invoke_pick_files(
+            operation_id="op-single-win",
+            on_complete=_ignore_completion,
+            filter_glob="*.hdr",
+            initial_directory=r"C:\textures",
+            multiple=False,
+        )
+        is True
+    )
+    assert (
+        dialog_module.invoke_pick_files(
+            operation_id="op-single-empty-dir",
+            on_complete=_ignore_completion,
+            filter_glob="*",
+            initial_directory=None,
+            multiple=False,
+        )
+        is True
+    )
+    assert ops.calls == [
+        {
+            "operator": "resource_pick_file",
+            "execution_context": "INVOKE_DEFAULT",
+            "operation_id": "op-single-1",
+            "filepath": "/tmp/boards/",
+            "filter_glob": "*.excalidraw",
+        },
+        {
+            "operator": "resource_pick_file",
+            "execution_context": "INVOKE_DEFAULT",
+            "operation_id": "op-single-win",
+            "filepath": "C:\\textures\\",
+            "filter_glob": "*.hdr",
+        },
+        {
+            "operator": "resource_pick_file",
+            "execution_context": "INVOKE_DEFAULT",
+            "operation_id": "op-single-empty-dir",
+            "filepath": "",
+            "filter_glob": "*",
+        },
+    ]
+
+
 def test_invoke_pick_directory_calls_operator_with_expected_kwargs(monkeypatch: pytest.MonkeyPatch) -> None:
     ops = _FakeDialogOps()
     monkeypatch.setattr(dialog_module, "require_bpy_module", lambda: _fake_bpy_module(ops))
 
     assert dialog_module.invoke_pick_directory(operation_id="op-2", on_complete=_ignore_completion) is True
-    assert ops.calls == [{"execution_context": "INVOKE_DEFAULT", "operation_id": "op-2", "directory": ""}]
+    assert ops.calls == [
+        {
+            "operator": "resource_pick_directory",
+            "execution_context": "INVOKE_DEFAULT",
+            "operation_id": "op-2",
+            "directory": "",
+        }
+    ]
 
 
 def test_invoke_save_file_calls_operator_with_expected_kwargs(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -418,6 +561,7 @@ def test_invoke_save_file_calls_operator_with_expected_kwargs(monkeypatch: pytes
     )
     assert ops.calls == [
         {
+            "operator": "resource_save_file",
             "execution_context": "INVOKE_DEFAULT",
             "operation_id": "op-3",
             "filepath": "/tmp/out.json",
@@ -509,7 +653,7 @@ def _fake_registration_bpy_module() -> ModuleType:
     return module
 
 
-def test_install_resource_file_dialog_registers_three_classes_and_is_idempotent(
+def test_install_resource_file_dialog_registers_four_classes_and_is_idempotent(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     registered: list[type[object]] = []
@@ -523,8 +667,9 @@ def test_install_resource_file_dialog_registers_three_classes_and_is_idempotent(
     monkeypatch.setattr(backend_environment, "load_bpy_module", lambda: module)
 
     assert dialog_module.install_resource_file_dialog() is True
-    assert len(registered) == 3
+    assert len(registered) == 4
     assert {getattr(cls, "bl_idname", None) for cls in registered} == {
+        "nexus_web.resource_pick_file",
         "nexus_web.resource_pick_files",
         "nexus_web.resource_pick_directory",
         "nexus_web.resource_save_file",
@@ -532,7 +677,7 @@ def test_install_resource_file_dialog_registers_three_classes_and_is_idempotent(
 
     # Calling install again while already installed is a no-op.
     assert dialog_module.install_resource_file_dialog() is True
-    assert len(registered) == 3
+    assert len(registered) == 4
 
 
 def test_install_resource_file_dialog_returns_false_without_bpy(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -21,6 +21,15 @@ def test_generated_websdk_files_are_current_and_standalone() -> None:
         f"var MAX_COMMIT_ITEMS = {WEBUI_RESOURCE_COMMIT_MAX_ITEMS};"
         in generated_websdk_sources()["nexus-resource-io.js"]
     )
+    mime_globs = websdk._mime_filter_globs()
+    assert mime_globs["application/vnd.excalidraw+json"] == ["*.excalidraw"]
+    assert mime_globs["image/vnd.radiance"] == ["*.hdr"]
+    assert mime_globs["image/hdr"] == ["*.hdr"]
+    assert mime_globs["image/x-radiance"] == ["*.hdr"]
+    assert mime_globs["text/markdown"] == ["*.md"]
+    assert mime_globs["image/*"] == ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp"]
+    assert mime_globs["text/plain"] == ["*.txt", "*.text"]
+    assert mime_globs["application/octet-stream"] == "*"
 
 
 def test_websdk_generator_writes_then_accepts_current_outputs(

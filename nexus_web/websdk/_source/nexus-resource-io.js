@@ -428,7 +428,10 @@
     function runPick(kind, pickOptions, targeted) {
       var directory = kind === 'directory';
       var params = selectionOptions(pickOptions);
-      if (!directory) { params.filterGlob = globFromAccept(pickOptions && pickOptions.accept, kind === 'files' ? '' : 'image/*'); }
+      if (!directory) {
+        params.filterGlob = globFromAccept(pickOptions && pickOptions.accept, kind === 'files' ? '' : 'image/*');
+        if (pickOptions && pickOptions.multiple !== undefined) { params.multiple = pickOptions.multiple; }
+      }
       return callOperation(resourceOps, directory ? 'importDirectory' : 'pickFiles', [params]).then(function (result) {
         if (result && result.cancelled) { return null; }
         return deliverFromRaw(result, directory ? 'import_directory' : 'pick_files', {

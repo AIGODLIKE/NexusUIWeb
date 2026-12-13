@@ -101,6 +101,7 @@ class WebUIResourceIORequest:
     method: str
     filter_glob: str = ""
     initial_path: str | None = None
+    multiple: bool = True
     suggested_name: str | None = None
     operation_id: str | None = None
     commit_items: tuple[WebUISaveCommitItem, ...] = ()
@@ -141,6 +142,7 @@ def _base_request(
     *,
     filter_glob: str = "",
     initial_path: str | None = None,
+    multiple: bool = True,
     suggested_name: str | None = None,
     operation_id: str | None = None,
     commit_items: tuple[WebUISaveCommitItem, ...] = (),
@@ -153,6 +155,7 @@ def _base_request(
         method=request.method,
         filter_glob=filter_glob,
         initial_path=initial_path,
+        multiple=multiple,
         suggested_name=suggested_name,
         operation_id=operation_id,
         commit_items=commit_items,
@@ -165,6 +168,7 @@ def _pick_files_request(request: WebUIResourceIOEnvelope, value: dict[str, JSONV
         request,
         filter_glob=_optional_string(value, "filterGlob") or "",
         initial_path=_optional_string(value, "initialPath"),
+        multiple=_optional_bool(value, "multiple", default=True),
     )
 
 
@@ -195,6 +199,15 @@ def _optional_string(value: dict[str, JSONValue], key: str) -> str | None:
         raise WebUIProtocolError(
             WebUIErrorCode.INVALID_PARAMS, f"WebUI request field {key!r} must be a non-empty string."
         )
+    return candidate
+
+
+def _optional_bool(value: dict[str, JSONValue], key: str, *, default: bool) -> bool:
+    if key not in value:
+        return default
+    candidate = value[key]
+    if not isinstance(candidate, bool):
+        raise WebUIProtocolError(WebUIErrorCode.INVALID_PARAMS, f"WebUI request field {key!r} must be a boolean.")
     return candidate
 
 

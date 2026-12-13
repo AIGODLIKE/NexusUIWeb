@@ -85,34 +85,32 @@
     return ops;
   }
 
-  var DEFAULT_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp'];
+  var MIME_FILTER_GLOBS = {"*":"*","*/*":"*","*.*":"*",".*":"*","application/octet-stream":"*","image/*":["*.png","*.jpg","*.jpeg","*.gif","*.webp"],"text/plain":["*.txt","*.text"],"image/png":["*.png"],"image/jpeg":["*.jpg","*.jpeg"],"image/webp":["*.webp"],"image/gif":["*.gif"],"image/svg+xml":["*.svg"],"application/json":["*.json"],"text/csv":["*.csv"],"text/markdown":["*.md"],"text/css":["*.css"],"image/vnd.radiance":["*.hdr"],"application/vnd.excalidraw+json":["*.excalidraw"],"image/hdr":["*.hdr"],"image/jpg":["*.jpg","*.jpeg"],"image/x-radiance":["*.hdr"]};
 
-  // Narrows the native file dialog filter only -- see the module docstring:
-  // this is a display hint, never a security boundary (the window's declared
-  // resource_io.imports.accept is what the host actually enforces).
+  function globsForAcceptToken(token) {
+    if (Object.prototype.hasOwnProperty.call(MIME_FILTER_GLOBS, token)) { return MIME_FILTER_GLOBS[token]; }
+    if (token.charAt(0) === '.') { return token.length > 1 ? ['*' + token] : []; }
+    var slash = token.indexOf('/');
+    if (slash >= 0) {
+      var subtype = token.slice(slash + 1);
+      return slash > 0 && /^[a-z0-9][a-z0-9-]*$/.test(subtype) && subtype.indexOf('x-') !== 0 ? ['*.' + subtype] : '*';
+    }
+    var ext = token.replace(/^\*+\.?/, '');
+    return ext ? ['*.' + ext] : (/^\*+$/.test(token) ? '*' : []);
+  }
+
+  // Display hint for the native file dialog only; host resource_io.imports.accept enforces policy.
   function globFromAccept(accept, fallback) {
     if (!accept) { return fallback ? globFromAccept(fallback) : '*'; }
     var list = (Array.isArray(accept) ? accept : String(accept).split(/[,;]+/))
       .map(function (token) { return String(token || '').trim().toLowerCase(); }).filter(Boolean);
     if (!list.length) { return fallback ? globFromAccept(fallback) : '*'; }
     var parts = [];
-    list.forEach(function (trimmed) {
-      if (trimmed === '*' || trimmed === '*/*') { parts.push('*'); return; }
-      if (trimmed === 'image/jpeg') { parts.push('*.jpg', '*.jpeg'); return; }
-      if (trimmed === 'text/plain') { parts.push('*.txt', '*.text'); return; }
-      if (trimmed === 'image/*') {
-        DEFAULT_IMAGE_EXTENSIONS.forEach(function (ext) { parts.push('*' + ext); });
-        return;
-      }
-      if (trimmed.charAt(0) === '.') { parts.push('*' + trimmed); return; }
-      var slash = trimmed.indexOf('/');
-      if (slash > 0) {
-        var suffix = trimmed.slice(slash + 1).replace('+xml', '');
-        if (suffix && suffix !== '*') { parts.push('*.' + suffix); }
-        return;
-      }
-      parts.push('*.' + trimmed.replace(/^\*?\.?/, ''));
-    });
+    for (var i = 0; i < list.length; i += 1) {
+      var matched = globsForAcceptToken(list[i]);
+      if (matched === '*') { return '*'; }
+      matched.forEach(function (glob) { if (parts.indexOf(glob) < 0) { parts.push(glob); } });
+    }
     return parts.join(';') || '*';
   }
 
@@ -503,7 +501,11 @@
     var pick = ++nextPick;
     var result;
     try {
-      result = unwrapOperation(await resourceOps.pickFiles({ filterGlob: globFromAccept(accept), initialPath: null }));
+      result = unwrapOperation(await resourceOps.pickFiles({
+        filterGlob: globFromAccept(accept),
+        initialPath: null,
+        multiple: multiple
+      }));
     } catch (error) { recordDiagnostic('file_input_pick_failed', error); }
     var files = result && !result.cancelled && Array.isArray(result.files) ? result.files : [];
     var superseded = latestSelection.get(input) > pick;

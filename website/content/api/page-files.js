@@ -135,7 +135,9 @@ const SITE_API_PAGE_FILES = {
         <h2 id="io">高层选择、导入与保存</h2>
         ${definition("NexusResourceIO")}${definition(
           "NexusPickOptions",
-        )}${definition("NexusImportEventMeta")}${definition("NexusSaveOptions")}${definition(
+        )}${definition("NexusPickFilesOptions")}${definition(
+          "NexusImportEventMeta",
+        )}${definition("NexusSaveOptions")}${definition(
           "NexusSaveFilesItem",
         )}${definition("NexusSaveResult")}
         <div
@@ -164,7 +166,9 @@ const SITE_API_PAGE_FILES = {
               <tr>
                 <td>pickFiles / pickImages / importDirectory</td>
                 <td>
-                  返回分类后的导入事件；原生选择取消返回 null。pickSaveDirectory
+                  返回分类后的导入事件；原生选择取消返回 null。pickFiles 与
+                  pickImages 支持可选布尔 multiple（默认 true 多选，false
+                  打开单文件选择框；目录与保存选择不支持）。pickSaveDirectory
                   的取消结果则为 {cancelled:true}。
                 </td>
               </tr>
@@ -251,7 +255,9 @@ const SITE_API_PAGE_FILES = {
               <tr>
                 <td>pickFiles / importDirectory</td>
                 <td>
-                  返回 operationId 与 result；result 为原始导入事件或取消结果。
+                  返回 operationId 与 result；result
+                  为原始导入事件或取消结果。pickFiles 支持可选布尔
+                  multiple（默认 true，false 打开单文件选择框）。
                 </td>
               </tr>
               <tr>

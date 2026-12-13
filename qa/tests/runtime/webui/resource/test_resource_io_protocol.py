@@ -55,22 +55,35 @@ def test_parse_resource_io_request_rejects_a_non_resource_io_method() -> None:
         parse_resource_io_request({}, request)
 
 
-def test_pick_files_parses_filter_glob_and_initial_path() -> None:
+def test_pick_files_parses_filter_glob_initial_path_and_multiple() -> None:
     request = _request("resource.pickFiles")
 
-    parsed = parse_resource_io_request({"filterGlob": "*.png", "initialPath": "/tmp"}, request)
+    parsed = parse_resource_io_request({"filterGlob": "*.png", "initialPath": "/tmp", "multiple": False}, request)
 
     assert parsed.filter_glob == "*.png"
     assert parsed.initial_path == "/tmp"
+    assert parsed.multiple is False
+
+    parsed_multi = parse_resource_io_request({"multiple": True}, request)
+    assert parsed_multi.multiple is True
 
 
-def test_pick_files_defaults_are_empty_string_and_none() -> None:
+def test_pick_files_defaults_are_empty_string_none_and_multiple_true() -> None:
     request = _request("resource.pickFiles")
 
     parsed = parse_resource_io_request({}, request)
 
     assert parsed.filter_glob == ""
     assert parsed.initial_path is None
+    assert parsed.multiple is True
+
+
+@pytest.mark.parametrize("bad_multiple", ["false", "true", 0, 1, None, [], {}])
+def test_pick_files_rejects_non_boolean_multiple(bad_multiple: JSONValue) -> None:
+    request = _request("resource.pickFiles")
+
+    with pytest.raises(WebUIProtocolError):
+        parse_resource_io_request({"multiple": bad_multiple}, request)
 
 
 def test_import_directory_parses_initial_path() -> None:

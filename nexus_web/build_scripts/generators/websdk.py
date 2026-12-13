@@ -18,12 +18,20 @@ _ensure_repo_root_on_path = cast(Callable[[], Path], _repo_root_module.ensure_re
 _WEB_ROOT = cast(Path, _repo_root_module.WEB_ROOT)
 _ensure_repo_root_on_path()
 
+from nexus_web.host.resource_io.export import _EXPORT_EXTENSIONS_BY_MIME  # noqa: E402
+from nexus_web.host.resource_io.mime import (  # noqa: E402
+    DEFAULT_BYTES_MIME,
+    IMAGE_MIME_BY_SUFFIX,
+    SVG_MIME,
+    TEXT_MIME_BY_SUFFIX,
+)
 from nexus_web.runtime.web_limits import WEBUI_RESOURCE_COMMIT_MAX_ITEMS  # noqa: E402
 from nexus_web.runtime.webui.protocol_base import (  # noqa: E402
     WEBUI_MAX_JSON_BYTES,
     WEBUI_MAX_JSON_DEPTH,
     WEBUI_MAX_JSON_ITEMS,
 )
+from nexus_web.runtime.webui.resource.image_file import _IMAGE_MIME_ALIASES  # noqa: E402
 from nexus_web.runtime.webui.resource.io_protocol import (  # noqa: E402
     _MAX_IMPORT_RECORDS,
     _MAX_ITEM_IDS_PER_RECORD,
@@ -39,8 +47,14 @@ _TAKEOVER_CLICK_MARKER: Final = "  /* @include takeover-click-core */"
 _ADAPTER_UMD_MARKER: Final = "/* @include adapter-umd */"
 _ADAPTER_BRIDGE_MARKER: Final = "    /* @include adapter-resolve-bridge */"
 _FILE_FILTER_MARKER: Final = "  /* @include file-filter */"
+_MIME_FILTER_GLOBS_TOKEN: Final = "__NEXUS_MIME_FILTER_GLOBS__"
 _RESOURCE_IO_FILENAME: Final = "nexus-resource-io.js"
 _RESOURCE_IO_LIMIT_TOKEN: Final = "__NEXUS_WEBUI_RESOURCE_COMMIT_MAX_ITEMS__"
+_PRESERVED_FILTER_GLOBS: Final[dict[str, tuple[str, ...]]] = {
+    "image/*": ("*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp"),
+    "text/plain": ("*.txt", "*.text"),
+}
+_FULL_MATCH_ACCEPT_TOKENS: Final[tuple[str, ...]] = ("*", "*/*", "*.*", ".*", DEFAULT_BYTES_MIME)
 
 
 class _TakeoverSpec(NamedTuple):
@@ -109,6 +123,47 @@ def _takeover_bridge_core(spec: _TakeoverSpec) -> str:
     return _require_fully_rendered(source, path=path)
 
 
+def _mime_filter_globs() -> dict[str, list[str] | str]:
+    globs: dict[str, list[str] | str] = dict.fromkeys(_FULL_MATCH_ACCEPT_TOKENS, "*")
+    for mime, patterns in _PRESERVED_FILTER_GLOBS.items():
+        globs[mime] = list(patterns)
+
+    def add(mime: str, suffix: str) -> None:
+        if mime in _PRESERVED_FILTER_GLOBS or mime in _FULL_MATCH_ACCEPT_TOKENS:
+            return
+        pattern = f"*{suffix.lower()}"
+        entries = globs.setdefault(mime, [])
+        if isinstance(entries, list) and pattern not in entries:
+            entries.append(pattern)
+
+    for mime, suffixes in _EXPORT_EXTENSIONS_BY_MIME.items():
+        for suffix in suffixes:
+            add(mime, suffix)
+    add(SVG_MIME, ".svg")
+    add("text/css", ".css")
+    for suffix, mime in IMAGE_MIME_BY_SUFFIX.items():
+        add(mime, suffix)
+    for suffix, mime in TEXT_MIME_BY_SUFFIX.items():
+        add(mime, suffix)
+    for alias, canonical in _IMAGE_MIME_ALIASES.items():
+        target = globs.get(canonical)
+        if isinstance(target, list):
+            globs[alias] = list(target)
+    return globs
+
+
+def _file_filter_core() -> str:
+    path = _FRAGMENT_ROOT / "file-filter.js"
+    source = _read_source(path)
+    source = _replace_once(
+        source,
+        _MIME_FILTER_GLOBS_TOKEN,
+        json.dumps(_mime_filter_globs(), separators=(",", ":")),
+        path=path,
+    )
+    return _require_fully_rendered(source, path=path)
+
+
 def _generated_takeover_source(spec: _TakeoverSpec) -> str:
     path = _SOURCE_ROOT / "takeover" / spec.filename
     source = _read_source(path)
@@ -118,7 +173,7 @@ def _generated_takeover_source(spec: _TakeoverSpec) -> str:
     click_core = _read_source(_FRAGMENT_ROOT / "takeover-click-core.js")
     source = _replace_once(source, _TAKEOVER_CLICK_MARKER, click_core, path=path)
     if spec.filename == "nexus-file-input-takeover.js":
-        source = _replace_once(source, _FILE_FILTER_MARKER, _read_source(_FRAGMENT_ROOT / "file-filter.js"), path=path)
+        source = _replace_once(source, _FILE_FILTER_MARKER, _file_filter_core(), path=path)
         source = _replace_once(source, "__NEXUS_RECEIPT_ITEM_LIMIT__", str(_MAX_ITEM_IDS_PER_RECORD), path=path)
     return _require_fully_rendered(source, path=path)
 
@@ -156,7 +211,7 @@ def _generated_resource_io_source() -> str:
         ),
         path=path,
     )
-    source = _replace_once(source, _FILE_FILTER_MARKER, _read_source(_FRAGMENT_ROOT / "file-filter.js"), path=path)
+    source = _replace_once(source, _FILE_FILTER_MARKER, _file_filter_core(), path=path)
     return _require_fully_rendered(source, path=path)
 
 

@@ -165,7 +165,11 @@
     var pick = ++nextPick;
     var result;
     try {
-      result = unwrapOperation(await resourceOps.pickFiles({ filterGlob: globFromAccept(accept), initialPath: null }));
+      result = unwrapOperation(await resourceOps.pickFiles({
+        filterGlob: globFromAccept(accept),
+        initialPath: null,
+        multiple: multiple
+      }));
     } catch (error) { recordDiagnostic('file_input_pick_failed', error); }
     var files = result && !result.cancelled && Array.isArray(result.files) ? result.files : [];
     var superseded = latestSelection.get(input) > pick;

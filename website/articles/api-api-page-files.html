@@ -17,7 +17,7 @@
     <meta property="og:image" content="assets/share.jpg" />
     <title>Resource readers and file tools · Nexus UI Web</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <script src="locales/en.js?v=cf3d2f4a5ea46ec7"></script>
+    <script src="locales/en.js?v=87025fefec73c0db"></script>
     <script src="shared/i18n.js?v=f3e85c7641f3c0e3"></script>
     <script src="shared/theme.js?v=2a200db5ee334c32"></script>
     <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
@@ -39,7 +39,7 @@
       defer
     ></script>
     <script
-      src="content/generated/api-sources.js?v=7b971930da39f19c"
+      src="content/generated/api-sources.js?v=c15f47b94681eb20"
       defer
     ></script>
     <script src="shared/document.js?v=2354688533131e70" defer></script>
@@ -140,7 +140,7 @@
     <script defer src="content/api/errors.js?v=eadd5ca9d06bc6e7"></script>
     <script defer src="content/api/types.js?v=c50930f569d0dba9"></script>
     <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
-    <script defer src="content/api/page-files.js?v=03d448fdf1f49f83"></script>
+    <script defer src="content/api/page-files.js?v=eca7c76d581da93f"></script>
     <script defer src="content/api/page-markers.js?v=2e964540e1c112bd"></script>
     <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
     <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
@@ -488,8 +488,8 @@
   /** Fires only when the delivered event has at least one text item. */
   onText(handler: NexusImportEventCallback): Promise&lt;NexusResourceIOSubscriptionHandle&gt;;
   /** Resolves null (not an error) when the user cancels the native dialog. */
-  pickFiles(options?: NexusPickOptions): Promise&lt;NexusImportEvent | null&gt;;
-  pickImages(options?: NexusPickOptions): Promise&lt;NexusImportEvent | null&gt;;
+  pickFiles(options?: NexusPickFilesOptions): Promise&lt;NexusImportEvent | null&gt;;
+  pickImages(options?: NexusPickFilesOptions): Promise&lt;NexusImportEvent | null&gt;;
   importDirectory(options?: NexusPickOptions): Promise&lt;NexusImportEvent | null&gt;;
   pickSaveDirectory(options?: NexusPickOptions): Promise&lt;WebUICancelledOutcome | { destinationRef: WebUIDestinationRef }&gt;;
   saveFile(bytes: WebUIResourceUploadBody, options?: NexusSaveOptions): Promise&lt;NexusSaveResult&gt;;
@@ -510,22 +510,25 @@
   /** Extensions (&quot;[&#39;.png&#39;]&quot;), mime types (&quot;image/png&quot;), or &quot;image/*&quot;; narrows the native dialog filter only. */
   accept?: string | readonly string[];
   initialPath?: string;
-}</code></pre></figure><figure class="code-block"><figcaption><span>NexusImportEventMeta</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-15" aria-label="Copy NexusImportEventMeta">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEventMeta"><code id="sample-code-15">export type NexusImportEventMeta = WebUIEventMeta | {
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusPickFilesOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-15" aria-label="Copy NexusPickFilesOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusPickFilesOptions"><code id="sample-code-15">export interface NexusPickFilesOptions extends NexusPickOptions {
+  /** True (default) allows selecting multiple files; false opens a single-file dialog. */
+  multiple?: boolean;
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusImportEventMeta</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-16" aria-label="Copy NexusImportEventMeta">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEventMeta"><code id="sample-code-16">export type NexusImportEventMeta = WebUIEventMeta | {
   name: &#39;nexus.external_files.import&#39;;
   subscriptionId: null;
   dropped: false;
-};</code></pre></figure><figure class="code-block"><figcaption><span>NexusSaveOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-16" aria-label="Copy NexusSaveOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveOptions"><code id="sample-code-16">export interface NexusSaveOptions extends WebUIRequestOptions {
+};</code></pre></figure><figure class="code-block"><figcaption><span>NexusSaveOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-17" aria-label="Copy NexusSaveOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveOptions"><code id="sample-code-17">export interface NexusSaveOptions extends WebUIRequestOptions {
   name?: string;
   mime?: string;
   accept?: string | readonly string[];
   initialPath?: string;
   onConflict?: WebUISaveConflictPolicy;
-}</code></pre></figure><figure class="code-block"><figcaption><span>NexusSaveFilesItem</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-17" aria-label="Copy NexusSaveFilesItem">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveFilesItem"><code id="sample-code-17">export interface NexusSaveFilesItem {
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusSaveFilesItem</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-18" aria-label="Copy NexusSaveFilesItem">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveFilesItem"><code id="sample-code-18">export interface NexusSaveFilesItem {
   bytes: WebUIResourceUploadBody;
   mime?: string;
   name?: string;
   onConflict?: WebUISaveConflictPolicy;
-}</code></pre></figure><figure class="code-block"><figcaption><span>NexusSaveResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-18" aria-label="Copy NexusSaveResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveResult"><code id="sample-code-18">export interface NexusSaveResult {
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusSaveResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-19" aria-label="Copy NexusSaveResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveResult"><code id="sample-code-19">export interface NexusSaveResult {
   ok: boolean;
   /** True when the user dismissed the save-target dialog; the other fields are then all null/default. */
   cancelled: boolean;
@@ -557,7 +560,7 @@
               <tr>
                 <td>pickFiles / pickImages / importDirectory</td>
                 <td>
-                  Returns a classified import event; cancelling the native picker returns null. pickSaveDirectory instead returns {cancelled:true} on cancellation.
+                  Returns a classified import event; cancelling the native picker returns null. pickFiles and pickImages accept an optional boolean multiple (defaults to true for multi-select; false opens a single-file picker; directory and save pickers do not support it). pickSaveDirectory instead returns {cancelled:true} on cancellation.
                 </td>
               </tr>
               <tr>
@@ -591,7 +594,7 @@
             </tbody>
           </table>
         </div>
-        <figure class="code-block"><figcaption><span>External script function; await from an existing button handler and display its result</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-19" aria-label="Copy External script function; await from an existing button handler and display its result">Copy </button></div></figcaption><pre tabindex="0" aria-label="External script function; await from an existing button handler and display its result"><code id="sample-code-19"><span class="syntax-keyword">async</span> function saveSettings(settings) {
+        <figure class="code-block"><figcaption><span>External script function; await from an existing button handler and display its result</span><div><span class="code-language">javascript</span><button type="button" data-copy="sample-code-20" aria-label="Copy External script function; await from an existing button handler and display its result">Copy </button></div></figcaption><pre tabindex="0" aria-label="External script function; await from an existing button handler and display its result"><code id="sample-code-20"><span class="syntax-keyword">async</span> function saveSettings(settings) {
   <span class="syntax-keyword">const</span> webui = window.acquireNexusWebUI();
   <span class="syntax-keyword">await</span> webui.ready();
   <span class="syntax-keyword">const</span> result = <span class="syntax-keyword">await</span> webui.resourceIO.saveJSON(settings, {name: <span class="syntax-string">&quot;settings.json&quot;</span>});
@@ -605,7 +608,7 @@
       </section>
       <section class="article-section">
         <h2 id="imports" aria-label="Import events and coordinates">Import events and coordinates<a class="chapter-link" href="articles/api-api-page-files.html#imports" aria-label="Import events and coordinates section link">#</a></h2>
-        <figure class="code-block"><figcaption><span>NexusImportEvent</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-20" aria-label="Copy NexusImportEvent">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEvent"><code id="sample-code-20">export interface NexusImportEvent {
+        <figure class="code-block"><figcaption><span>NexusImportEvent</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-21" aria-label="Copy NexusImportEvent">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEvent"><code id="sample-code-21">export interface NexusImportEvent {
   importId: string | null;
   /** Derived by the kit (defaults to importId); the host never sends one. */
   traceId: string;
@@ -625,17 +628,17 @@
   targetElement: Element | null;
   /** The untouched (already-sanitized) wire payload this event was built from. */
   raw: WebUIJSONValue;
-}</code></pre></figure><figure class="code-block"><figcaption><span>NexusImportPlacement</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-21" aria-label="Copy NexusImportPlacement">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportPlacement"><code id="sample-code-21">export interface NexusImportPlacement {
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusImportPlacement</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-22" aria-label="Copy NexusImportPlacement">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportPlacement"><code id="sample-code-22">export interface NexusImportPlacement {
   coordinateSpace: &#39;css&#39;;
   clientPoint: NexusImportPoint | null;
   viewportCenter: NexusImportPoint;
   /** Always usable: clientPoint when valid and in-bounds, otherwise viewportCenter. */
   fallbackPoint: NexusImportPoint;
   fallbackReason: NexusPlacementFallbackReason;
-}</code></pre></figure><figure class="code-block"><figcaption><span>NexusImportedBinary</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-22" aria-label="Copy NexusImportedBinary">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportedBinary"><code id="sample-code-22">export interface NexusImportedBinary {
+}</code></pre></figure><figure class="code-block"><figcaption><span>NexusImportedBinary</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-23" aria-label="Copy NexusImportedBinary">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportedBinary"><code id="sample-code-23">export interface NexusImportedBinary {
   item: WebUIExternalFileItem;
   ref: WebUIResourceRef;
-}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIExternalFilesImportEvent</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-23" aria-label="Copy WebUIExternalFilesImportEvent">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIExternalFilesImportEvent"><code id="sample-code-23">export interface WebUIExternalFilesImportEvent {
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIExternalFilesImportEvent</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-24" aria-label="Copy WebUIExternalFilesImportEvent">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIExternalFilesImportEvent"><code id="sample-code-24">export interface WebUIExternalFilesImportEvent {
   importId: string;
   source: WebUIExternalFileSource;
   clientPoint: WebUIExternalFilePoint | null;
@@ -648,26 +651,26 @@
       </section>
       <section class="article-section">
         <h2 id="low-level" aria-label="Low-level transactions and cancellation">Low-level transactions and cancellation<a class="chapter-link" href="articles/api-api-page-files.html#low-level" aria-label="Low-level transactions and cancellation section link">#</a></h2>
-        <figure class="code-block"><figcaption><span>WebUIResourceOperationEnvelope</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-24" aria-label="Copy WebUIResourceOperationEnvelope">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIResourceOperationEnvelope"><code id="sample-code-24">export interface WebUIResourceOperationEnvelope&lt;TResult&gt; {
+        <figure class="code-block"><figcaption><span>WebUIResourceOperationEnvelope</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-25" aria-label="Copy WebUIResourceOperationEnvelope">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIResourceOperationEnvelope"><code id="sample-code-25">export interface WebUIResourceOperationEnvelope&lt;TResult&gt; {
   operationId: string;
   result: TResult;
-}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIDestinationRef</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-25" aria-label="Copy WebUIDestinationRef">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIDestinationRef"><code id="sample-code-25">export interface WebUIDestinationRef {
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIDestinationRef</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-26" aria-label="Copy WebUIDestinationRef">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIDestinationRef"><code id="sample-code-26">export interface WebUIDestinationRef {
   destinationId: string;
   kind: &#39;file&#39; | &#39;directory&#39;;
   /** Selected basename when the file existed at picker completion and the window allows confirming replacement. */
   existingFileName?: string;
-}</code></pre></figure><figure class="code-block"><figcaption><span>WebUISaveCommitItem</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-26" aria-label="Copy WebUISaveCommitItem">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveCommitItem"><code id="sample-code-26">export interface WebUISaveCommitItem {
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUISaveCommitItem</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-27" aria-label="Copy WebUISaveCommitItem">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveCommitItem"><code id="sample-code-27">export interface WebUISaveCommitItem {
   destinationId: string;
   resourceId: string;
   suggestedName?: string;
   onConflict?: WebUISaveConflictPolicy;
-}</code></pre></figure><figure class="code-block"><figcaption><span>WebUISaveCommitOutcome</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-27" aria-label="Copy WebUISaveCommitOutcome">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveCommitOutcome"><code id="sample-code-27">export interface WebUISaveCommitOutcome {
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUISaveCommitOutcome</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-28" aria-label="Copy WebUISaveCommitOutcome">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveCommitOutcome"><code id="sample-code-28">export interface WebUISaveCommitOutcome {
   ok: boolean;
   code: string | null;
   fileName: string | null;
   byteLength: number | null;
   message: string;
-}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIImportReceiptRecord</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-28" aria-label="Copy WebUIImportReceiptRecord">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIImportReceiptRecord"><code id="sample-code-28">export interface WebUIImportReceiptRecord {
+}</code></pre></figure><figure class="code-block"><figcaption><span>WebUIImportReceiptRecord</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-29" aria-label="Copy WebUIImportReceiptRecord">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIImportReceiptRecord"><code id="sample-code-29">export interface WebUIImportReceiptRecord {
   importId: string;
   traceId: string;
   receipt: WebUIImportReceiptKind;
@@ -693,7 +696,7 @@
               <tr>
                 <td>pickFiles / importDirectory</td>
                 <td>
-                  Returns operationId and result; result is a raw import event or cancellation result.
+                  Returns operationId and result; result is a raw import event or cancellation result. pickFiles accepts an optional boolean multiple (defaults to true; false opens a single-file picker).
                 </td>
               </tr>
               <tr>

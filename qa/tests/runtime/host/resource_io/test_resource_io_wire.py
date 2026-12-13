@@ -85,6 +85,32 @@ def test_pick_files_allowed_without_resource_io_declaration(tmp_path: Path, monk
     assert snapshot is not None and snapshot.kind == "pick_files"
 
 
+def test_pick_files_forwards_multiple_flag_to_dialog_backend(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fixture = _patch_wire_registries(monkeypatch, tmp_path)
+    _register_window(tmp_path, resource_io=None)
+    seen: list[bool] = []
+
+    def capture_pick_files(
+        *,
+        operation_id: str,
+        on_complete: Callable[[tuple[str, ...] | None], None],
+        filter_glob: str = "",
+        initial_directory: str | None = None,
+        multiple: bool = True,
+    ) -> bool:
+        del on_complete, filter_glob, initial_directory
+        seen.append(multiple)
+        record_operation_backend_result(operation_id=operation_id, result={"status": "cancelled", "paths": []})
+        return True
+
+    monkeypatch.setattr(resource_file_dialog_module, "invoke_pick_files", capture_pick_files)
+    session = _session()
+    fixture.handler.pick_files(session=session, request=_request("resource.pickFiles"))
+    fixture.handler.pick_files(session=session, request=_request("resource.pickFiles", multiple=False))
+
+    assert seen == [True, False]
+
+
 def test_declared_sources_do_not_gate_pick_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fixture = _patch_wire_registries(monkeypatch, tmp_path)
     _register_window(tmp_path, resource_io=web.resource_io(imports=web.resource_imports(sources=("drop",))))
@@ -2154,8 +2180,9 @@ def _patch_backend_invoke(
         on_complete: Callable[[tuple[str, ...] | None], None],
         filter_glob: str = "",
         initial_directory: str | None = None,
+        multiple: bool = True,
     ) -> bool:
-        del operation_id, on_complete, filter_glob, initial_directory
+        del operation_id, on_complete, filter_glob, initial_directory, multiple
         calls.append("pick_files")
         return pick_files
 
@@ -2270,6 +2297,7 @@ def _request(
     *,
     filter_glob: str = "",
     initial_path: str | None = None,
+    multiple: bool = True,
     suggested_name: str | None = None,
     operation_id: str | None = None,
     commit_items: tuple[WebUISaveCommitItem, ...] = (),
@@ -2282,6 +2310,7 @@ def _request(
         method=method,
         filter_glob=filter_glob,
         initial_path=initial_path,
+        multiple=multiple,
         suggested_name=suggested_name,
         operation_id=operation_id,
         commit_items=commit_items,

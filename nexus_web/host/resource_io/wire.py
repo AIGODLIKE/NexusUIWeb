@@ -159,6 +159,7 @@ def _invoke_pick_backend(*, kind: OperationKind, operation_id: str, request: Web
             on_complete=_dialog_completion(operation_id),
             filter_glob=request.filter_glob,
             initial_directory=request.initial_path,
+            multiple=request.multiple,
         )
     from ...backend.resource_io.file_dialog import invoke_pick_directory
 

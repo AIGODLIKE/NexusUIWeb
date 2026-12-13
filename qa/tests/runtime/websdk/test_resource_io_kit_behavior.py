@@ -639,6 +639,25 @@ _RESOURCE_IO_BEHAVIOR_TESTS = textwrap.dedent(
       assert.strictEqual(ctx.fixture.calls.pickFiles[1].filterGlob, '*.txt;*.text');
       await ctx.attached.resourceIO.pickFiles({ accept: ['.txt', '.json'] });
       assert.strictEqual(ctx.fixture.calls.pickFiles[2].filterGlob, '*.txt;*.json');
+      assert.strictEqual('multiple' in ctx.fixture.calls.pickFiles[0], false, 'omitted multiple stays omitted for backward compat');
+      await ctx.attached.resourceIO.pickFiles({ accept: 'application/vnd.excalidraw+json', multiple: false });
+      assert.strictEqual(ctx.fixture.calls.pickFiles[3].filterGlob, '*.excalidraw');
+      assert.strictEqual(ctx.fixture.calls.pickFiles[3].multiple, false);
+      await ctx.attached.resourceIO.pickImages({ multiple: false });
+      assert.strictEqual(ctx.fixture.calls.pickFiles[4].filterGlob, '*.png;*.jpg;*.jpeg;*.gif;*.webp');
+      assert.strictEqual(ctx.fixture.calls.pickFiles[4].multiple, false);
+      await ctx.attached.resourceIO.pickFiles({ accept: ['image/vnd.radiance', 'image/hdr', 'image/x-radiance'] });
+      assert.strictEqual(ctx.fixture.calls.pickFiles[5].filterGlob, '*.hdr');
+      await ctx.attached.resourceIO.pickFiles({ accept: 'text/markdown' });
+      assert.strictEqual(ctx.fixture.calls.pickFiles[6].filterGlob, '*.md');
+      await ctx.attached.resourceIO.pickFiles({ accept: ['.png', '*/*'] });
+      assert.strictEqual(ctx.fixture.calls.pickFiles[7].filterGlob, '*');
+      await ctx.attached.resourceIO.pickFiles({ accept: ['*/*', '.png'] });
+      assert.strictEqual(ctx.fixture.calls.pickFiles[8].filterGlob, '*');
+      await ctx.attached.resourceIO.pickFiles({ accept: ['image/png', '*', 'text/plain'] });
+      assert.strictEqual(ctx.fixture.calls.pickFiles[9].filterGlob, '*');
+      await ctx.attached.resourceIO.pickFiles({ multiple: 'bad' });
+      assert.strictEqual(ctx.fixture.calls.pickFiles[10].multiple, 'bad', 'invalid multiple passes through to host rejection');
       assert.strictEqual(notifications, 0);
     }
 

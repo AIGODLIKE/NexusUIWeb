@@ -346,6 +346,7 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       assert.strictEqual(env.pickFilesCalls.length, 1);
       assert.strictEqual(env.pickFilesCalls[0].filterGlob, '*.png;*.jpg;*.jpeg;*.gif;*.webp', 'accept must map to a filter_glob hint');
       assert.strictEqual(env.pickFilesCalls[0].initialPath, null);
+      assert.strictEqual(env.pickFilesCalls[0].multiple, false, 'single-select input must pass multiple=false');
 
       assert.strictEqual(env.arrayBufferCalls.length, 1, 'the picked file must be read exactly once');
       assert.deepStrictEqual(env.arrayBufferCalls[0], { resourceId: 'res-1', kind: 'binary' });
@@ -380,6 +381,7 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       const singleInput = single.makeInput('file');
       singleInput.click();
       await settle();
+      assert.strictEqual(single.pickFilesCalls[0].multiple, false, 'single-select input forwards multiple=false');
       assert.strictEqual(singleInput.files.length, 1, 'non-multiple input keeps only the first file');
       assert.strictEqual(single.arrayBufferCalls.length, 1, 'non-multiple input reads only the kept file');
       assert.strictEqual(singleInput.files[0].name, 'a.bin');
@@ -392,6 +394,7 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       const manyInput = many.makeInput('file', { multiple: true });
       manyInput.click();
       await settle();
+      assert.strictEqual(many.pickFilesCalls[0].multiple, true, 'multiple input forwards multiple=true');
       assert.strictEqual(manyInput.files.length, 2, 'multiple input keeps all files');
       assert.strictEqual(many.arrayBufferCalls.length, 2);
       assert.deepStrictEqual(manyInput.files.map((file) => file.name), ['a.bin', 'b.bin'], 'injected order matches pick order');
@@ -787,6 +790,46 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       assert.strictEqual(env.pickFilesCalls.length, 2, 'non-bubbling click must still trigger host pick');
     }
 
+    async function acceptFiltersMapSupportedMimesAndWildcards() {
+      const env = createEnv({ pickFilesResult: { cancelled: true } });
+      env.install();
+      const cases = [
+        ['application/vnd.excalidraw+json', '*.excalidraw'],
+        ['application/vnd.excalidraw+json,.excalidraw', '*.excalidraw'],
+        ['image/vnd.radiance', '*.hdr'],
+        ['image/hdr', '*.hdr'],
+        ['image/x-radiance', '*.hdr'],
+        ['text/markdown', '*.md'],
+        ['image/jpg', '*.jpg;*.jpeg'],
+        ['image/*', '*.png;*.jpg;*.jpeg;*.gif;*.webp'],
+        ['text/plain', '*.txt;*.text'],
+        ['.png,*/*', '*'],
+        ['*/*,.png', '*'],
+        ['image/png,*,text/plain', '*'],
+        ['image/png,application/octet-stream', '*'],
+        ['text/*,.png', '*'],
+        ['***,.png', '*'],
+        ['application/vnd.excalidraw+json,image/png,image/svg+xml', '*.excalidraw;*.png;*.svg']
+      ];
+      for (let i = 0; i < cases.length; i += 1) {
+        const [accept, expected] = cases[i];
+        const input = env.makeInput('file', { accept });
+        input.click();
+        await settle();
+        assert.strictEqual(env.pickFilesCalls[i].filterGlob, expected, `accept=${accept}`);
+        assert.strictEqual(env.pickFilesCalls[i].multiple, false);
+      }
+
+      // Click handler toggling multiple before click() returns must send final multiple value
+      const toggleInput = env.makeInput('file', { accept: 'application/vnd.excalidraw+json', multiple: false });
+      env.doc.appendChild(toggleInput);
+      toggleInput.addEventListener('click', () => { toggleInput.multiple = true; });
+      toggleInput.click();
+      await settle();
+      assert.strictEqual(env.pickFilesCalls[cases.length].multiple, true);
+      assert.strictEqual(env.pickFilesCalls[cases.length].filterGlob, '*.excalidraw');
+    }
+
     async function main() {
       await programmaticAndDelegatedFileClicks();
       await disabledFileInputDoesNotPick();
@@ -804,6 +847,7 @@ _TAKEOVER_BEHAVIOR_TESTS = textwrap.dedent(
       await disableRestoresNativeBehavior();
       await scriptClickPreservesHandlersCancellationStopPropagationReentryAndShadow();
       await realClickRecognizesOpenShadowAndSeparatesNativeFromPageCancel();
+      await acceptFiltersMapSupportedMimesAndWildcards();
       console.log('nexus-file-input-takeover behavior tests passed');
     }
 

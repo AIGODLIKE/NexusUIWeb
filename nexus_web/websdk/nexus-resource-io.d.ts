@@ -115,6 +115,11 @@ export interface WebUIResourceIORequestOptions extends WebUIRequestOptions {
   initialPath?: string;
 }
 
+export interface WebUIPickFilesOptions extends WebUIResourceIORequestOptions {
+  /** True (default) opens the multi-file dialog; false opens a single-file dialog. */
+  multiple?: boolean;
+}
+
 export interface WebUISaveTargetOptions extends WebUIResourceIORequestOptions {
   suggestedName?: string;
 }
@@ -245,6 +250,11 @@ export interface NexusPickOptions extends WebUIRequestOptions {
   initialPath?: string;
 }
 
+export interface NexusPickFilesOptions extends NexusPickOptions {
+  /** True (default) allows selecting multiple files; false opens a single-file dialog. */
+  multiple?: boolean;
+}
+
 /**
  * timeoutMs applies separately to target selection, each upload-ticket
  * request and the commit start response. The dialog, upload body and
@@ -368,8 +378,8 @@ export interface NexusResourceIO {
   /** Fires only when the delivered event has at least one text item. */
   onText(handler: NexusImportEventCallback): Promise<NexusResourceIOSubscriptionHandle>;
   /** Resolves null (not an error) when the user cancels the native dialog. */
-  pickFiles(options?: NexusPickOptions): Promise<NexusImportEvent | null>;
-  pickImages(options?: NexusPickOptions): Promise<NexusImportEvent | null>;
+  pickFiles(options?: NexusPickFilesOptions): Promise<NexusImportEvent | null>;
+  pickImages(options?: NexusPickFilesOptions): Promise<NexusImportEvent | null>;
   importDirectory(options?: NexusPickOptions): Promise<NexusImportEvent | null>;
   pickSaveDirectory(options?: NexusPickOptions): Promise<WebUICancelledOutcome | { destinationRef: WebUIDestinationRef }>;
   saveFile(bytes: WebUIResourceUploadBody, options?: NexusSaveOptions): Promise<NexusSaveResult>;

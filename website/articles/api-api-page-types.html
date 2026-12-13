@@ -17,7 +17,7 @@
     <meta property="og:image" content="assets/share.jpg" />
     <title>Page types and asynchronous results · Nexus UI Web</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <script src="locales/en.js?v=cf3d2f4a5ea46ec7"></script>
+    <script src="locales/en.js?v=87025fefec73c0db"></script>
     <script src="shared/i18n.js?v=f3e85c7641f3c0e3"></script>
     <script src="shared/theme.js?v=2a200db5ee334c32"></script>
     <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
@@ -39,7 +39,7 @@
       defer
     ></script>
     <script
-      src="content/generated/api-sources.js?v=7b971930da39f19c"
+      src="content/generated/api-sources.js?v=c15f47b94681eb20"
       defer
     ></script>
     <script src="shared/document.js?v=2354688533131e70" defer></script>
@@ -140,7 +140,7 @@
     <script defer src="content/api/errors.js?v=eadd5ca9d06bc6e7"></script>
     <script defer src="content/api/types.js?v=c50930f569d0dba9"></script>
     <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
-    <script defer src="content/api/page-files.js?v=03d448fdf1f49f83"></script>
+    <script defer src="content/api/page-files.js?v=eca7c76d581da93f"></script>
     <script defer src="content/api/page-markers.js?v=2e964540e1c112bd"></script>
     <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
     <script defer src="content/api/page-types.js?v=97061ed75e8fad2d"></script>
@@ -786,7 +786,7 @@
     // timeoutMs covers the start response only. The completion event, native
     // dialog and save work have no operation timeout. A timeout leaves the
     // outcome unknown, including whether a save already wrote files.
-    pickFiles(options?: WebUIResourceIORequestOptions): Promise&lt;WebUIResourceOperationEnvelope&lt;WebUICancelledOutcome | WebUIExternalFilesImportEvent&gt;&gt;;
+    pickFiles(options?: WebUIPickFilesOptions): Promise&lt;WebUIResourceOperationEnvelope&lt;WebUICancelledOutcome | WebUIExternalFilesImportEvent&gt;&gt;;
     importDirectory(options?: { initialPath?: string } &amp; WebUIRequestOptions): Promise&lt;WebUIResourceOperationEnvelope&lt;WebUICancelledOutcome | WebUIExternalFilesImportEvent&gt;&gt;;
     pickSaveTarget(options?: WebUISaveTargetOptions): Promise&lt;WebUIResourceOperationEnvelope&lt;WebUICancelledOutcome | { destinationRef: WebUIDestinationRef }&gt;&gt;;
     pickSaveDirectory(options?: { initialPath?: string } &amp; WebUIRequestOptions): Promise&lt;WebUIResourceOperationEnvelope&lt;WebUICancelledOutcome | { destinationRef: WebUIDestinationRef }&gt;&gt;;
@@ -901,25 +901,28 @@
   /** Native file dialog filter, e.g. &quot;*.png;*.jpg&quot;. Display-only: never a security boundary. */
   filterGlob?: string;
   initialPath?: string;
-}</code></pre></figure></details><details class="source-file article-details" id="type-WebUISaveTargetOptions"><summary>WebUISaveTargetOptions</summary><figure class="code-block"><figcaption><span>WebUISaveTargetOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-88" aria-label="Copy WebUISaveTargetOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveTargetOptions"><code id="sample-code-88">export interface WebUISaveTargetOptions extends WebUIResourceIORequestOptions {
+}</code></pre></figure></details><details class="source-file article-details" id="type-WebUIPickFilesOptions"><summary>WebUIPickFilesOptions</summary><figure class="code-block"><figcaption><span>WebUIPickFilesOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-88" aria-label="Copy WebUIPickFilesOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIPickFilesOptions"><code id="sample-code-88">export interface WebUIPickFilesOptions extends WebUIResourceIORequestOptions {
+  /** True (default) opens the multi-file dialog; false opens a single-file dialog. */
+  multiple?: boolean;
+}</code></pre></figure></details><details class="source-file article-details" id="type-WebUISaveTargetOptions"><summary>WebUISaveTargetOptions</summary><figure class="code-block"><figcaption><span>WebUISaveTargetOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-89" aria-label="Copy WebUISaveTargetOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveTargetOptions"><code id="sample-code-89">export interface WebUISaveTargetOptions extends WebUIResourceIORequestOptions {
   suggestedName?: string;
-}</code></pre></figure></details><details class="source-file article-details" id="type-WebUIDestinationRef"><summary>WebUIDestinationRef</summary><figure class="code-block"><figcaption><span>WebUIDestinationRef</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-89" aria-label="Copy WebUIDestinationRef">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIDestinationRef"><code id="sample-code-89">export interface WebUIDestinationRef {
+}</code></pre></figure></details><details class="source-file article-details" id="type-WebUIDestinationRef"><summary>WebUIDestinationRef</summary><figure class="code-block"><figcaption><span>WebUIDestinationRef</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-90" aria-label="Copy WebUIDestinationRef">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIDestinationRef"><code id="sample-code-90">export interface WebUIDestinationRef {
   destinationId: string;
   kind: &#39;file&#39; | &#39;directory&#39;;
   /** Selected basename when the file existed at picker completion and the window allows confirming replacement. */
   existingFileName?: string;
-}</code></pre></figure></details><details class="source-file article-details" id="type-WebUISaveConflictPolicy"><summary>WebUISaveConflictPolicy</summary><figure class="code-block"><figcaption><span>WebUISaveConflictPolicy</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-90" aria-label="Copy WebUISaveConflictPolicy">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveConflictPolicy"><code id="sample-code-90">export type WebUISaveConflictPolicy = &#39;confirm&#39; | &#39;overwrite&#39; | &#39;rename&#39; | &#39;error&#39;;</code></pre></figure></details><details class="source-file article-details" id="type-WebUISaveCommitItem"><summary>WebUISaveCommitItem</summary><figure class="code-block"><figcaption><span>WebUISaveCommitItem</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-91" aria-label="Copy WebUISaveCommitItem">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveCommitItem"><code id="sample-code-91">export interface WebUISaveCommitItem {
+}</code></pre></figure></details><details class="source-file article-details" id="type-WebUISaveConflictPolicy"><summary>WebUISaveConflictPolicy</summary><figure class="code-block"><figcaption><span>WebUISaveConflictPolicy</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-91" aria-label="Copy WebUISaveConflictPolicy">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveConflictPolicy"><code id="sample-code-91">export type WebUISaveConflictPolicy = &#39;confirm&#39; | &#39;overwrite&#39; | &#39;rename&#39; | &#39;error&#39;;</code></pre></figure></details><details class="source-file article-details" id="type-WebUISaveCommitItem"><summary>WebUISaveCommitItem</summary><figure class="code-block"><figcaption><span>WebUISaveCommitItem</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-92" aria-label="Copy WebUISaveCommitItem">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveCommitItem"><code id="sample-code-92">export interface WebUISaveCommitItem {
   destinationId: string;
   resourceId: string;
   suggestedName?: string;
   onConflict?: WebUISaveConflictPolicy;
-}</code></pre></figure></details><details class="source-file article-details" id="type-WebUISaveCommitOutcome"><summary>WebUISaveCommitOutcome</summary><figure class="code-block"><figcaption><span>WebUISaveCommitOutcome</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-92" aria-label="Copy WebUISaveCommitOutcome">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveCommitOutcome"><code id="sample-code-92">export interface WebUISaveCommitOutcome {
+}</code></pre></figure></details><details class="source-file article-details" id="type-WebUISaveCommitOutcome"><summary>WebUISaveCommitOutcome</summary><figure class="code-block"><figcaption><span>WebUISaveCommitOutcome</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-93" aria-label="Copy WebUISaveCommitOutcome">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUISaveCommitOutcome"><code id="sample-code-93">export interface WebUISaveCommitOutcome {
   ok: boolean;
   code: string | null;
   fileName: string | null;
   byteLength: number | null;
   message: string;
-}</code></pre></figure></details><details class="source-file article-details" id="type-WebUIImportReceiptKind"><summary>WebUIImportReceiptKind</summary><figure class="code-block"><figcaption><span>WebUIImportReceiptKind</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-93" aria-label="Copy WebUIImportReceiptKind">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIImportReceiptKind"><code id="sample-code-93">export type WebUIImportReceiptKind = &#39;resource_loaded&#39; | &#39;failed&#39; | &#39;released&#39;;</code></pre></figure></details><details class="source-file article-details" id="type-WebUIImportReceiptRecord"><summary>WebUIImportReceiptRecord</summary><figure class="code-block"><figcaption><span>WebUIImportReceiptRecord</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-94" aria-label="Copy WebUIImportReceiptRecord">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIImportReceiptRecord"><code id="sample-code-94">export interface WebUIImportReceiptRecord {
+}</code></pre></figure></details><details class="source-file article-details" id="type-WebUIImportReceiptKind"><summary>WebUIImportReceiptKind</summary><figure class="code-block"><figcaption><span>WebUIImportReceiptKind</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-94" aria-label="Copy WebUIImportReceiptKind">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIImportReceiptKind"><code id="sample-code-94">export type WebUIImportReceiptKind = &#39;resource_loaded&#39; | &#39;failed&#39; | &#39;released&#39;;</code></pre></figure></details><details class="source-file article-details" id="type-WebUIImportReceiptRecord"><summary>WebUIImportReceiptRecord</summary><figure class="code-block"><figcaption><span>WebUIImportReceiptRecord</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-95" aria-label="Copy WebUIImportReceiptRecord">Copy </button></div></figcaption><pre tabindex="0" aria-label="WebUIImportReceiptRecord"><code id="sample-code-95">export interface WebUIImportReceiptRecord {
   importId: string;
   traceId: string;
   receipt: WebUIImportReceiptKind;
@@ -927,29 +930,29 @@
   ok: boolean;
   message?: string | null;
   error?: string | null;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportPoint"><summary>NexusImportPoint</summary><figure class="code-block"><figcaption><span>NexusImportPoint</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-95" aria-label="Copy NexusImportPoint">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportPoint"><code id="sample-code-95">export interface NexusImportPoint {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportPoint"><summary>NexusImportPoint</summary><figure class="code-block"><figcaption><span>NexusImportPoint</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-96" aria-label="Copy NexusImportPoint">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportPoint"><code id="sample-code-96">export interface NexusImportPoint {
   x: number;
   y: number;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusPlacementFallbackReason"><summary>NexusPlacementFallbackReason</summary><figure class="code-block"><figcaption><span>NexusPlacementFallbackReason</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-96" aria-label="Copy NexusPlacementFallbackReason">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusPlacementFallbackReason"><code id="sample-code-96">export type NexusPlacementFallbackReason = &#39;missing&#39; | &#39;invalid&#39; | &#39;out_of_bounds&#39; | null;</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportPlacement"><summary>NexusImportPlacement</summary><figure class="code-block"><figcaption><span>NexusImportPlacement</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-97" aria-label="Copy NexusImportPlacement">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportPlacement"><code id="sample-code-97">export interface NexusImportPlacement {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusPlacementFallbackReason"><summary>NexusPlacementFallbackReason</summary><figure class="code-block"><figcaption><span>NexusPlacementFallbackReason</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-97" aria-label="Copy NexusPlacementFallbackReason">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusPlacementFallbackReason"><code id="sample-code-97">export type NexusPlacementFallbackReason = &#39;missing&#39; | &#39;invalid&#39; | &#39;out_of_bounds&#39; | null;</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportPlacement"><summary>NexusImportPlacement</summary><figure class="code-block"><figcaption><span>NexusImportPlacement</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-98" aria-label="Copy NexusImportPlacement">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportPlacement"><code id="sample-code-98">export interface NexusImportPlacement {
   coordinateSpace: &#39;css&#39;;
   clientPoint: NexusImportPoint | null;
   viewportCenter: NexusImportPoint;
   /** Always usable: clientPoint when valid and in-bounds, otherwise viewportCenter. */
   fallbackPoint: NexusImportPoint;
   fallbackReason: NexusPlacementFallbackReason;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportedImage"><summary>NexusImportedImage</summary><figure class="code-block"><figcaption><span>NexusImportedImage</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-98" aria-label="Copy NexusImportedImage">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportedImage"><code id="sample-code-98">export interface NexusImportedImage {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportedImage"><summary>NexusImportedImage</summary><figure class="code-block"><figcaption><span>NexusImportedImage</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-99" aria-label="Copy NexusImportedImage">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportedImage"><code id="sample-code-99">export interface NexusImportedImage {
   item: WebUIExternalFileItem;
   image: HTMLImageElement;
   ref: WebUIResourceRef;
   meta: NexusResourceMeta;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportedText"><summary>NexusImportedText</summary><figure class="code-block"><figcaption><span>NexusImportedText</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-99" aria-label="Copy NexusImportedText">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportedText"><code id="sample-code-99">export interface NexusImportedText {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportedText"><summary>NexusImportedText</summary><figure class="code-block"><figcaption><span>NexusImportedText</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-100" aria-label="Copy NexusImportedText">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportedText"><code id="sample-code-100">export interface NexusImportedText {
   item: WebUIExternalFileItem;
   text: string;
   ref: WebUIResourceRef;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportedBinary"><summary>NexusImportedBinary</summary><figure class="code-block"><figcaption><span>NexusImportedBinary</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-100" aria-label="Copy NexusImportedBinary">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportedBinary"><code id="sample-code-100">export interface NexusImportedBinary {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportedBinary"><summary>NexusImportedBinary</summary><figure class="code-block"><figcaption><span>NexusImportedBinary</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-101" aria-label="Copy NexusImportedBinary">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportedBinary"><code id="sample-code-101">export interface NexusImportedBinary {
   item: WebUIExternalFileItem;
   ref: WebUIResourceRef;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportEvent"><summary>NexusImportEvent</summary><figure class="code-block"><figcaption><span>NexusImportEvent</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-101" aria-label="Copy NexusImportEvent">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEvent"><code id="sample-code-101">export interface NexusImportEvent {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportEvent"><summary>NexusImportEvent</summary><figure class="code-block"><figcaption><span>NexusImportEvent</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-102" aria-label="Copy NexusImportEvent">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEvent"><code id="sample-code-102">export interface NexusImportEvent {
   importId: string | null;
   /** Derived by the kit (defaults to importId); the host never sends one. */
   traceId: string;
@@ -969,29 +972,32 @@
   targetElement: Element | null;
   /** The untouched (already-sanitized) wire payload this event was built from. */
   raw: WebUIJSONValue;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportEventMeta"><summary>NexusImportEventMeta</summary><figure class="code-block"><figcaption><span>NexusImportEventMeta</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-102" aria-label="Copy NexusImportEventMeta">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEventMeta"><code id="sample-code-102">export type NexusImportEventMeta = WebUIEventMeta | {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportEventMeta"><summary>NexusImportEventMeta</summary><figure class="code-block"><figcaption><span>NexusImportEventMeta</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-103" aria-label="Copy NexusImportEventMeta">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEventMeta"><code id="sample-code-103">export type NexusImportEventMeta = WebUIEventMeta | {
   name: &#39;nexus.external_files.import&#39;;
   subscriptionId: null;
   dropped: false;
-};</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportEventCallback"><summary>NexusImportEventCallback</summary><figure class="code-block"><figcaption><span>NexusImportEventCallback</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-103" aria-label="Copy NexusImportEventCallback">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEventCallback"><code id="sample-code-103">export type NexusImportEventCallback = (event: NexusImportEvent, meta: NexusImportEventMeta) =&gt; void;</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceIOSubscriptionHandle"><summary>NexusResourceIOSubscriptionHandle</summary><figure class="code-block"><figcaption><span>NexusResourceIOSubscriptionHandle</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-104" aria-label="Copy NexusResourceIOSubscriptionHandle">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceIOSubscriptionHandle"><code id="sample-code-104">export interface NexusResourceIOSubscriptionHandle {
+};</code></pre></figure></details><details class="source-file article-details" id="type-NexusImportEventCallback"><summary>NexusImportEventCallback</summary><figure class="code-block"><figcaption><span>NexusImportEventCallback</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-104" aria-label="Copy NexusImportEventCallback">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusImportEventCallback"><code id="sample-code-104">export type NexusImportEventCallback = (event: NexusImportEvent, meta: NexusImportEventMeta) =&gt; void;</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceIOSubscriptionHandle"><summary>NexusResourceIOSubscriptionHandle</summary><figure class="code-block"><figcaption><span>NexusResourceIOSubscriptionHandle</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-105" aria-label="Copy NexusResourceIOSubscriptionHandle">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceIOSubscriptionHandle"><code id="sample-code-105">export interface NexusResourceIOSubscriptionHandle {
   release(): Promise&lt;{ unsubscribed: boolean }&gt;;
   unsubscribe(): Promise&lt;{ unsubscribed: boolean }&gt;;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusPickOptions"><summary>NexusPickOptions</summary><figure class="code-block"><figcaption><span>NexusPickOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-105" aria-label="Copy NexusPickOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusPickOptions"><code id="sample-code-105">export interface NexusPickOptions extends WebUIRequestOptions {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusPickOptions"><summary>NexusPickOptions</summary><figure class="code-block"><figcaption><span>NexusPickOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-106" aria-label="Copy NexusPickOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusPickOptions"><code id="sample-code-106">export interface NexusPickOptions extends WebUIRequestOptions {
   /** Extensions (&quot;[&#39;.png&#39;]&quot;), mime types (&quot;image/png&quot;), or &quot;image/*&quot;; narrows the native dialog filter only. */
   accept?: string | readonly string[];
   initialPath?: string;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusSaveOptions"><summary>NexusSaveOptions</summary><figure class="code-block"><figcaption><span>NexusSaveOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-106" aria-label="Copy NexusSaveOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveOptions"><code id="sample-code-106">export interface NexusSaveOptions extends WebUIRequestOptions {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusPickFilesOptions"><summary>NexusPickFilesOptions</summary><figure class="code-block"><figcaption><span>NexusPickFilesOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-107" aria-label="Copy NexusPickFilesOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusPickFilesOptions"><code id="sample-code-107">export interface NexusPickFilesOptions extends NexusPickOptions {
+  /** True (default) allows selecting multiple files; false opens a single-file dialog. */
+  multiple?: boolean;
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusSaveOptions"><summary>NexusSaveOptions</summary><figure class="code-block"><figcaption><span>NexusSaveOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-108" aria-label="Copy NexusSaveOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveOptions"><code id="sample-code-108">export interface NexusSaveOptions extends WebUIRequestOptions {
   name?: string;
   mime?: string;
   accept?: string | readonly string[];
   initialPath?: string;
   onConflict?: WebUISaveConflictPolicy;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusSaveFilesItem"><summary>NexusSaveFilesItem</summary><figure class="code-block"><figcaption><span>NexusSaveFilesItem</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-107" aria-label="Copy NexusSaveFilesItem">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveFilesItem"><code id="sample-code-107">export interface NexusSaveFilesItem {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusSaveFilesItem"><summary>NexusSaveFilesItem</summary><figure class="code-block"><figcaption><span>NexusSaveFilesItem</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-109" aria-label="Copy NexusSaveFilesItem">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveFilesItem"><code id="sample-code-109">export interface NexusSaveFilesItem {
   bytes: WebUIResourceUploadBody;
   mime?: string;
   name?: string;
   onConflict?: WebUISaveConflictPolicy;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusSaveResult"><summary>NexusSaveResult</summary><figure class="code-block"><figcaption><span>NexusSaveResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-108" aria-label="Copy NexusSaveResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveResult"><code id="sample-code-108">export interface NexusSaveResult {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusSaveResult"><summary>NexusSaveResult</summary><figure class="code-block"><figcaption><span>NexusSaveResult</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-110" aria-label="Copy NexusSaveResult">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusSaveResult"><code id="sample-code-110">export interface NexusSaveResult {
   ok: boolean;
   /** True when the user dismissed the save-target dialog; the other fields are then all null/default. */
   cancelled: boolean;
@@ -999,7 +1005,7 @@
   byteLength: number | null;
   code: string | null;
   message: string;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapterContext"><summary>NexusResourceAdapterContext</summary><figure class="code-block"><figcaption><span>NexusResourceAdapterContext</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-109" aria-label="Copy NexusResourceAdapterContext">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapterContext"><code id="sample-code-109">export interface NexusResourceAdapterContext {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapterContext"><summary>NexusResourceAdapterContext</summary><figure class="code-block"><figcaption><span>NexusResourceAdapterContext</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-111" aria-label="Copy NexusResourceAdapterContext">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapterContext"><code id="sample-code-111">export interface NexusResourceAdapterContext {
   element: Element;
   importEvent: NexusImportEvent;
   point: NexusImportPoint;
@@ -1007,10 +1013,10 @@
   webui: NexusWebUI;
   /** Converts a page CSS point (defaults to placement.fallbackPoint) into target-element-local coordinates. */
   localPoint(target?: Element): NexusImportPoint;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapterExportContext"><summary>NexusResourceAdapterExportContext</summary><figure class="code-block"><figcaption><span>NexusResourceAdapterExportContext</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-110" aria-label="Copy NexusResourceAdapterExportContext">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapterExportContext"><code id="sample-code-110">export interface NexusResourceAdapterExportContext {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapterExportContext"><summary>NexusResourceAdapterExportContext</summary><figure class="code-block"><figcaption><span>NexusResourceAdapterExportContext</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-112" aria-label="Copy NexusResourceAdapterExportContext">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapterExportContext"><code id="sample-code-112">export interface NexusResourceAdapterExportContext {
   element: Element;
   webui: NexusWebUI;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapter"><summary>NexusResourceAdapter</summary><figure class="code-block"><figcaption><span>NexusResourceAdapter</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-111" aria-label="Copy NexusResourceAdapter">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapter"><code id="sample-code-111">export interface NexusResourceAdapter {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapter"><summary>NexusResourceAdapter</summary><figure class="code-block"><figcaption><span>NexusResourceAdapter</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-113" aria-label="Copy NexusResourceAdapter">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapter"><code id="sample-code-113">export interface NexusResourceAdapter {
   id: string;
   /** Higher runs first. Built-ins: canvas=10, DOM default=0. User adapters default to 50. */
   priority?: number;
@@ -1018,18 +1024,18 @@
   import(ctx: NexusResourceAdapterContext): void | Promise&lt;void&gt;;
   export?(ctx: NexusResourceAdapterExportContext): Promise&lt;{ blob: Blob; mime: string; suggestedName?: string }&gt;;
   dispose?(): void;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapterHandle"><summary>NexusResourceAdapterHandle</summary><figure class="code-block"><figcaption><span>NexusResourceAdapterHandle</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-112" aria-label="Copy NexusResourceAdapterHandle">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapterHandle"><code id="sample-code-112">export interface NexusResourceAdapterHandle {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapterHandle"><summary>NexusResourceAdapterHandle</summary><figure class="code-block"><figcaption><span>NexusResourceAdapterHandle</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-114" aria-label="Copy NexusResourceAdapterHandle">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapterHandle"><code id="sample-code-114">export interface NexusResourceAdapterHandle {
   unregister(): void;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusFabricObjectLike"><summary>NexusFabricObjectLike</summary><figure class="code-block"><figcaption><span>NexusFabricObjectLike</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-113" aria-label="Copy NexusFabricObjectLike">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusFabricObjectLike"><code id="sample-code-113">export interface NexusFabricObjectLike {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusFabricObjectLike"><summary>NexusFabricObjectLike</summary><figure class="code-block"><figcaption><span>NexusFabricObjectLike</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-115" aria-label="Copy NexusFabricObjectLike">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusFabricObjectLike"><code id="sample-code-115">export interface NexusFabricObjectLike {
   set(options: Record&lt;string, string | number&gt;): void;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusFabricPromiseImageFactoryLike"><summary>NexusFabricPromiseImageFactoryLike</summary><figure class="code-block"><figcaption><span>NexusFabricPromiseImageFactoryLike</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-114" aria-label="Copy NexusFabricPromiseImageFactoryLike">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusFabricPromiseImageFactoryLike"><code id="sample-code-114">export interface NexusFabricPromiseImageFactoryLike {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusFabricPromiseImageFactoryLike"><summary>NexusFabricPromiseImageFactoryLike</summary><figure class="code-block"><figcaption><span>NexusFabricPromiseImageFactoryLike</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-116" aria-label="Copy NexusFabricPromiseImageFactoryLike">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusFabricPromiseImageFactoryLike"><code id="sample-code-116">export interface NexusFabricPromiseImageFactoryLike {
   fromURL(url: string): Promise&lt;NexusFabricObjectLike | null | undefined&gt;;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusFabricCallbackImageFactoryLike"><summary>NexusFabricCallbackImageFactoryLike</summary><figure class="code-block"><figcaption><span>NexusFabricCallbackImageFactoryLike</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-115" aria-label="Copy NexusFabricCallbackImageFactoryLike">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusFabricCallbackImageFactoryLike"><code id="sample-code-115">export interface NexusFabricCallbackImageFactoryLike {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusFabricCallbackImageFactoryLike"><summary>NexusFabricCallbackImageFactoryLike</summary><figure class="code-block"><figcaption><span>NexusFabricCallbackImageFactoryLike</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-117" aria-label="Copy NexusFabricCallbackImageFactoryLike">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusFabricCallbackImageFactoryLike"><code id="sample-code-117">export interface NexusFabricCallbackImageFactoryLike {
   fromURL(
     url: string,
     callback: (image: NexusFabricObjectLike | null | undefined) =&gt; void,
   ): void;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusFabricCanvasLike"><summary>NexusFabricCanvasLike</summary><figure class="code-block"><figcaption><span>NexusFabricCanvasLike</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-116" aria-label="Copy NexusFabricCanvasLike">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusFabricCanvasLike"><code id="sample-code-116">export interface NexusFabricCanvasLike {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusFabricCanvasLike"><summary>NexusFabricCanvasLike</summary><figure class="code-block"><figcaption><span>NexusFabricCanvasLike</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-118" aria-label="Copy NexusFabricCanvasLike">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusFabricCanvasLike"><code id="sample-code-118">export interface NexusFabricCanvasLike {
   lowerCanvasEl?: HTMLCanvasElement;
   upperCanvasEl?: HTMLCanvasElement;
   wrapperEl?: Element;
@@ -1037,27 +1043,27 @@
   add(object: object): void;
   requestRenderAll?(): void;
   getElement?(): HTMLCanvasElement;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusFabricNamespaceLike"><summary>NexusFabricNamespaceLike</summary><figure class="code-block"><figcaption><span>NexusFabricNamespaceLike</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-117" aria-label="Copy NexusFabricNamespaceLike">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusFabricNamespaceLike"><code id="sample-code-117">export interface NexusFabricNamespaceLike {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusFabricNamespaceLike"><summary>NexusFabricNamespaceLike</summary><figure class="code-block"><figcaption><span>NexusFabricNamespaceLike</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-119" aria-label="Copy NexusFabricNamespaceLike">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusFabricNamespaceLike"><code id="sample-code-119">export interface NexusFabricNamespaceLike {
   Image?: NexusFabricCallbackImageFactoryLike | NexusFabricPromiseImageFactoryLike;
   FabricImage?: NexusFabricPromiseImageFactoryLike;
   Textbox?: new (text: string, options: Record&lt;string, string | number&gt;) =&gt; object;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapterFabricOptions"><summary>NexusResourceAdapterFabricOptions</summary><figure class="code-block"><figcaption><span>NexusResourceAdapterFabricOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-118" aria-label="Copy NexusResourceAdapterFabricOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapterFabricOptions"><code id="sample-code-118">export interface NexusResourceAdapterFabricOptions {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapterFabricOptions"><summary>NexusResourceAdapterFabricOptions</summary><figure class="code-block"><figcaption><span>NexusResourceAdapterFabricOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-120" aria-label="Copy NexusResourceAdapterFabricOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapterFabricOptions"><code id="sample-code-120">export interface NexusResourceAdapterFabricOptions {
   canvas: NexusFabricCanvasLike;
   fabric?: NexusFabricNamespaceLike;
   id?: string;
   priority?: number;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapterFabricModule"><summary>NexusResourceAdapterFabricModule</summary><figure class="code-block"><figcaption><span>NexusResourceAdapterFabricModule</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-119" aria-label="Copy NexusResourceAdapterFabricModule">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapterFabricModule"><code id="sample-code-119">export interface NexusResourceAdapterFabricModule {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceAdapterFabricModule"><summary>NexusResourceAdapterFabricModule</summary><figure class="code-block"><figcaption><span>NexusResourceAdapterFabricModule</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-121" aria-label="Copy NexusResourceAdapterFabricModule">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceAdapterFabricModule"><code id="sample-code-121">export interface NexusResourceAdapterFabricModule {
   readonly NEXUS_RESOURCE_ADAPTER_FABRIC_VERSION: string;
   readonly version: string;
   readonly ADAPTED_LIBRARY: &#39;fabric&#39;;
   readonly ADAPTED_LIBRARY_VERSION_RANGE: string;
   create(options: NexusResourceAdapterFabricOptions): NexusResourceAdapter;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusEnableDOMOptions"><summary>NexusEnableDOMOptions</summary><figure class="code-block"><figcaption><span>NexusEnableDOMOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-120" aria-label="Copy NexusEnableDOMOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusEnableDOMOptions"><code id="sample-code-120">export interface NexusEnableDOMOptions {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusEnableDOMOptions"><summary>NexusEnableDOMOptions</summary><figure class="code-block"><figcaption><span>NexusEnableDOMOptions</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-122" aria-label="Copy NexusEnableDOMOptions">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusEnableDOMOptions"><code id="sample-code-122">export interface NexusEnableDOMOptions {
   /** Rebinds click delegation to this root instead of `document`. */
   root?: Document | Element;
   /** false tears down click delegation without rebinding (opt out of zero-code entirely). */
   enabled?: boolean;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceIO"><summary>NexusResourceIO</summary><figure class="code-block"><figcaption><span>NexusResourceIO</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-121" aria-label="Copy NexusResourceIO">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceIO"><code id="sample-code-121">export interface NexusResourceIO {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceIO"><summary>NexusResourceIO</summary><figure class="code-block"><figcaption><span>NexusResourceIO</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-123" aria-label="Copy NexusResourceIO">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceIO"><code id="sample-code-123">export interface NexusResourceIO {
   onImport(handler: NexusImportEventCallback): Promise&lt;NexusResourceIOSubscriptionHandle&gt;;
   /** Fires only when the delivered event has at least one file. */
   onFiles(handler: NexusImportEventCallback): Promise&lt;NexusResourceIOSubscriptionHandle&gt;;
@@ -1066,8 +1072,8 @@
   /** Fires only when the delivered event has at least one text item. */
   onText(handler: NexusImportEventCallback): Promise&lt;NexusResourceIOSubscriptionHandle&gt;;
   /** Resolves null (not an error) when the user cancels the native dialog. */
-  pickFiles(options?: NexusPickOptions): Promise&lt;NexusImportEvent | null&gt;;
-  pickImages(options?: NexusPickOptions): Promise&lt;NexusImportEvent | null&gt;;
+  pickFiles(options?: NexusPickFilesOptions): Promise&lt;NexusImportEvent | null&gt;;
+  pickImages(options?: NexusPickFilesOptions): Promise&lt;NexusImportEvent | null&gt;;
   importDirectory(options?: NexusPickOptions): Promise&lt;NexusImportEvent | null&gt;;
   pickSaveDirectory(options?: NexusPickOptions): Promise&lt;WebUICancelledOutcome | { destinationRef: WebUIDestinationRef }&gt;;
   saveFile(bytes: WebUIResourceUploadBody, options?: NexusSaveOptions): Promise&lt;NexusSaveResult&gt;;
@@ -1084,16 +1090,16 @@
   /** Rejects with code &#39;unsupported_feature&#39; unless nexus-resource-dom.js was also loaded. */
   enableDOM(options?: NexusEnableDOMOptions): Promise&lt;boolean&gt;;
   dispose(): void;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceIOModule"><summary>NexusResourceIOModule</summary><figure class="code-block"><figcaption><span>NexusResourceIOModule</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-122" aria-label="Copy NexusResourceIOModule">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceIOModule"><code id="sample-code-122">export interface NexusResourceIOModule {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceIOModule"><summary>NexusResourceIOModule</summary><figure class="code-block"><figcaption><span>NexusResourceIOModule</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-124" aria-label="Copy NexusResourceIOModule">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceIOModule"><code id="sample-code-124">export interface NexusResourceIOModule {
   readonly NEXUS_RESOURCE_IO_VERSION: string;
   readonly version: string;
   createResourceIO(webui: NexusWebUI): NexusResourceIO;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceDOMExtension"><summary>NexusResourceDOMExtension</summary><figure class="code-block"><figcaption><span>NexusResourceDOMExtension</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-123" aria-label="Copy NexusResourceDOMExtension">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceDOMExtension"><code id="sample-code-123">export interface NexusResourceDOMExtension {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceDOMExtension"><summary>NexusResourceDOMExtension</summary><figure class="code-block"><figcaption><span>NexusResourceDOMExtension</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-125" aria-label="Copy NexusResourceDOMExtension">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceDOMExtension"><code id="sample-code-125">export interface NexusResourceDOMExtension {
   dispatch(ctx: { element: Element; event: NexusImportEvent; webui: NexusWebUI }): Promise&lt;void&gt;;
   disposeDom(): void;
   registerAdapter(adapter: NexusResourceAdapter): Promise&lt;NexusResourceAdapterHandle&gt;;
   enableDOM(options?: NexusEnableDOMOptions): Promise&lt;boolean&gt;;
-}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceDOMModule"><summary>NexusResourceDOMModule</summary><figure class="code-block"><figcaption><span>NexusResourceDOMModule</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-124" aria-label="Copy NexusResourceDOMModule">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceDOMModule"><code id="sample-code-124">export interface NexusResourceDOMModule {
+}</code></pre></figure></details><details class="source-file article-details" id="type-NexusResourceDOMModule"><summary>NexusResourceDOMModule</summary><figure class="code-block"><figcaption><span>NexusResourceDOMModule</span><div><span class="code-language">Public definitions</span><button type="button" data-copy="sample-code-126" aria-label="Copy NexusResourceDOMModule">Copy </button></div></figcaption><pre tabindex="0" aria-label="NexusResourceDOMModule"><code id="sample-code-126">export interface NexusResourceDOMModule {
   readonly NEXUS_RESOURCE_DOM_VERSION: string;
   readonly version: string;
   installInto(resourceIO: NexusResourceIO, ctx: Record&lt;string, unknown&gt;): NexusResourceDOMExtension;
