@@ -13,7 +13,11 @@ from .cursor import (
 )
 
 
-def current_window_cursor_point(context: object | None = None) -> tuple[float, float] | None:
+def current_window_cursor_point(
+    context: object | None = None,
+    *,
+    allow_inactive_hovered: bool = False,
+) -> tuple[float, float] | None:
     if is_macos():
         if context is None:
             return None
@@ -23,7 +27,7 @@ def current_window_cursor_point(context: object | None = None) -> tuple[float, f
     if is_windows():
         from .windows import current_window_cursor_point as current_windows_cursor_point
 
-        return current_windows_cursor_point(context)
+        return current_windows_cursor_point(context, allow_inactive_hovered=allow_inactive_hovered)
     return None
 
 

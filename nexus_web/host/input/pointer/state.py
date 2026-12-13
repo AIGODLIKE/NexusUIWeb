@@ -48,6 +48,7 @@ def reset_web_host_pointer_state(*, state: WebHostPointerState | None = None) ->
     active_state.surface_geometry_scheduler.clear()
     active_state.last_area_key = None
     active_state.last_over_blocking_panel = False
+    active_state.last_event_monotonic = None
     active_state.last_x = 0.0
     active_state.last_y = 0.0
     active_state.last_window_x = None

@@ -205,6 +205,7 @@ paths = [
   "nexus_web/host/window/surface_geometry/sync.py",
   "nexus_web/host/input/__init__.py",
   "nexus_web/host/input/cleanup.py",
+  "nexus_web/host/input/external_file_drop.py",
   "nexus_web/host/input/external_files.py",
   "nexus_web/host/input/web_cursor.py",
   "nexus_web/host/input/events/__init__.py",

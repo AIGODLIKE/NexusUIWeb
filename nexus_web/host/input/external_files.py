@@ -18,12 +18,10 @@ hit-testing, drop dispatch, keyboard paste) stays agnostic to it.
 from __future__ import annotations
 
 import tempfile
-import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, cast
+from typing import Literal
 
-from ...backend.viewport.area import current_context_area_key
 from ...contracts.errors import RECOVERABLE_EXCEPTIONS, ignore_exception
 from ...contracts.json import JSONValue
 from ...contracts.session import WebSessionInfo, WebSessionStatus
@@ -44,12 +42,8 @@ from ..resource_io import (
     prepare_import_items,
 )
 from ..resource_io.import_ import discard_prepared_import
-from ..window.registry import WebHostAreaKey, WebWindowRecord, WebWindowRegistry, get_web_window_registry
+from ..window.registry import WebHostAreaKey, WebWindowRecord, WebWindowRegistry
 from .pointer import WebHostPointerHit, hit_test_web_host_pointer
-from .pointer.state import get_web_host_pointer_state
-
-if TYPE_CHECKING:
-    from ...backend.resource_io.external_file_drop import ExternalFileDropAreaPoint
 
 ExternalFileSource = Literal["drop", "paste"]
 
@@ -65,7 +59,6 @@ _RESOURCE_IO_SOURCE_FOR_GESTURE: dict[ExternalFileSource, str] = {
 # the import policy a window gets when it declares no external_files /
 # resource_io.imports spec at all.
 _DEFAULT_IMPORTS_SPEC = WebResourceImportsSpec(accept=())
-_DROP_TARGET_CACHE_SECONDS = 8.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,181 +80,6 @@ class ExternalFileImportResult:
     rejected_files: int = 0
     subscription_count: int = 0
     document_subscription_count: int = 0
-
-
-@dataclass(frozen=True, slots=True)
-class _CachedDropTarget:
-    plugin_id: str
-    window_key: str
-    session_id: str
-    surface_id: str
-    document_id: str
-    connection_epoch: int
-    client_point: tuple[float, float]
-    monotonic: float
-
-
-_last_drop_target: _CachedDropTarget | None = None
-
-
-class BlenderExternalFileDropPort:
-    """Host-owned target selection, validation, cache, and dispatch port."""
-
-    def poll_drop(self, *, context: object, point: ExternalFileDropAreaPoint | None) -> bool:
-        target = _target_at_backend_point(point) if point is not None else _fallback_drop_target(context)
-        if target is not None:
-            _cache_drop_target(target)
-        return target is not None
-
-    def dispatch_drop(self, *, paths: tuple[Path, ...]) -> bool:
-        target = _cached_drop_target()
-        if target is None or not paths:
-            return False
-        result = dispatch_external_file_import(
-            record=target.record,
-            session=target.session,
-            paths=paths,
-            source="drop",
-            client_point=target.client_point,
-        )
-        return result.targeted
-
-    def clear(self) -> None:
-        clear_external_file_drop_state()
-
-
-def new_blender_external_file_drop_port() -> BlenderExternalFileDropPort:
-    return BlenderExternalFileDropPort()
-
-
-def clear_external_file_drop_state() -> None:
-    global _last_drop_target
-    _last_drop_target = None
-
-
-def _target_at_backend_point(point: ExternalFileDropAreaPoint) -> ExternalFileDropTarget | None:
-    return external_file_drop_target_at_area_point(
-        area_key=WebHostAreaKey(window_pointer=point.window_pointer, area_pointer=point.area_pointer),
-        x=point.x,
-        y=point.y,
-    )
-
-
-def _fallback_drop_target(context: object) -> ExternalFileDropTarget | None:
-    return (
-        _last_pointer_drop_target(context)
-        or _hovered_window_drop_target(context)
-        or _single_window_drop_target(context)
-    )
-
-
-def _last_pointer_drop_target(context: object) -> ExternalFileDropTarget | None:
-    state = get_web_host_pointer_state()
-    area_key = state.last_area_key
-    if area_key is None:
-        return None
-    snapshot = current_context_area_key(context)
-    if snapshot is not None and (
-        snapshot.window_pointer != area_key.window_pointer or snapshot.area_pointer != area_key.area_pointer
-    ):
-        return None
-    return external_file_drop_target_at_area_point(area_key=area_key, x=state.last_x, y=state.last_y)
-
-
-def _hovered_window_drop_target(context: object) -> ExternalFileDropTarget | None:
-    state = get_web_host_pointer_state()
-    raw_hovered_key: object = getattr(state, "hover_window_key", None)
-    if not isinstance(raw_hovered_key, tuple):
-        return None
-    hovered_values = cast(tuple[object, ...], raw_hovered_key)
-    if len(hovered_values) != 2:
-        return None
-    plugin_id, window_key = hovered_values
-    if not isinstance(plugin_id, str) or not isinstance(window_key, str):
-        return None
-    snapshot = current_context_area_key(context)
-    if snapshot is None:
-        return None
-    area_key = WebHostAreaKey(window_pointer=snapshot.window_pointer, area_pointer=snapshot.area_pointer)
-    registry = get_web_window_registry()
-    record = registry.get(plugin_id=plugin_id, window_key=window_key)
-    if record is None or not _record_accepts_drop_in_area(record, area_key=area_key):
-        return None
-    x = float(record.rect.x) + float(record.rect.width) / 2.0
-    y = float(record.rect.y) + float(record.rect.height) / 2.0
-    target = external_file_drop_target_at_area_point(area_key=area_key, x=x, y=y, registry=registry)
-    if target is None or (target.record.plugin_id, target.record.window_key) != (plugin_id, window_key):
-        return None
-    return target
-
-
-def _single_window_drop_target(context: object) -> ExternalFileDropTarget | None:
-    snapshot = current_context_area_key(context)
-    if snapshot is None:
-        return None
-    area_key = WebHostAreaKey(window_pointer=snapshot.window_pointer, area_pointer=snapshot.area_pointer)
-    registry = get_web_window_registry()
-    candidates = tuple(
-        record for record in registry.list_records() if _record_accepts_drop_in_area(record, area_key=area_key)
-    )
-    if len(candidates) != 1:
-        return None
-    record = candidates[0]
-    x = float(record.rect.x) + float(record.rect.width) / 2.0
-    y = float(record.rect.y) + float(record.rect.height) / 2.0
-    target = external_file_drop_target_at_area_point(area_key=area_key, x=x, y=y, registry=registry)
-    if target is None or (target.record.plugin_id, target.record.window_key) != (record.plugin_id, record.window_key):
-        return None
-    return target
-
-
-def _record_accepts_drop_in_area(record: WebWindowRecord, *, area_key: WebHostAreaKey) -> bool:
-    return record.session_id is not None and record.area_key == area_key and record_accepts_external_file_drop(record)
-
-
-def _cache_drop_target(target: ExternalFileDropTarget) -> None:
-    global _last_drop_target
-    document_id = target.session.document_id
-    if document_id is None:
-        _last_drop_target = None
-        return
-    _last_drop_target = _CachedDropTarget(
-        plugin_id=target.record.plugin_id,
-        window_key=target.record.window_key,
-        session_id=target.session.session_id,
-        surface_id=target.session.surface_id,
-        document_id=document_id,
-        connection_epoch=target.session.connection_epoch,
-        client_point=target.client_point,
-        monotonic=time.monotonic(),
-    )
-
-
-def _cached_drop_target() -> ExternalFileDropTarget | None:
-    cached = _last_drop_target
-    if cached is None or time.monotonic() - cached.monotonic > _DROP_TARGET_CACHE_SECONDS:
-        return None
-    registry = get_web_window_registry()
-    record = registry.get(plugin_id=cached.plugin_id, window_key=cached.window_key)
-    if (
-        record is None
-        or record.session_id != cached.session_id
-        or record.surface_id != cached.surface_id
-        or not record_accepts_external_file_drop(record)
-    ):
-        return None
-    from ...runtime.gateway.sessions import get_session
-
-    session = get_session(cached.session_id)
-    if (
-        session is None
-        or session.status != WebSessionStatus.RUNNING
-        or session.surface_id != cached.surface_id
-        or session.document_id != cached.document_id
-        or session.connection_epoch != cached.connection_epoch
-    ):
-        return None
-    return ExternalFileDropTarget(record=record, session=session, client_point=cached.client_point)
 
 
 @dataclass(frozen=True, slots=True)
@@ -557,15 +375,13 @@ def _pump_session(session: WebSessionInfo) -> None:
 
 
 __all__ = [
-    "BlenderExternalFileDropPort",
     "ExternalFileDropTarget",
     "ExternalFileImportResult",
-    "clear_external_file_drop_state",
+    "ExternalFileSource",
     "dispatch_clipboard_bitmap_paste",
     "dispatch_external_file_import",
     "external_file_drop_target_at_area_point",
     "flush_buffered_external_file_imports",
-    "new_blender_external_file_drop_port",
     "record_accepts_bitmap_paste",
     "record_accepts_external_file_drop",
 ]

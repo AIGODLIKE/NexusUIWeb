@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
@@ -238,6 +239,7 @@ class WebHostPointerState:
     surface_geometry_scheduler: WebHostSurfaceGeometryScheduler = field(default_factory=WebHostSurfaceGeometryScheduler)
     last_area_key: WebHostAreaKey | None = None
     last_over_blocking_panel: bool = False
+    last_event_monotonic: float | None = None
     last_x: float = 0.0
     last_y: float = 0.0
     last_window_x: float | None = None
@@ -287,6 +289,7 @@ class WebHostPointerState:
     def remember_event(self, event: WebHostPointerEvent) -> None:
         self.last_area_key = event.area_key
         self.last_over_blocking_panel = event.over_blocking_panel
+        self.last_event_monotonic = time.monotonic()
         self.last_x = float(event.x)
         self.last_y = float(event.y)
         self.last_window_x = event.window_x

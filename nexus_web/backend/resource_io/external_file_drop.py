@@ -2,26 +2,24 @@
 
 from __future__ import annotations
 
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Protocol
 
 from ...contracts.errors import ignore_exception
+from ...runtime.input.blender_window import context_window_pointer
 from .. import environment, registry
 from ..input.pointer import current_window_cursor_point
-from ..viewport.area import area_at_window_point
+from ..viewport.area import area_at_window_point, current_context_area_key
 
-_FILE_EXTENSIONS = ".png;.jpg;.jpeg;.webp;.gif;.svg;.txt;.md;.json;.csv;.css"
+_FILE_EXTENSIONS = ".png;.jpg;.jpeg;.webp;.gif;.svg;.hdr;.txt;.md;.json;.csv;.css;.excalidraw"
 _FILE_EXTENSION_SET = frozenset(value for value in _FILE_EXTENSIONS.split(";") if value)
 _OPERATOR_IDNAME = "nexus_web.external_file_import"
-_RECENT_WEB_DROP_SUPPRESSION_SECONDS = 2.0
 _MISSING_POLL_DROP: Final = object()
 _file_drop_operator_class: type[object] | None = None
 _file_drop_handler_class: type[object] | None = None
 _file_drop_port: ExternalFileDropPort | None = None
-_last_web_drop_monotonic: float | None = None
 _native_file_handler_patches: dict[type[object], _NativeFileHandlerPatch] = {}
 
 
@@ -31,10 +29,23 @@ class ExternalFileDropAreaPoint:
     area_pointer: int
     x: float
     y: float
+    over_blocking_panel: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class ExternalFileDropProbe:
+    coordinates_available: bool
+    point: ExternalFileDropAreaPoint | None = None
+    blocked_by_blender_ui: bool = False
+    window_pointer: int | None = None
+    area_pointer: int | None = None
+    non_bindable_area: bool = False
 
 
 class ExternalFileDropPort(Protocol):
-    def poll_drop(self, *, context: object, point: ExternalFileDropAreaPoint | None) -> bool: ...
+    def poll_drop(self, *, probe: ExternalFileDropProbe) -> bool: ...
+
+    def should_suppress_native_drop(self, *, probe: ExternalFileDropProbe) -> bool: ...
 
     def dispatch_drop(self, *, paths: tuple[Path, ...]) -> bool: ...
 
@@ -139,12 +150,19 @@ def _file_drop_registration_parts() -> _FileDropRegistrationParts | None:
 def _make_file_drop_operator_class(parts: _FileDropRegistrationParts) -> type[object]:
     def invoke(self: object, context: object, event: object) -> set[str]:
         port = _file_drop_port
-        if port is not None:
-            port.poll_drop(context=context, point=_area_point_from_event(context, event))
+        if port is None:
+            return {"CANCELLED"}
+        if not port.poll_drop(probe=_drop_probe_from_event(context, event)):
+            return {"CANCELLED"}
         return _execute_external_file_import(operator=self)
 
     def execute(self: object, context: object) -> set[str]:
-        del context
+        _, _, non_bindable_area, blocked_by_region = _probe_context_identity(context)
+        if blocked_by_region or non_bindable_area:
+            port = _file_drop_port
+            if port is not None:
+                port.poll_drop(probe=_unavailable_drop_probe(context))
+            return {"CANCELLED"}
         return _execute_external_file_import(operator=self)
 
     namespace: dict[str, object] = {
@@ -221,10 +239,8 @@ def uninstall_external_file_drop_handler() -> None:
 
     global _file_drop_operator_class
     global _file_drop_handler_class
-    global _last_web_drop_monotonic
     handler_class = _file_drop_handler_class
     operator_class = _file_drop_operator_class
-    _last_web_drop_monotonic = None
     _clear_file_drop_port()
     errors: list[RuntimeError] = []
     try:
@@ -275,7 +291,14 @@ def _poll_drop(context: object) -> bool:
     port = _file_drop_port
     if port is None:
         return False
-    return port.poll_drop(context=context, point=_current_area_point(context))
+    return port.poll_drop(probe=_current_drop_probe(context))
+
+
+def _should_suppress_native_drop(context: object) -> bool:
+    port = _file_drop_port
+    if port is None:
+        return False
+    return port.should_suppress_native_drop(probe=_current_drop_probe(context))
 
 
 def _install_native_file_handler_suppression() -> None:
@@ -367,7 +390,7 @@ def _handler_extensions_overlap(value: object) -> bool:
 def _make_native_suppression_poll_drop(original_poll_drop: Callable[[object], object]) -> object:
     def poll_drop(cls: type[object], context: object) -> bool:
         del cls
-        if _poll_drop(context) or _recent_web_drop_suppression_active():
+        if _should_suppress_native_drop(context):
             return False
         return bool(original_poll_drop(context))
 
@@ -382,44 +405,78 @@ def _delete_file_handler_poll_drop(handler_class: type[object]) -> None:
     type.__delattr__(handler_class, "poll_drop")
 
 
-def _area_point_from_event(context: object, event: object) -> ExternalFileDropAreaPoint | None:
-    x = getattr(event, "mouse_x", None)
-    y = getattr(event, "mouse_y", None)
-    if not isinstance(x, int | float) or isinstance(x, bool):
-        return None
-    if not isinstance(y, int | float) or isinstance(y, bool):
-        return None
-    return _area_point(context, window_x=float(x), window_y=float(y))
+def _context_over_blocking_region(context: object) -> bool:
+    region = getattr(context, "region", None)
+    region_type = getattr(region, "type", None)
+    return isinstance(region_type, str) and bool(region_type) and region_type != "WINDOW"
 
 
-def _current_area_point(context: object) -> ExternalFileDropAreaPoint | None:
-    cursor = current_window_cursor_point(context)
-    if cursor is None:
-        return None
-    return _area_point(context, window_x=cursor[0], window_y=cursor[1])
+def _probe_context_identity(context: object) -> tuple[int | None, int | None, bool, bool]:
+    blocked_by_region = _context_over_blocking_region(context)
+    area_key = current_context_area_key(context)
+    if area_key is not None:
+        return (area_key.window_pointer, area_key.area_pointer, False, blocked_by_region)
+    non_bindable_area = getattr(context, "area", None) is not None
+    window_ptr = context_window_pointer(context)
+    return (window_ptr if window_ptr > 0 else None, None, non_bindable_area, blocked_by_region)
 
 
-def _area_point(context: object, *, window_x: float, window_y: float) -> ExternalFileDropAreaPoint | None:
-    point = area_at_window_point(context, window_x=window_x, window_y=window_y)
-    if point is None:
-        return None
-    return ExternalFileDropAreaPoint(
-        window_pointer=point.window_pointer,
-        area_pointer=point.area_pointer,
-        x=point.region_x,
-        y=point.region_y,
+def _unavailable_drop_probe(context: object) -> ExternalFileDropProbe:
+    window_pointer, area_pointer, non_bindable_area, blocked_by_region = _probe_context_identity(context)
+    return ExternalFileDropProbe(
+        coordinates_available=False,
+        blocked_by_blender_ui=blocked_by_region,
+        window_pointer=window_pointer,
+        area_pointer=area_pointer,
+        non_bindable_area=non_bindable_area,
     )
 
 
-def _mark_web_drop_dispatched() -> None:
-    global _last_web_drop_monotonic
-    _last_web_drop_monotonic = time.monotonic()
+def _drop_probe_from_event(context: object, event: object) -> ExternalFileDropProbe:
+    x = getattr(event, "mouse_x", None)
+    y = getattr(event, "mouse_y", None)
+    if not isinstance(x, int | float) or isinstance(x, bool):
+        return _unavailable_drop_probe(context)
+    if not isinstance(y, int | float) or isinstance(y, bool):
+        return _unavailable_drop_probe(context)
+    return _drop_probe_at_window_point(context, window_x=float(x), window_y=float(y))
 
 
-def _recent_web_drop_suppression_active() -> bool:
-    if _last_web_drop_monotonic is None:
-        return False
-    return time.monotonic() - _last_web_drop_monotonic <= _RECENT_WEB_DROP_SUPPRESSION_SECONDS
+def _current_drop_probe(context: object) -> ExternalFileDropProbe:
+    cursor = current_window_cursor_point(context, allow_inactive_hovered=True)
+    if cursor is None:
+        return _unavailable_drop_probe(context)
+    return _drop_probe_at_window_point(context, window_x=cursor[0], window_y=cursor[1])
+
+
+def _drop_probe_at_window_point(context: object, *, window_x: float, window_y: float) -> ExternalFileDropProbe:
+    window_pointer, area_pointer, non_bindable_area, blocked_by_region = _probe_context_identity(context)
+    point = area_at_window_point(context, window_x=window_x, window_y=window_y)
+    if point is None:
+        return ExternalFileDropProbe(
+            coordinates_available=True,
+            point=None,
+            blocked_by_blender_ui=blocked_by_region,
+            window_pointer=window_pointer,
+            area_pointer=area_pointer,
+            non_bindable_area=non_bindable_area,
+        )
+    same_context_area = (not non_bindable_area) and (area_pointer is None or point.area_pointer == area_pointer)
+    over_blocking = point.over_blocking_panel or (blocked_by_region and same_context_area)
+    return ExternalFileDropProbe(
+        coordinates_available=True,
+        point=ExternalFileDropAreaPoint(
+            window_pointer=point.window_pointer,
+            area_pointer=point.area_pointer,
+            x=point.region_x,
+            y=point.region_y,
+            over_blocking_panel=over_blocking,
+        ),
+        blocked_by_blender_ui=over_blocking,
+        window_pointer=point.window_pointer,
+        area_pointer=point.area_pointer,
+        non_bindable_area=False,
+    )
 
 
 def _execute_external_file_import(*, operator: object) -> set[str]:
@@ -428,7 +485,6 @@ def _execute_external_file_import(*, operator: object) -> set[str]:
     if port is None or not paths:
         return {"CANCELLED"}
     if port.dispatch_drop(paths=paths):
-        _mark_web_drop_dispatched()
         return {"FINISHED"}
     return {"CANCELLED"}
 
@@ -451,6 +507,7 @@ def _operator_paths(operator: object) -> tuple[Path, ...]:
 __all__ = [
     "ExternalFileDropAreaPoint",
     "ExternalFileDropPort",
+    "ExternalFileDropProbe",
     "install_external_file_drop_handler",
     "uninstall_external_file_drop_handler",
 ]

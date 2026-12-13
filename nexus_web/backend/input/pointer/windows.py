@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.wintypes as wintypes
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from ctypes import POINTER, byref, c_bool
 from pathlib import Path
 from typing import cast
@@ -277,26 +277,68 @@ def clear_all_windows_native_window_contexts() -> None:
     clear_windows_native_windows()
 
 
-def current_window_cursor_point(context: object | None = None) -> tuple[float, float] | None:
+def _is_sole_blender_window(context: object, window_pointer: int) -> bool:
+    raw_windows = getattr(getattr(context, "window_manager", None), "windows", None)
+    if not isinstance(raw_windows, Iterable):
+        return False
+    windows = tuple(cast(Iterable[object], raw_windows))
+    if len(windows) != 1:
+        return False
+    as_pointer = getattr(windows[0], "as_pointer", None)
+    return callable(as_pointer) and as_pointer() == window_pointer
+
+
+def _resolve_inactive_hovered_hwnd(context: object) -> int | None:
+    window_pointer = _context_window_pointer(context)
+    if window_pointer <= 0:
+        return None
+    foreground = _resolve_current_process_foreground_hwnd()
+    existing = resolve_windows_native_window(
+        window_pointer=window_pointer,
+        validate=_is_current_process_window,
+    )
+    hovered = _resolve_current_process_cursor_root_hwnd()
+    if existing is not None:
+        if existing == foreground or hovered == existing or (foreground is None and hovered is None):
+            return existing
+        return None
+    if hovered is None:
+        return None
+    if hovered == foreground:
+        remember_windows_native_window(window_pointer=window_pointer, hwnd=hovered)
+        return hovered
+    return hovered if _is_sole_blender_window(context, window_pointer) else None
+
+
+def current_window_cursor_point(
+    context: object | None = None,
+    *,
+    allow_inactive_hovered: bool = False,
+) -> tuple[float, float] | None:
     """Return one verified Blender window cursor point in Blender coordinates."""
 
     user32 = _get_user32()
-    hwnd = (
-        _resolve_current_process_foreground_hwnd()
-        if context is None
-        else prepare_windows_native_window_context(context)
-    )
+    if context is None:
+        hwnd = _resolve_current_process_foreground_hwnd()
+    elif allow_inactive_hovered:
+        hwnd = _resolve_inactive_hovered_hwnd(context)
+    else:
+        hwnd = prepare_windows_native_window_context(context)
     if user32 is None or hwnd is None:
         return None
     client_rect = RECT()
     get_client_rect = cast(Callable[[int, object], bool], user32.GetClientRect)
     if not bool(get_client_rect(hwnd, byref(client_rect))):
         return None
-    client_height = max(1, int(client_rect.bottom - client_rect.top))
+    raw_width = int(client_rect.right - client_rect.left)
+    raw_height = int(client_rect.bottom - client_rect.top)
+    client_height = max(1, raw_height)
     point = POINT()
     get_cursor_pos = cast(Callable[[object], bool], user32.GetCursorPos)
     screen_to_client = cast(Callable[[int, object], bool], user32.ScreenToClient)
     if not bool(get_cursor_pos(byref(point))) or not bool(screen_to_client(hwnd, byref(point))):
+        return None
+    if allow_inactive_hovered and not (0 <= int(point.x) < raw_width and 0 <= int(point.y) < raw_height):
         return None
     # Blender numbers client pixel rows from zero at the bottom.
     return (float(int(point.x)), float(client_height - 1 - int(point.y)))

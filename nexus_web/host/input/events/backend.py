@@ -73,7 +73,7 @@ class BlenderWebHostEventBackend:
 
     def install_external_file_drop_handler(self) -> bool:
         from ....backend import install_external_file_drop_handler
-        from ..external_files import new_blender_external_file_drop_port
+        from ..external_file_drop import new_blender_external_file_drop_port
 
         return install_external_file_drop_handler(new_blender_external_file_drop_port())
 
