@@ -86,24 +86,39 @@ def scan_web_auto_reload_root_slice(
         root_state.scan = _new_scan_cursor(root_state.root, now_monotonic=now_monotonic)
     cursor = root_state.scan
     deadline = time.perf_counter() + max(0.0, budget_seconds)
-    processed = 0
+    work_units = 0
     try:
-        while processed == 0 or time.perf_counter() < deadline:
-            if cursor.iterator is None:
-                if not cursor.pending_directories:
-                    _finish_root_scan(root_state, cursor, now_monotonic=now_monotonic)
-                    return
-                cursor.iterator = os.scandir(cursor.pending_directories.pop())
-            iterator = cursor.iterator
-            try:
-                entry = next(iterator)
-            except StopIteration:
-                cursor.close()
-                continue
-            processed += 1
-            _append_scan_entry(cursor, entry)
+        while work_units == 0 or time.perf_counter() < deadline:
+            if not _advance_root_scan_step(root_state, cursor, now_monotonic=now_monotonic):
+                return
+            work_units += 1
     except OSError as exc:
         _fail_root_scan(root_state, exc, now_monotonic=now_monotonic)
+
+
+def _advance_root_scan_step(
+    root_state: WebAutoReloadRootState,
+    cursor: _ScanCursor,
+    *,
+    now_monotonic: float,
+) -> bool:
+    iterator = cursor.iterator
+    if iterator is None:
+        if not cursor.pending_directories:
+            _finish_root_scan(root_state, cursor, now_monotonic=now_monotonic)
+            return False
+        cursor.iterator = os.scandir(cursor.pending_directories.pop())
+        return True
+    try:
+        entry = next(iterator)
+    except StopIteration:
+        cursor.close()
+        if not cursor.pending_directories:
+            _finish_root_scan(root_state, cursor, now_monotonic=now_monotonic)
+            return False
+        return True
+    _append_scan_entry(cursor, entry)
+    return True
 
 
 def close_web_auto_reload_root_scan(root_state: WebAutoReloadRootState) -> None:

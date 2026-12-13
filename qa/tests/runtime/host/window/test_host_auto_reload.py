@@ -11,8 +11,11 @@ from typing_extensions import override
 from nexus_web import web
 from nexus_web.contracts.session import WebSessionInfo, WebSessionStatus
 from nexus_web.contracts.window import WebWindowSpec
-from nexus_web.host.window import auto_reload_scan
+from nexus_web.host.window import auto_reload, auto_reload_scan
 from nexus_web.host.window.auto_reload import (
+    AUTO_RELOAD_SCAN_CONTINUE_SECONDS,
+    AUTO_RELOAD_SCAN_INTERVAL_SECONDS,
+    AUTO_RELOAD_SCAN_SLICE_SECONDS,
     WebHostAutoReloadState,
     prepare_web_host_auto_reload,
     sync_web_host_auto_reload,
@@ -141,6 +144,68 @@ class _ZeroInodeDirEntry:
 
 def _always_needs_inode_fallback(_entry_stat: os.stat_result) -> bool:
     return True
+
+
+class _ControlledScandirIterator:
+    def __init__(
+        self,
+        clock: _ControlledScanClock,
+        inner: auto_reload_scan._ScandirIterator,
+        directory_name: str,
+    ) -> None:
+        self._clock = clock
+        self._inner = inner
+        self._directory_name = directory_name
+
+    def __next__(self) -> os.DirEntry[str]:
+        try:
+            entry = next(self._inner)
+        except StopIteration:
+            self._clock.now += self._clock.close_cost
+            self._clock.events.append(("end", self._directory_name))
+            raise
+        self._clock.now += self._clock.read_cost
+        self._clock.events.append(("read", entry.name))
+        return entry
+
+    def close(self) -> None:
+        self._inner.close()
+
+
+class _ControlledScanClock:
+    def __init__(self, *, open_cost: float, read_cost: float, close_cost: float) -> None:
+        self.now = 0.0
+        self.open_cost = open_cost
+        self.read_cost = read_cost
+        self.close_cost = close_cost
+        self.events: list[tuple[str, str]] = []
+        self._real_scandir = os.scandir
+
+    def perf_counter(self) -> float:
+        return self.now
+
+    def scandir(self, path: os.PathLike[str] | str) -> _ControlledScandirIterator:
+        self.now += self.open_cost
+        directory_name = Path(path).name
+        self.events.append(("open", directory_name))
+        return _ControlledScandirIterator(self, self._real_scandir(path), directory_name)
+
+
+def _install_controlled_scan_clock(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    open_cost: float,
+    read_cost: float,
+    close_cost: float,
+) -> _ControlledScanClock:
+    clock = _ControlledScanClock(open_cost=open_cost, read_cost=read_cost, close_cost=close_cost)
+    monkeypatch.setattr(auto_reload_scan.time, "perf_counter", clock.perf_counter)
+    monkeypatch.setattr(auto_reload_scan.os, "scandir", clock.scandir)
+    return clock
+
+
+def _single_root_state(state: WebHostAutoReloadState) -> auto_reload_scan.WebAutoReloadRootState:
+    return next(iter(state.roots.values()))
 
 
 def test_auto_reload_recovers_windows_inode_from_path_stat(
@@ -502,3 +567,234 @@ def test_auto_reload_recovers_after_root_disappears_and_cleans_up_when_window_cl
     assert _sync(registry, runtime, state, 2.5) is False
     assert state.roots == {}
     assert state.windows == {}
+
+
+def test_auto_reload_enforces_scan_budget_across_empty_directories_and_mixed_tree(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for index in range(20):
+        (tmp_path / f"empty-{index:02d}").mkdir()
+    (tmp_path / "empty-chain" / "a" / "b" / "c").mkdir(parents=True)
+    (tmp_path / "assets" / "styles").mkdir(parents=True)
+    (tmp_path / "assets" / "styles" / "main.css").write_text("body{}", encoding="utf-8")
+    (tmp_path / "scripts" / "nested").mkdir(parents=True)
+    (tmp_path / "scripts" / "nested" / "app.js").write_text("main()", encoding="utf-8")
+    record, session = _record_and_session(tmp_path)
+    registry = WebWindowRegistry()
+    state = WebHostAutoReloadState()
+
+    step_cost = 0.0015
+    clock = _install_controlled_scan_clock(
+        monkeypatch,
+        open_cost=step_cost,
+        read_cost=step_cost,
+        close_cost=step_cost,
+    )
+
+    prepare_web_host_auto_reload(record, state=state, now_monotonic=0.0)
+    assert _single_root_state(state).scan is not None
+    assert _single_root_state(state).applied_snapshot is None
+    assert _single_root_state(state).observed_snapshot is None
+    assert _single_root_state(state).generation == 0
+    assert clock.now <= AUTO_RELOAD_SCAN_SLICE_SECONDS + step_cost + 1e-9
+
+    _register_bound(registry, record, session)
+    runtime = _AutoReloadRuntime((session,))
+    slice_count = 1
+    empty_dir_only_slices = 0
+    now = 0.02
+    for _ in range(200):
+        current_root = _single_root_state(state)
+        assert current_root.applied_snapshot is None
+        assert current_root.observed_snapshot is None
+        before_time = clock.now
+        before_events = len(clock.events)
+        _sync(registry, runtime, state, now, budget=AUTO_RELOAD_SCAN_SLICE_SECONDS)
+        slice_events = clock.events[before_events:]
+        slice_elapsed = clock.now - before_time
+        assert len(slice_events) >= 1
+        assert slice_elapsed <= AUTO_RELOAD_SCAN_SLICE_SECONDS + step_cost + 1e-9
+        if all(kind in {"open", "end"} for kind, _ in slice_events):
+            empty_dir_only_slices += 1
+        slice_count += 1
+        now += 0.02
+        if _single_root_state(state).scan is None:
+            break
+
+    final_root = _single_root_state(state)
+    assert final_root.scan is None
+    assert slice_count > 10
+    assert empty_dir_only_slices >= 5
+    assert final_root.applied_snapshot is not None
+    assert set(final_root.applied_snapshot) == {
+        "index.html",
+        "assets/styles/main.css",
+        "scripts/nested/app.js",
+    }
+
+
+def test_auto_reload_advances_exactly_one_step_when_one_directory_call_exceeds_budget(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / "empty-a").mkdir()
+    (tmp_path / "empty-b").mkdir()
+    record, session = _record_and_session(tmp_path)
+    registry = WebWindowRegistry()
+    state = WebHostAutoReloadState()
+
+    clock = _install_controlled_scan_clock(
+        monkeypatch,
+        open_cost=0.01,
+        read_cost=0.01,
+        close_cost=0.01,
+    )
+
+    prepare_web_host_auto_reload(record, state=state, now_monotonic=0.0)
+    assert clock.events == [("open", tmp_path.name)]
+    assert _single_root_state(state).scan is not None
+    assert _single_root_state(state).applied_snapshot is None
+
+    _register_bound(registry, record, session)
+    runtime = _AutoReloadRuntime((session,))
+    now = 0.02
+    steps = 1
+    for _ in range(30):
+        assert _single_root_state(state).applied_snapshot is None
+        before_events = len(clock.events)
+        _sync(registry, runtime, state, now, budget=AUTO_RELOAD_SCAN_SLICE_SECONDS)
+        assert len(clock.events) - before_events == 1
+        steps += 1
+        now += 0.02
+        if _single_root_state(state).scan is None:
+            break
+
+    final_root = _single_root_state(state)
+    assert final_root.scan is None
+    assert steps == 9
+    assert final_root.applied_snapshot is not None
+    assert set(final_root.applied_snapshot) == {"index.html"}
+
+
+def test_auto_reload_keeps_existing_snapshot_unchanged_during_multi_slice_empty_dir_rescan(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    record, session = _record_and_session(tmp_path)
+    registry = WebWindowRegistry()
+    state = WebHostAutoReloadState()
+    prepare_web_host_auto_reload(record, state=state, now_monotonic=0.0)
+    _register_bound(registry, record, session)
+    runtime = _AutoReloadRuntime((session,))
+    initial_root = _single_root_state(state)
+    assert initial_root.applied_snapshot is not None
+    assert set(initial_root.applied_snapshot) == {"index.html"}
+
+    for index in range(15):
+        (tmp_path / f"empty-{index:02d}").mkdir()
+    (tmp_path / "nested").mkdir()
+    (tmp_path / "nested" / "theme.css").write_text("body{color:blue}", encoding="utf-8")
+
+    clock = _install_controlled_scan_clock(
+        monkeypatch,
+        open_cost=0.002,
+        read_cost=0.002,
+        close_cost=0.002,
+    )
+
+    now = 0.5
+    intermediate_slices = 0
+    _sync(registry, runtime, state, now, budget=AUTO_RELOAD_SCAN_SLICE_SECONDS)
+    assert _single_root_state(state).scan is not None
+    for _ in range(100):
+        current_root = _single_root_state(state)
+        if current_root.scan is None:
+            break
+        intermediate_slices += 1
+        assert current_root.applied_snapshot is not None
+        assert set(current_root.applied_snapshot) == {"index.html"}
+        assert current_root.observed_snapshot is not None
+        assert set(current_root.observed_snapshot) == {"index.html"}
+        assert current_root.generation == 0
+        assert runtime.reload_calls == []
+        now += 0.02
+        before_time = clock.now
+        _sync(registry, runtime, state, now, budget=AUTO_RELOAD_SCAN_SLICE_SECONDS)
+        assert clock.now - before_time <= AUTO_RELOAD_SCAN_SLICE_SECONDS + 0.002 + 1e-9
+
+    observed_root = _single_root_state(state)
+    assert observed_root.scan is None
+    assert intermediate_slices >= 5
+    assert observed_root.observed_snapshot is not None
+    assert set(observed_root.observed_snapshot) == {"index.html", "nested/theme.css"}
+    assert observed_root.applied_snapshot is not None
+    assert set(observed_root.applied_snapshot) == {"index.html"}
+    assert runtime.reload_calls == []
+
+    # Complete the post-settle confirmation scan across slices.
+    settle_now = now + 1.0
+    _sync(registry, runtime, state, settle_now, budget=AUTO_RELOAD_SCAN_SLICE_SECONDS)
+    for _ in range(100):
+        if _single_root_state(state).scan is None:
+            break
+        settle_now += 0.02
+        _sync(registry, runtime, state, settle_now, budget=AUTO_RELOAD_SCAN_SLICE_SECONDS)
+
+    settled_root = _single_root_state(state)
+    assert settled_root.scan is None
+    assert settled_root.applied_snapshot is not None
+    assert set(settled_root.applied_snapshot) == {"index.html", "nested/theme.css"}
+    assert settled_root.generation == 1
+    assert runtime.reload_calls == [("plugin.auto", "main")]
+
+
+def test_auto_reload_timer_tick_continues_from_budgeted_prescan_cursor(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for index in range(10):
+        (tmp_path / f"empty-{index:02d}").mkdir()
+    (tmp_path / "deep").mkdir()
+    (tmp_path / "deep" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    record, session = _record_and_session(tmp_path)
+    registry = WebWindowRegistry()
+    state = WebHostAutoReloadState(timer_registered=True)
+    runtime = _AutoReloadRuntime((session,))
+
+    _install_controlled_scan_clock(
+        monkeypatch,
+        open_cost=0.002,
+        read_cost=0.002,
+        close_cost=0.002,
+    )
+    monotonic_now = 0.0
+
+    def _monotonic() -> float:
+        nonlocal monotonic_now
+        monotonic_now += AUTO_RELOAD_SCAN_CONTINUE_SECONDS
+        return monotonic_now
+
+    monkeypatch.setattr(auto_reload.time, "monotonic", _monotonic)
+    monkeypatch.setattr(auto_reload, "get_web_window_registry", lambda: registry)
+    monkeypatch.setattr(auto_reload, "GatewayWebHostAutoReloadRuntimePort", lambda: runtime)
+
+    prepare_web_host_auto_reload(record, state=state, now_monotonic=0.0)
+    assert _single_root_state(state).scan is not None
+    assert _single_root_state(state).applied_snapshot is None
+
+    _register_bound(registry, record, session)
+    intervals: list[float | None] = []
+    for _ in range(100):
+        interval = auto_reload._auto_reload_timer_tick(state)
+        intervals.append(interval)
+        if interval == AUTO_RELOAD_SCAN_INTERVAL_SECONDS:
+            break
+
+    final_root = _single_root_state(state)
+    assert len(intervals) > 3
+    assert all(interval == AUTO_RELOAD_SCAN_CONTINUE_SECONDS for interval in intervals[:-1])
+    assert intervals[-1] == AUTO_RELOAD_SCAN_INTERVAL_SECONDS
+    assert final_root.scan is None
+    assert final_root.applied_snapshot is not None
+    assert set(final_root.applied_snapshot) == {"index.html", "deep/app.js"}
