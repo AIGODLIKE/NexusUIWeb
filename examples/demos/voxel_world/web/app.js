@@ -220,6 +220,7 @@
         setRoamVisibility(result.phase);
         setStatusKey("status.roamEntering");
       }
+      else if (result.status === "invalid_transform") setStatusKey("status.roamInvalidTransform", {}, true);
       else setStatusKey("status.generateFirst", {}, true);
     } catch (error) { setStatusKey("status.roamStartFailed", {}, true); }
     finally { button.disabled = false; }
@@ -266,7 +267,10 @@
             await bridge.event.on("plugin.voxel_world.roam.state", (event) => {
               const phase = event && typeof event.phase === "string" ? event.phase : "idle";
               setRoamVisibility(phase);
-              setStatusKey(phase === "active" ? "status.roamActive" : phase === "entering" ? "status.roamPreparing" : "status.roamEnded");
+              if (phase === "active") setStatusKey("status.roamActive");
+              else if (phase === "entering") setStatusKey("status.roamPreparing");
+              else if (event && event.reason === "invalid_transform") setStatusKey("status.roamInvalidTransform", {}, true);
+              else setStatusKey("status.roamEnded");
             });
           }
           webuiRef = bridge;

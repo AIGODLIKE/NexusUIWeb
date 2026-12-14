@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from typing import Final
 
 from ....shared import _blender
@@ -24,11 +25,18 @@ BLOCK_SCALE: Final = 0.1
 _ROOT_NAME: Final = "Voxel World Root"
 _COLLECTION_NAME: Final = "Voxel World"
 
-_world: dict[str, object] | None = None
-_removed_cells: set[tuple[int, int, int]] = set()
+
+@dataclass(slots=True)
+class _TerrainRecord:
+    scene_uid: int
+    target: str
+    world: dict[str, object]
+    removed_cells: set[tuple[int, int, int]] = field(default_factory=set)
+
+
+_terrains: dict[str, _TerrainRecord] = {}
 _generation_token = 0
 _building = False
-_world_target: str | None = None
 _partial_collection: object | None = None
 _generation_notify: Callable[[str], None] | None = None
 
@@ -68,21 +76,169 @@ class PreviewSettings:
         self._paused.clear()
 
 
-scene_preview = PreviewSettings()
+class _ViewportPreviewSettings:
+    """Track reversible overrides on shared 3D viewports independently from scenes."""
+
+    def __init__(self) -> None:
+        self._active: list[tuple[object, str, object, object]] = []
+        self._paused: list[tuple[object, str, object, object]] = []
+
+    def apply(
+        self,
+        target: object,
+        name: str,
+        value: object,
+    ) -> tuple[str, int, tuple[object, str, object, object] | None, object] | None:
+        current = getattr(target, name)
+        for index, (entry_target, entry_name, before, expected) in enumerate(self._active):
+            try:
+                same_target = entry_target == target
+            except (ReferenceError, RuntimeError):
+                continue
+            if not same_target or entry_name != name:
+                continue
+            if current == value and expected == value:
+                return None
+            if current != value:
+                setattr(target, name, value)
+            updated_before = before if current == expected else current
+            previous = (entry_target, entry_name, before, expected)
+            self._active[index] = (target, name, updated_before, getattr(target, name))
+            return ("replace", index, previous, current)
+        if current == value:
+            return None
+        setattr(target, name, value)
+        self._active.append((target, name, current, getattr(target, name)))
+        return ("append", len(self._active) - 1, None, current)
+
+    def rollback(
+        self,
+        changes: list[tuple[str, int, tuple[object, str, object, object] | None, object]],
+    ) -> None:
+        while changes:
+            kind, index, previous, previous_value = changes.pop()
+            if kind == "append" and index < len(self._active):
+                target, name, _restore, expected = self._active.pop(index)
+                try:
+                    if getattr(target, name) == expected:
+                        setattr(target, name, previous_value)
+                except (AttributeError, ReferenceError, RuntimeError, TypeError):
+                    pass
+            elif kind == "replace" and previous is not None and index < len(self._active):
+                target, name, _restore, expected = self._active[index]
+                self._active[index] = previous
+                try:
+                    if getattr(target, name) == expected:
+                        setattr(target, name, previous_value)
+                except (AttributeError, ReferenceError, RuntimeError, TypeError):
+                    pass
+
+    def pause(self) -> None:
+        PreviewSettings._reverse(self._active, self._paused)
+
+    def resume(self) -> None:
+        PreviewSettings._reverse(self._paused, self._active)
+
+    def restore(self) -> None:
+        self.pause()
+        self._paused.clear()
+
+
+class ScenePreviewManager:
+    """Keep per-scene preview overrides separate from shared 3D viewport overrides."""
+
+    def __init__(self) -> None:
+        self._scenes: dict[int, PreviewSettings] = {}
+        self._viewports = _ViewportPreviewSettings()
+
+    def prepare_scene(self, scene_uid: int) -> PreviewSettings | None:
+        previous = self._scenes.get(scene_uid)
+        if previous is not None:
+            previous.pause()
+        return previous
+
+    def commit_scene(self, scene_uid: int, preview: PreviewSettings) -> None:
+        self._scenes[scene_uid] = preview
+
+    def apply_viewport(
+        self,
+        target: object,
+        name: str,
+        value: object,
+    ) -> tuple[str, int, tuple[object, str, object, object] | None, object] | None:
+        return self._viewports.apply(target, name, value)
+
+    def rollback_viewports(
+        self,
+        changes: list[tuple[str, int, tuple[object, str, object, object] | None, object]],
+    ) -> None:
+        self._viewports.rollback(changes)
+
+    def prune_scenes(self, live_scene_uids: set[int]) -> None:
+        for scene_uid in [uid for uid in self._scenes if uid not in live_scene_uids]:
+            self._scenes.pop(scene_uid, None)
+
+    def pause(self) -> None:
+        for preview in self._scenes.values():
+            preview.pause()
+        self._viewports.pause()
+
+    def resume(self) -> None:
+        for preview in self._scenes.values():
+            preview.resume()
+        self._viewports.resume()
+
+    def restore(self) -> None:
+        for preview in self._scenes.values():
+            preview.restore()
+        self._scenes.clear()
+        self._viewports.restore()
+
+
+scene_preview = ScenePreviewManager()
+
+
+def _prune_stale_state(bpy: object) -> None:
+    live_scenes = {scene.session_uid: scene for scene in bpy.data.scenes}
+    scene_preview.prune_scenes(set(live_scenes))
+    stale_targets: list[str] = []
+    for target, record in _terrains.items():
+        scene = live_scenes.get(record.scene_uid)
+        if scene is None:
+            stale_targets.append(target)
+            continue
+        collection = _editable_collection(bpy, scene)
+        if _terrain_target(scene, collection) != target:
+            stale_targets.append(target)
+    for target in stale_targets:
+        _terrains.pop(target, None)
+
+
+def _current_terrain(bpy: object) -> tuple[object, object, _TerrainRecord] | None:
+    _prune_stale_state(bpy)
+    scene = bpy.context.scene
+    collection = _editable_collection(bpy, scene)
+    target = _terrain_target(scene, collection)
+    if collection is None or target is None:
+        return None
+    record = _terrains.get(target)
+    if record is None:
+        return None
+    return scene, collection, record
 
 
 def last_terrain() -> tuple[dict[str, object], object] | None:
     """Return the finished world and its registered root in the current scene."""
 
     bpy = _blender.load_bpy_module()
-    if _world is None or bpy is None:
+    if bpy is None:
         return None
-    scene = bpy.context.scene
-    collection = _editable_collection(bpy, scene)
-    if collection is None or _terrain_target(scene, collection) != _world_target:
+    current = _current_terrain(bpy)
+    if current is None:
         return None
+    _scene, collection, record = current
     root = collection.get(_OBJECTS_KEY, {}).get("root")
-    return None if root is None else (_world, root)
+    return None if root is None else (record.world, root)
 
 
 def last_world() -> dict[str, object] | None:
@@ -91,9 +247,15 @@ def last_world() -> dict[str, object] | None:
 
 
 def excavated_cells() -> frozenset[tuple[int, int, int]]:
-    """Snapshot the current world's successfully rebuilt excavations."""
+    """Snapshot the current scene world's successfully rebuilt excavations."""
 
-    return frozenset(_removed_cells)
+    bpy = _blender.load_bpy_module()
+    if bpy is None:
+        return frozenset()
+    current = _current_terrain(bpy)
+    if current is None:
+        return frozenset()
+    return frozenset(current[2].removed_cells)
 
 
 def build_in_progress() -> bool:
@@ -122,12 +284,9 @@ def cancel_generation(status: str = "cancelled") -> None:
 def abandon_for_file_load() -> None:
     """Drop all references owned by the file Blender is about to replace."""
 
-    global _world, _removed_cells, _world_target
     cancel_generation()
     scene_preview.restore()
-    _world = None
-    _removed_cells = set()
-    _world_target = None
+    _terrains.clear()
 
 
 def _tag(data: object, role: str) -> None:
@@ -308,8 +467,13 @@ def enable_eevee(render: object, preview: PreviewSettings) -> None:
     preview.set(render, "engine", "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in candidates else "BLENDER_EEVEE")
 
 
-def _configure_scene(bpy: object, collection: object, preview: PreviewSettings) -> None:
-    scene = bpy.context.scene
+def _configure_scene(
+    bpy: object,
+    scene: object,
+    collection: object,
+    preview: PreviewSettings,
+    viewport_changes: list[tuple[str, int, tuple[object, str, object, object] | None, object]],
+) -> None:
     enable_eevee(scene.render, preview)
     preview.set(scene.render, "film_transparent", False)
     for window in bpy.context.window_manager.windows:
@@ -319,7 +483,9 @@ def _configure_scene(bpy: object, collection: object, preview: PreviewSettings) 
             if area.type == "VIEW_3D":
                 for space in area.spaces:
                     if space.type == "VIEW_3D":
-                        preview.set(space.shading, "type", "MATERIAL")
+                        change = scene_preview.apply_viewport(space.shading, "type", "MATERIAL")
+                        if change is not None:
+                            viewport_changes.append(change)
     for light in scene.objects:
         if light.type == "LIGHT" and not _is_owned(light) and len(light.users_scene) == 1:
             preview.set(light, "hide_viewport", True)
@@ -417,10 +583,10 @@ def _append_cube(
     material_ids.append(bottom)
     _append_quad(vertices, faces, ((x, y + 1, z), (x + 1, y + 1, z), (x + 1, y + 1, z + 1), (x, y + 1, z + 1)))
     material_ids.append(top)
-    _append_quad(vertices, faces, ((x, y, z), (x, y + 1, z), (x + 1, y + 1, z), (x + 1, y, z)))
-    _append_quad(vertices, faces, ((x + 1, y, z), (x + 1, y + 1, z), (x + 1, y + 1, z + 1), (x + 1, y, z + 1)))
-    _append_quad(vertices, faces, ((x + 1, y, z + 1), (x + 1, y + 1, z + 1), (x, y + 1, z + 1), (x, y, z + 1)))
-    _append_quad(vertices, faces, ((x, y, z + 1), (x, y + 1, z + 1), (x, y + 1, z), (x, y, z)))
+    _append_quad(vertices, faces, ((x + 1, y, z), (x + 1, y + 1, z), (x, y + 1, z), (x, y, z)))
+    _append_quad(vertices, faces, ((x + 1, y, z + 1), (x + 1, y + 1, z + 1), (x + 1, y + 1, z), (x + 1, y, z)))
+    _append_quad(vertices, faces, ((x, y, z + 1), (x, y + 1, z + 1), (x + 1, y + 1, z + 1), (x + 1, y, z + 1)))
+    _append_quad(vertices, faces, ((x, y, z), (x, y + 1, z), (x, y + 1, z + 1), (x, y, z + 1)))
     material_ids.extend((side, side, side, side))
 
 
@@ -484,11 +650,10 @@ def _removed_terrain_by_column(
     x1: int,
     z0: int,
     z1: int,
+    removed_cells: frozenset[tuple[int, int, int]] | set[tuple[int, int, int]],
 ) -> dict[tuple[int, int], frozenset[int]]:
     grouped: dict[tuple[int, int], set[int]] = {}
-    if world is not _world:
-        return {}
-    for x, y, z in _removed_cells:
+    for x, y, z in removed_cells:
         if x0 - 1 <= x <= x1 and z0 - 1 <= z <= z1 and 0 <= y <= _elevation(world, x, z):
             grouped.setdefault((x, z), set()).add(y)
     return {column: frozenset(ys) for column, ys in grouped.items()}
@@ -518,7 +683,11 @@ def _append_terrain_side(
 
 
 def _tile_mesh(
-    world: dict[str, object], tile_x: int, tile_z: int, materials: dict[str, object]
+    world: dict[str, object],
+    tile_x: int,
+    tile_z: int,
+    materials: dict[str, object],
+    removed_cells: frozenset[tuple[int, int, int]] | set[tuple[int, int, int]] = frozenset(),
 ) -> tuple[list[tuple[float, float, float]], list[tuple[int, int, int, int]], list[int], list[object]]:
     size = _world_int(world, "size")
     x0, z0 = tile_x * _TILE_EDGE, tile_z * _TILE_EDGE
@@ -530,7 +699,7 @@ def _tile_mesh(
     material_index = {key: index for index, key in enumerate(material_order)}
     kinds = world["surface_kinds"]
     center = size * 0.5
-    removed_by_column = _removed_terrain_by_column(world, x0, x1, z0, z1)
+    removed_by_column = _removed_terrain_by_column(world, x0, x1, z0, z1, removed_cells)
     for z in range(z0, z1):
         for x in range(x0, x1):
             height = _elevation(world, x, z)
@@ -576,7 +745,7 @@ def _tile_mesh(
     flora = world["flora_cells"]
     for cell in flora:
         x, y, z, kind = cell
-        if not (x0 <= x < x1 and z0 <= z < z1) or (world is _world and (x, y, z) in _removed_cells):
+        if not (x0 <= x < x1 and z0 <= z < z1) or (x, y, z) in removed_cells:
             continue
         if y <= _elevation(world, x, z):
             continue
@@ -619,11 +788,12 @@ def _replace_tile(
     materials: dict[str, object],
     tile_x: int,
     tile_z: int,
+    removed_cells: frozenset[tuple[int, int, int]] | set[tuple[int, int, int]] = frozenset(),
 ) -> None:
     slot = f"tile_{tile_x}_{tile_z}"
     old = collection[_OBJECTS_KEY].get(slot)
     old_mesh = collection.get(_MESHES_KEY, {}).get(slot)
-    vertices, faces, material_ids, material_order = _tile_mesh(world, tile_x, tile_z, materials)
+    vertices, faces, material_ids, material_order = _tile_mesh(world, tile_x, tile_z, materials, removed_cells)
     mesh = bpy.data.meshes.new(f"Voxel World Tile {tile_x}-{tile_z}")
     try:
         mesh.from_pydata(vertices, [], faces)
@@ -723,7 +893,7 @@ def schedule_generate(payload: dict[str, object], notify: Callable[[str], None])
     _generation_notify = notify
 
     def build_next() -> float | None:
-        global _building, _generation_notify, _partial_collection, _world, _world_target, _removed_cells, scene_preview
+        global _building, _generation_notify, _partial_collection
         nonlocal collection, root
         if token != _generation_token:
             return None
@@ -748,10 +918,12 @@ def schedule_generate(payload: dict[str, object], notify: Callable[[str], None])
                 return 0.01
             _make_sun(bpy, collection, root)
             _make_water(bpy, collection, root, world, materials["water"])
+            scene_uid = scene.session_uid
             preview = PreviewSettings()
-            scene_preview.pause()
+            previous_scene_preview = scene_preview.prepare_scene(scene_uid)
+            viewport_changes: list[tuple[str, int, tuple[object, str, object, object] | None, object]] = []
             try:
-                _configure_scene(bpy, collection, preview)
+                _configure_scene(bpy, scene, collection, preview, viewport_changes)
                 if previous is None:
                     scene.collection.children.link(collection)
                     scene[_COLLECTION_KEY] = collection
@@ -760,13 +932,22 @@ def schedule_generate(payload: dict[str, object], notify: Callable[[str], None])
             except Exception:
                 if scene.collection.children.get(collection.name) == collection:
                     scene.collection.children.unlink(collection)
+                scene_preview.rollback_viewports(viewport_changes)
                 preview.restore()
-                scene_preview.resume()
+                if previous_scene_preview is not None:
+                    previous_scene_preview.resume()
                 raise
-            scene_preview = preview
-            _world = world
-            _world_target = _terrain_target(scene, collection if previous is None else previous)
-            _removed_cells = set()
+            scene_preview.commit_scene(scene_uid, preview)
+            _prune_stale_state(bpy)
+            for old_target in [key for key, item in _terrains.items() if item.scene_uid == scene_uid]:
+                _terrains.pop(old_target, None)
+            committed_target = _terrain_target(scene, collection if previous is None else previous)
+            if committed_target is not None:
+                _terrains[committed_target] = _TerrainRecord(
+                    scene_uid=scene_uid,
+                    target=committed_target,
+                    world=world,
+                )
             _partial_collection = None
             _building = False
             _generation_notify = None
@@ -806,14 +987,13 @@ def _cell_coordinates(world: dict[str, object], cell: object) -> tuple[int, int,
     return x, y, z
 
 
-def _rebuild_excavated_tiles(world: dict[str, object], x: int, z: int) -> bool:
-    bpy = _blender.load_bpy_module()
-    if bpy is None:
-        return False
-    scene = bpy.context.scene
-    collection = _editable_collection(bpy, scene)
-    if world is not _world or collection is None or _terrain_target(scene, collection) != _world_target:
-        return False
+def _rebuild_excavated_tiles(
+    bpy: object,
+    collection: object,
+    record: _TerrainRecord,
+    x: int,
+    z: int,
+) -> bool:
     root = collection[_OBJECTS_KEY]["root"]
     materials = dict(collection.get(_MATERIALS_KEY, {}))
     if not materials or any(material is None for material in materials.values()):
@@ -828,18 +1008,24 @@ def _rebuild_excavated_tiles(world: dict[str, object], x: int, z: int) -> bool:
         targets.add((tile_x, tile_z - 1))
     if z % _TILE_EDGE == _TILE_EDGE - 1:
         targets.add((tile_x, tile_z + 1))
-    maximum = (_world_int(world, "size") - 1) // _TILE_EDGE
+    maximum = (_world_int(record.world, "size") - 1) // _TILE_EDGE
     for rebuild_x, rebuild_z in sorted(targets):
         if 0 <= rebuild_x <= maximum and 0 <= rebuild_z <= maximum:
-            _replace_tile(bpy, collection, root, world, materials, rebuild_x, rebuild_z)
+            _replace_tile(bpy, collection, root, record.world, materials, rebuild_x, rebuild_z, record.removed_cells)
     return True
 
 
 def apply_excavation(source_world: object, removed_cells: object, cell: object) -> bool:
     """Remove one selected terrain layer and replace only its impacted mesh tiles."""
 
-    global _removed_cells
-    if not isinstance(source_world, dict) or source_world is not last_world():
+    bpy = _blender.load_bpy_module()
+    if bpy is None or not isinstance(source_world, dict):
+        return False
+    current = _current_terrain(bpy)
+    if current is None:
+        return False
+    _scene, collection, record = current
+    if source_world is not record.world:
         return False
     if not isinstance(removed_cells, set) or not all(
         isinstance(item, tuple)
@@ -856,16 +1042,16 @@ def apply_excavation(source_world: object, removed_cells: object, cell: object) 
     flora = {(flora_x, flora_y, flora_z) for flora_x, flora_y, flora_z, _kind in source_world["flora_cells"]}
     if (y < 0 or y > elevation) and (x, y, z) not in flora:
         return False
-    previous_removed = _removed_cells
-    _removed_cells = set(removed_cells)
+    previous_removed = set(record.removed_cells)
+    record.removed_cells = set(removed_cells)
     try:
-        if _rebuild_excavated_tiles(source_world, x, z):
+        if _rebuild_excavated_tiles(bpy, collection, record, x, z):
             return True
     except (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError):
         pass
-    _removed_cells = previous_removed
+    record.removed_cells = previous_removed
     try:
-        _rebuild_excavated_tiles(source_world, x, z)
+        _rebuild_excavated_tiles(bpy, collection, record, x, z)
     except (AttributeError, KeyError, ReferenceError, RuntimeError, TypeError, ValueError):
         pass
     return False

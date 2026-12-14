@@ -8,18 +8,17 @@ Left mouse digs the block under the crosshair (hold to keep digging): the
 pure physics in ``physics`` keeps a session copy of the world's excavations,
 and ``actions.apply_excavation`` commits each excavation by rebuilding just
 the touched terrain tiles or flora object. This module feeds input, writes the
-viewport camera, and handles cleanup. Camera math is plain Python (the view quaternion as a 4-tuple)
-because examples reaches Blender exclusively through ``examples.shared._blender``
-— no direct mathutils import.
+viewport camera, and handles cleanup. Camera transforms use the terrain root's
+Blender ``matrix_world`` via ``examples.shared._blender`` so rotated, scaled,
+and parented terrains keep crosshair, movement, and exit framing aligned.
 
-Camera basis: with ``yaw == pitch == 0`` the view looks along world +Y with
-world +Z up, matching the block axes (block +Z == world +Y, block +Y == world
-+Z). ``view_rotation = q_yaw ⊗ q_tilt`` with ``q_yaw`` around world Z and
-``q_tilt = 90° + pitch`` around world X, which expands to the 4-tuple in
-``_view_quaternion``.
+Camera basis: collision and DDA raycasting remain in voxel space. The voxel eye
+position is mapped through ``root.matrix_world`` and the sightline through its
+3x3 linear part, then orthonormalized against the transformed local up axis to
+form the viewport quaternion.
 
-bpy is only reached through the examples adapter (``examples.shared._blender``);
-this module is import-safe without Blender.
+bpy and mathutils are only reached through ``examples.shared._blender``; this
+module is import-safe without Blender.
 """
 
 from __future__ import annotations
@@ -27,7 +26,7 @@ from __future__ import annotations
 import math
 import time
 from collections.abc import Callable
-from typing import Protocol, cast
+from typing import Any, Protocol, cast
 
 from ....i18n import native as _i18n
 from ....shared import _blender, _surface_adapter
@@ -50,6 +49,8 @@ _EXIT_VIEW_DISTANCE = 6.0  # comfortable orbit pivot restored on exit
 _CLIP_START = 0.01
 _EXCAVATE_INTERVAL_SECONDS = 0.31
 _ROAM_EXPOSURE_OFFSET = -0.28
+_MIN_AXIS_SCALE = 1e-6
+_MIN_NORMALIZED_DET = 1e-6
 
 _WalkEmit = Callable[[str, object], None]
 
@@ -102,6 +103,8 @@ def schedule_enter() -> dict[str, object]:
         # them all; digging mid-growth would leave stale visuals behind.
         return {"phase": _PHASE_IDLE, "status": "building"}
     source, root = terrain
+    if _validated_world_matrix(root) is None or _blender.load_mathutils_module() is None:
+        return {"phase": _PHASE_IDLE, "status": "invalid_transform"}
     world = TerrainCollision.from_world(source)
     world.removed_cells.update(_actions.excavated_cells())
     player = RoverState(feet=physics.locate_spawn(world))
@@ -243,6 +246,9 @@ def _invoke_walk_operator() -> None:
     if _actions.last_world() is not session["source"]:
         _abort_enter("terrain_changed")
         return
+    if _validated_world_matrix(session["root"]) is None or _blender.load_mathutils_module() is None:
+        _abort_enter("invalid_transform")
+        return
     target = _blender.find_largest_view3d_target(bpy)
     if target is None:
         _abort_enter("no_viewport")
@@ -381,7 +387,8 @@ def _operator_invoke(self: object, context: object, event: object) -> set[str]:
     op.lmb_held = False
     op.dig_cooldown = 0.0
     try:
-        _apply_camera(op, session)
+        if not _apply_camera(op, session):
+            raise RuntimeError("invalid_transform")
         _warp_cursor_to_center(op)
         cursor_modal_set = getattr(window, "cursor_modal_set", None)
         if callable(cursor_modal_set):
@@ -456,7 +463,15 @@ def _operator_modal(self: object, context: object, event: object) -> set[str]:
         try:
             player = physics.advance(world, player, move_input, dt)
             session["player"] = player
-            _apply_camera(op, session)
+            if not _apply_camera(op, session):
+                _finish_operator(
+                    op,
+                    context,
+                    session,
+                    reason="invalid_transform",
+                    restore=_operator_area_valid(op),
+                )
+                return {"CANCELLED"}
             _tag_area_redraw(op.area)
             if op.lmb_held:
                 op.dig_cooldown -= dt
@@ -485,7 +500,15 @@ def _operator_modal(self: object, context: object, event: object) -> set[str]:
     if event_type == "MOUSEMOVE":
         if _handle_mouse(op, event, session):
             try:
-                _apply_camera(op, session)
+                if not _apply_camera(op, session):
+                    _finish_operator(
+                        op,
+                        context,
+                        session,
+                        reason="invalid_transform",
+                        restore=_operator_area_valid(op),
+                    )
+                    return {"CANCELLED"}
                 _tag_area_redraw(op.area)
             except (RuntimeError, ReferenceError):
                 _finish_operator(op, context, session, reason="area_lost", restore=False)
@@ -559,14 +582,19 @@ def _restore_view(op: _WalkOperatorState, session: dict[str, object] | None) -> 
             # pivot forward so regular navigation feels normal afterwards.
             world = cast(TerrainCollision, session["world"])
             player = cast(RoverState, session["player"])
-            world_x, world_y, world_z = _eye_world(world, player, session["root"])
-            forward_x, forward_y, forward_z = _forward_vector(player.yaw, player.pitch)
-            region_3d.view_location = (
-                world_x + forward_x * _EXIT_VIEW_DISTANCE,
-                world_y + forward_y * _EXIT_VIEW_DISTANCE,
-                world_z + forward_z * _EXIT_VIEW_DISTANCE,
-            )
-            region_3d.view_distance = _EXIT_VIEW_DISTANCE
+            pose = _camera_pose(world, player, session["root"])
+            if pose is not None:
+                (world_x, world_y, world_z), (forward_x, forward_y, forward_z), view_quat = pose
+                region_3d.view_rotation = view_quat
+                region_3d.view_location = (
+                    world_x + forward_x * _EXIT_VIEW_DISTANCE,
+                    world_y + forward_y * _EXIT_VIEW_DISTANCE,
+                    world_z + forward_z * _EXIT_VIEW_DISTANCE,
+                )
+                region_3d.view_distance = _EXIT_VIEW_DISTANCE
+            elif "entry_view" in session:
+                _entry_region, original_pose = session["entry_view"]
+                _set_view_pose(region_3d, original_pose)
         _tag_area_redraw(op.area)
     except (RuntimeError, ReferenceError):
         # The viewport died while roaming (area split or closed); nothing
@@ -690,55 +718,100 @@ def _warp_cursor(op: _WalkOperatorState, x: float, y: float) -> None:
     op.last_warp = target
 
 
-def _apply_camera(op: _WalkOperatorState, session: dict[str, object]) -> None:
+def _apply_camera(op: _WalkOperatorState, session: dict[str, object]) -> bool:
     spaces = getattr(op.area, "spaces", None)
     space = getattr(spaces, "active", None)
     region_3d = getattr(space, "region_3d", None)
     if region_3d is None:
-        return
+        return False
     world = cast(TerrainCollision, session["world"])
     player = cast(RoverState, session["player"])
-    world_x, world_y, world_z = _eye_world(world, player, session["root"])
-    forward_x, forward_y, forward_z = _forward_vector(player.yaw, player.pitch)
-    region_3d.view_rotation = _view_quaternion(player.yaw, player.pitch)
+    pose = _camera_pose(world, player, session["root"])
+    if pose is None:
+        return False
+    (world_x, world_y, world_z), (forward_x, forward_y, forward_z), view_quat = pose
+    region_3d.view_rotation = view_quat
     region_3d.view_location = (
         world_x + forward_x * _VIEW_DISTANCE,
         world_y + forward_y * _VIEW_DISTANCE,
         world_z + forward_z * _VIEW_DISTANCE,
     )
     region_3d.view_distance = _VIEW_DISTANCE
+    return True
 
 
-def _eye_world(world: TerrainCollision, player: RoverState, root: object) -> tuple[float, float, float]:
-    """Block-space eye position mapped into Blender world axes."""
+def _validated_world_matrix(root: object) -> tuple[Any, Any] | None:
+    """Return ``(matrix_world, linear_3x3)`` when the terrain root is non-degenerate."""
+
+    try:
+        matrix = root.matrix_world.copy()
+    except (AttributeError, ReferenceError, RuntimeError):
+        return None
+    try:
+        if not all(math.isfinite(float(value)) for row in matrix for value in row):
+            return None
+        linear = matrix.to_3x3()
+        norms = tuple(float(linear.col[axis].length) for axis in range(3))
+        if any(not math.isfinite(norm) or norm <= _MIN_AXIS_SCALE for norm in norms):
+            return None
+        det = abs(float(linear.determinant()))
+        if not math.isfinite(det) or det <= _MIN_NORMALIZED_DET * norms[0] * norms[1] * norms[2]:
+            return None
+    except (AttributeError, IndexError, ReferenceError, RuntimeError, TypeError, ValueError):
+        return None
+    return matrix, linear
+
+
+def _camera_pose(
+    world: TerrainCollision,
+    player: RoverState,
+    root: object,
+) -> tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float, float]] | None:
+    """Map voxel eye and sightline through ``root.matrix_world`` to an orthonormal camera pose."""
+
+    mathutils = _blender.load_mathutils_module()
+    if mathutils is None:
+        return None
+    validated = _validated_world_matrix(root)
+    if validated is None:
+        return None
+    matrix, linear = validated
+    vector_cls = mathutils.Vector
+    matrix_cls = mathutils.Matrix
 
     half = world.size / 2.0
     eye_x, eye_y, eye_z = physics.eye_point(player)
-    origin = root.matrix_world.translation
-    return (
-        origin.x + (eye_x - half) * _actions.BLOCK_SCALE,
-        origin.y + (eye_z - half) * _actions.BLOCK_SCALE,
-        origin.z + eye_y * _actions.BLOCK_SCALE,
+    eye_world = matrix @ vector_cls((eye_x - half, eye_z - half, eye_y))
+
+    dir_x, dir_y, dir_z = physics.view_direction(player.yaw, player.pitch)
+    forward_raw = linear @ vector_cls((dir_x, dir_z, dir_y))
+    forward_length = float(forward_raw.length)
+    if not math.isfinite(forward_length) or forward_length <= _MIN_AXIS_SCALE:
+        return None
+    forward = forward_raw / forward_length
+
+    up_ref = linear @ vector_cls((0.0, 0.0, 1.0))
+    right_raw = forward.cross(up_ref)
+    right_length = float(right_raw.length)
+    if not math.isfinite(right_length) or right_length <= _MIN_AXIS_SCALE:
+        return None
+    right = right_raw / right_length
+    up = right.cross(forward).normalized()
+    back = -forward
+
+    basis = matrix_cls(
+        (
+            (right.x, up.x, back.x),
+            (right.y, up.y, back.y),
+            (right.z, up.z, back.z),
+        )
     )
-
-
-def _view_quaternion(yaw: float, pitch: float) -> tuple[float, float, float, float]:
-    """q_yaw(Z) ⊗ q_tilt(X) with tilt = 90° + pitch, as (w, x, y, z)."""
-
-    half_yaw = yaw * 0.5
-    half_tilt = (math.pi / 2.0 + pitch) * 0.5
-    c1 = math.cos(half_yaw)
-    s1 = math.sin(half_yaw)
-    c2 = math.cos(half_tilt)
-    s2 = math.sin(half_tilt)
-    return (c1 * c2, c1 * s2, s1 * s2, s1 * c2)
-
-
-def _forward_vector(yaw: float, pitch: float) -> tuple[float, float, float]:
-    """View direction in world axes; horizontal part matches block forward."""
-
-    cos_pitch = math.cos(pitch)
-    return (-math.sin(yaw) * cos_pitch, math.cos(yaw) * cos_pitch, math.sin(pitch))
+    quat = basis.to_quaternion()
+    return (
+        (float(eye_world.x), float(eye_world.y), float(eye_world.z)),
+        (float(forward.x), float(forward.y), float(forward.z)),
+        (float(quat.w), float(quat.x), float(quat.y), float(quat.z)),
+    )
 
 
 def _tag_area_redraw(area: object) -> None:

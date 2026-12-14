@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from importlib import import_module
-from typing import TypeAlias, cast
+from typing import Any, TypeAlias, cast
 
 from ._blender_protocols import BpyModuleLike
 
@@ -20,6 +20,15 @@ def load_bpy_module() -> BpyModuleLike | None:
             return None
         raise
     return cast(BpyModuleLike, module)
+
+
+def load_mathutils_module() -> Any | None:
+    try:
+        return import_module("mathutils")
+    except ModuleNotFoundError as exc:
+        if exc.name == "mathutils":
+            return None
+        raise
 
 
 def _positive_float(value: object, *, fallback: float) -> float:
