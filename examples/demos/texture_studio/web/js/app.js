@@ -102,6 +102,47 @@ function cloneDefaultTuningParams() {
     );
 }
 
+const INITIAL_GENERATION_MAPS = Object.freeze([
+    'height',
+    'normal',
+    'metallic',
+    'roughness',
+    'ao',
+    'edge',
+    'combined'
+]);
+
+const MAP_GENERATION_ORDER = Object.freeze([
+    'diffuse',
+    ...INITIAL_GENERATION_MAPS
+]);
+
+const MAP_DEPENDENTS = Object.freeze({
+    diffuse: Object.freeze([]),
+    height: Object.freeze(['normal', 'ao']),
+    normal: Object.freeze(['roughness', 'ao', 'edge']),
+    metallic: Object.freeze(['combined']),
+    roughness: Object.freeze(['combined']),
+    ao: Object.freeze(['combined']),
+    edge: Object.freeze([]),
+    combined: Object.freeze([])
+});
+
+function expandAffectedMaps(roots) {
+    const affected = new Set();
+    const queue = [...roots];
+    while (queue.length > 0) {
+        const mapType = queue.shift();
+        if (!mapType || affected.has(mapType)) continue;
+        affected.add(mapType);
+        const dependents = MAP_DEPENDENTS[mapType] || [];
+        for (const dependent of dependents) {
+            if (!affected.has(dependent)) queue.push(dependent);
+        }
+    }
+    return MAP_GENERATION_ORDER.filter((mapType) => affected.has(mapType));
+}
+
 class PBRGenApp {
     constructor() {
         this.processor = null;
@@ -179,9 +220,15 @@ class PBRGenApp {
             ]
         };
 
+        this.rendererStatus = 'pending';
+        this.webglAvailable = true;
+        this.closeButtonBound = false;
+        this.sourceToken = 0;
+        this.initialGenerationTimer = null;
+        this.initialGenerationPending = false;
         this.pendingTuning = new Set();
-        this.tuningWork = null;
-        this.debouncedFlush = Utils.debounce(() => this.flushTuning(), 50);
+        this.tuningTimer = null;
+        this.generationWork = null;
 
         this.init();
     }
@@ -227,9 +274,38 @@ class PBRGenApp {
         return `${name}${message}`;
     }
 
+    bindWindowCloseButton() {
+        if (this.closeButtonBound) return;
+        const windowCloseBtn = document.getElementById('windowCloseBtn');
+        if (!windowCloseBtn) return;
+        this.closeButtonBound = true;
+        windowCloseBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (window.TextureStudioBridge && typeof window.TextureStudioBridge.requestClose === 'function') {
+                window.TextureStudioBridge.requestClose();
+            } else {
+                window.close();
+            }
+        });
+    }
+
+    markRendererFailed() {
+        this.renderer = null;
+        this.rendererStatus = 'failed';
+    }
+
+    isRendererUnavailable() {
+        return this.rendererStatus === 'failed';
+    }
+
     async init() {
+        this.bindWindowCloseButton();
+
         // Check WebGL support
         if (!Utils.checkWebGLSupport()) {
+            this.webglAvailable = false;
+            this.markRendererFailed();
             this.setRendererDiagnostics(window.TextureStudioI18n.t('diagnostic.webglUnavailable', {}, 'WebGL unavailable: CEF did not create a WebGL context.'));
             Utils.showToast(this.t('webgl_error'), 'error');
             return;
@@ -249,10 +325,13 @@ class PBRGenApp {
             const canvas = document.getElementById('previewCanvas');
             const RendererClass = await this.waitForRenderer3D();
             this.renderer = new RendererClass(canvas);
+            this.rendererStatus = 'ready';
             this.setRendererDiagnostics('', 'info');
         } catch (err) {
             console.error('Failed to initialize renderer:', err);
-            this.setRendererDiagnostics(window.TextureStudioI18n.t('diagnostic.rendererFailed', { error: this.rendererErrorMessage(err) }, `3D renderer initialization failed: ${this.rendererErrorMessage(err)}`));
+            const errorText = this.rendererErrorMessage(err);
+            this.markRendererFailed();
+            this.setRendererDiagnostics(window.TextureStudioI18n.t('diagnostic.rendererFailed', { error: errorText }, `3D renderer initialization failed: ${errorText}`));
         }
 
         this.setupEventListeners();
@@ -287,11 +366,18 @@ class PBRGenApp {
         if (this.renderer) {
             return Promise.resolve(this.renderer);
         }
+        if (this.isRendererUnavailable()) {
+            return Promise.resolve(null);
+        }
         return new Promise((resolve, reject) => {
             const start = performance.now();
             const tick = () => {
                 if (this.renderer) {
                     resolve(this.renderer);
+                    return;
+                }
+                if (this.isRendererUnavailable()) {
+                    resolve(null);
                     return;
                 }
                 if (performance.now() - start > timeoutMs) {
@@ -305,38 +391,29 @@ class PBRGenApp {
     }
 
     async handleHDRBuffer(buffer, label, options, isCurrent) {
+        if (this.isRendererUnavailable()) return false;
         const renderer = await this.waitForRenderer();
-        if (isCurrent && !isCurrent()) return;
+        if (!renderer || (isCurrent && !isCurrent())) return false;
         if (typeof renderer.loadHDRBuffer !== 'function') {
             throw new Error('Renderer HDR buffer loader is not ready.');
         }
-        return renderer.loadHDRBuffer(buffer, label || 'Resource Bridge HDR', options);
+        await renderer.loadHDRBuffer(buffer, label || 'Resource Bridge HDR', options);
+        return true;
     }
 
     async handleMeshBuffer(resourceRef, buffer, item, isCurrent) {
+        if (this.isRendererUnavailable()) return false;
         const renderer = await this.waitForRenderer();
-        if (!isCurrent()) return;
+        if (!renderer || !isCurrent()) return false;
         if (typeof renderer.loadMeshBuffer !== 'function') {
             throw new Error('Renderer mesh buffer loader is not ready.');
         }
         renderer.loadMeshBuffer(resourceRef, buffer, item);
         this.setMeshSelection('blender', { updateRenderer: false });
+        return true;
     }
 
     setupEventListeners() {
-        const windowCloseBtn = document.getElementById('windowCloseBtn');
-        if (windowCloseBtn) {
-            windowCloseBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (window.TextureStudioBridge && typeof window.TextureStudioBridge.requestClose === 'function') {
-                    window.TextureStudioBridge.requestClose();
-                } else {
-                    window.close();
-                }
-            });
-        }
-
         // 3. Map Card Actions (Event Delegation or Individual Binding)
         document.querySelectorAll('.map-card').forEach(card => {
             const mapType = card.dataset.mapType;
@@ -619,53 +696,110 @@ class PBRGenApp {
         document.querySelectorAll('.btn-tune').forEach(btn => btn.classList.remove('active'));
     }
 
-    updateTuningParam(mapType, param, value) {
-        if (this.tuningParams[mapType]) {
-            this.tuningParams[mapType][param] = value;
+    isCurrentSource(token, source) {
+        return this.sourceToken === token && this.sourceImage === source;
+    }
 
-            if (mapType === 'height') {
-                if (param === 'displacementScale' && this.renderer) {
+    clearInitialGenerationTimer() {
+        if (this.initialGenerationTimer !== null) {
+            clearTimeout(this.initialGenerationTimer);
+            this.initialGenerationTimer = null;
+        }
+    }
+
+    clearTuningTimer() {
+        if (this.tuningTimer !== null) {
+            clearTimeout(this.tuningTimer);
+            this.tuningTimer = null;
+        }
+    }
+
+    updateTuningParam(mapType, param, value) {
+        if (!this.tuningParams[mapType]) return;
+        this.tuningParams[mapType][param] = value;
+
+        if (mapType === 'height' && (param === 'displacementScale' || param === 'subdivision')) {
+            if (this.renderer) {
+                if (param === 'displacementScale') {
                     this.renderer.setDisplacementScale(value);
-                    return;
-                }
-                if (param === 'subdivision' && this.renderer) {
+                } else {
                     this.renderer.setSubdivision(value);
-                    return;
                 }
             }
-
-            this.scheduleTuning(mapType);
+            return;
         }
+
+        this.scheduleTuning(mapType);
     }
 
     scheduleTuning(mapType) {
         this.pendingTuning.add(mapType);
-        this.debouncedFlush();
+        this.clearTuningTimer();
+        this.tuningTimer = setTimeout(() => {
+            this.tuningTimer = null;
+            this.flushTuning();
+        }, 50);
     }
 
     flushTuning() {
-        if (this.pendingTuning.size && !this.tuningWork) {
-            this.tuningWork = this.generateTunedMaps().finally(() => {
-                this.tuningWork = null;
+        this.clearTuningTimer();
+        if (!this.generationWork && (this.initialGenerationPending || this.pendingTuning.size)) {
+            this.generationWork = this.drainGenerationQueue().finally(() => {
+                this.generationWork = null;
             });
         }
-        return this.tuningWork;
+        return this.generationWork || Promise.resolve();
     }
 
-    async generateTunedMaps() {
-        while (this.pendingTuning.size) {
+    async waitForGeneration(token = this.sourceToken, source = this.sourceImage) {
+        while (this.isCurrentSource(token, source)) {
+            this.clearInitialGenerationTimer();
+            this.clearTuningTimer();
+            if (!this.generationWork && !this.initialGenerationPending && !this.pendingTuning.size) {
+                return;
+            }
+            const work = this.flushTuning();
+            await work;
+        }
+    }
+
+    async drainGenerationQueue() {
+        while (this.initialGenerationPending || this.pendingTuning.size) {
+            const token = this.sourceToken;
             const source = this.sourceImage;
-            const types = [...this.pendingTuning];
+            if (!this.processor) {
+                this.clearInitialGenerationTimer();
+                this.clearTuningTimer();
+                this.initialGenerationPending = false;
+                this.pendingTuning.clear();
+                return;
+            }
+            if (this.initialGenerationPending) {
+                this.clearInitialGenerationTimer();
+                this.initialGenerationPending = false;
+                for (const mapType of INITIAL_GENERATION_MAPS) {
+                    this.pendingTuning.delete(mapType);
+                }
+                await this.generateAllMaps(token, source);
+                continue;
+            }
+            this.clearTuningTimer();
+            const roots = [...this.pendingTuning];
             this.pendingTuning.clear();
-            for (const type of types) {
-                if (this.sourceImage !== source) break;
-                await this.generateMap(type, true);
+            if (!source) {
+                Utils.showToast(this.t('source_required'), 'warning');
+                continue;
+            }
+            const orderedMaps = expandAffectedMaps(roots);
+            for (const mapType of orderedMaps) {
+                if (!this.isCurrentSource(token, source)) break;
+                await this.generateMap(mapType, true, null, token, source);
             }
         }
     }
 
     async handleImageElement(img, label = 'BlenderTexture') {
-        if (!img) {
+        if (!img || !this.webglAvailable || !this.processor) {
             return false;
         }
         this.setImageDiagnostics(window.TextureStudioI18n.t('diagnostic.importing', { label }, `Importing: ${label}`));
@@ -673,8 +807,13 @@ class PBRGenApp {
         try {
             const canvas = Utils.resizeImage(img, 2048, 2048);
 
-            this.sourceImage = canvas;
+            this.sourceToken += 1;
+            const token = this.sourceToken;
+            this.clearInitialGenerationTimer();
+            this.clearTuningTimer();
             this.pendingTuning.clear();
+            this.initialGenerationPending = true;
+            this.sourceImage = canvas;
             this.resetAllTuningParams();
             this.closeTexturePreview();
             for (const mapType of Object.keys(this.maps)) {
@@ -695,8 +834,11 @@ class PBRGenApp {
 
             this.setImageDiagnostics('');
             Utils.showToast(this.t('load_success'), 'success');
-            setTimeout(() => {
-                if (this.sourceImage === canvas) this.generateAllMaps();
+            this.initialGenerationTimer = setTimeout(() => {
+                this.initialGenerationTimer = null;
+                if (this.isCurrentSource(token, canvas)) {
+                    this.flushTuning();
+                }
             }, 100);
             return true;
         } catch (err) {
@@ -734,14 +876,16 @@ class PBRGenApp {
         }
     }
 
-    async generateMap(mapType, isTuning = false, batchSuccesses = null) {
-        if (!this.sourceImage && mapType !== 'normal' && mapType !== 'ao' && mapType !== 'edge') {
+    async generateMap(mapType, isTuning = false, batchSuccesses = null, token = this.sourceToken, source = this.sourceImage) {
+        if (!source) {
             if (!batchSuccesses) Utils.showToast(this.t('source_required'), 'warning');
-            return;
+            return false;
+        }
+        if (!this.processor || !this.isCurrentSource(token, source)) {
+            return false;
         }
 
         if (!isTuning && !batchSuccesses) Utils.showLoading(true, `${this.t('generating')}${this.getMapName(mapType)}…`);
-        const sourceImage = this.sourceImage;
         const startedAt = performance.now();
 
         try {
@@ -749,34 +893,34 @@ class PBRGenApp {
 
             switch (mapType) {
                 case 'diffuse':
-                    result = await this.generateDiffuseMap();
+                    result = await this.generateDiffuseMap(source);
                     break;
                 case 'height':
-                    result = await this.generateHeightMap();
+                    result = await this.generateHeightMap(source);
                     break;
                 case 'normal':
-                    result = await this.generateNormalMap(batchSuccesses);
+                    result = await this.generateNormalMap(batchSuccesses, token, source);
                     break;
                 case 'metallic':
-                    result = await this.generateMetallicMap();
+                    result = await this.generateMetallicMap(source);
                     break;
                 case 'roughness':
-                    result = await this.generateRoughnessMap(batchSuccesses);
+                    result = await this.generateRoughnessMap(batchSuccesses, token, source);
                     break;
                 case 'ao':
-                    result = await this.generateAOMap(batchSuccesses);
+                    result = await this.generateAOMap(batchSuccesses, token, source);
                     break;
                 case 'edge':
-                    result = await this.generateEdgeMap(batchSuccesses);
+                    result = await this.generateEdgeMap(batchSuccesses, token, source);
                     break;
                 case 'combined':
-                    result = await this.generateCombinedMap(batchSuccesses);
+                    result = await this.generateCombinedMap(batchSuccesses, isTuning);
                     break;
                 default:
                     throw new Error(`Unknown map type: ${mapType}`);
             }
 
-            if (result && this.sourceImage === sourceImage) {
+            if (result && this.isCurrentSource(token, source)) {
                 const canvas = this.processor.toCanvas(result);
                 this.updateMapCanvas(mapType, canvas);
 
@@ -795,96 +939,95 @@ class PBRGenApp {
 
                 batchSuccesses?.add(mapType);
                 if (!isTuning && !batchSuccesses) Utils.showToast(`${this.getMapName(mapType)}${this.t('generate_success')}`, 'success');
-                return;
-
+                return true;
             }
         } catch (err) {
             console.error(`Failed to generate ${mapType}:`, err);
-            if (!batchSuccesses) Utils.showToast(`${this.t('generate_fail')}${this.getMapName(mapType)}`, 'error');
+            if (!batchSuccesses && this.isCurrentSource(token, source)) Utils.showToast(`${this.t('generate_fail')}${this.getMapName(mapType)}`, 'error');
         } finally {
-            // Full generation already builds ORM last. Single-map edits share one pending rebuild.
-            if (!batchSuccesses && this.sourceImage === sourceImage && ['ao', 'roughness', 'metallic'].includes(mapType)) {
-                this.scheduleTuning('combined');
-            }
             if (!isTuning && !batchSuccesses) Utils.showLoading(false);
         }
-        if (this.sourceImage === sourceImage) {
+        if (this.isCurrentSource(token, source)) {
             this.maps[mapType] = null;
             this.updateMapCanvas(mapType, null);
         }
+        return false;
     }
 
     // Map Generation Methods
-    async generateDiffuseMap() {
-        return this.processor.processDiffuse(this.sourceImage, this.tuningParams.diffuse);
+    async generateDiffuseMap(source = this.sourceImage) {
+        return this.processor.processDiffuse(source, this.tuningParams.diffuse);
     }
 
-    async generateHeightMap() {
-        return this.processor.generateHeightMap(this.sourceImage, this.tuningParams.height);
+    async generateHeightMap(source = this.sourceImage) {
+        return this.processor.generateHeightMap(source, this.tuningParams.height);
     }
 
-    async generateNormalMap(batchSuccesses) {
-        if (!this.maps.height) {
-            // Note: If tuning normal without height generated properly (first run), we might need to gen height first.
-            // But usually flow is sequential or height is already there.
-            if (this.sourceImage && !this.maps.height) await this.generateMap('height', false, batchSuccesses);
+    async generateNormalMap(batchSuccesses, token = this.sourceToken, source = this.sourceImage) {
+        if (!this.maps.height && this.isCurrentSource(token, source)) {
+            await this.generateMap('height', false, batchSuccesses, token, source);
         }
-        if (!this.maps.height) return null; // Should not happen if height gen succeeded
+        if (!this.isCurrentSource(token, source) || !this.maps.height) return null;
 
         return this.processor.generateNormalMap(this.maps.height, this.tuningParams.normal);
     }
 
-    async generateMetallicMap() {
-        return this.processor.generateMetallicMap(this.sourceImage, this.tuningParams.metallic);
+    async generateMetallicMap(source = this.sourceImage) {
+        return this.processor.generateMetallicMap(source, this.tuningParams.metallic);
     }
 
-    async generateRoughnessMap(batchSuccesses) {
-        if (!this.maps.normal) {
-            if (this.sourceImage && !this.maps.normal) await this.generateMap('normal', false, batchSuccesses);
+    async generateRoughnessMap(batchSuccesses, token = this.sourceToken, source = this.sourceImage) {
+        if (!this.maps.normal && this.isCurrentSource(token, source)) {
+            await this.generateMap('normal', false, batchSuccesses, token, source);
         }
-        return this.processor.generateRoughnessMap(this.sourceImage, this.maps.normal || this.sourceImage, this.tuningParams.roughness);
+        if (!this.isCurrentSource(token, source)) return null;
+        return this.processor.generateRoughnessMap(source, this.maps.normal || source, this.tuningParams.roughness);
     }
 
-    async generateAOMap(batchSuccesses) {
-        if (!this.maps.normal || !this.maps.height) {
-            // Auto generate dependencies if missing during tuning
-            if (!this.maps.height) await this.generateMap('height', false, batchSuccesses);
-            if (!this.maps.normal) await this.generateMap('normal', false, batchSuccesses);
+    async generateAOMap(batchSuccesses, token = this.sourceToken, source = this.sourceImage) {
+        if ((!this.maps.normal || !this.maps.height) && this.isCurrentSource(token, source)) {
+            if (!this.maps.height) await this.generateMap('height', false, batchSuccesses, token, source);
+            if (!this.maps.normal && this.isCurrentSource(token, source)) await this.generateMap('normal', false, batchSuccesses, token, source);
         }
+        if (!this.isCurrentSource(token, source) || !this.maps.normal || !this.maps.height) return null;
         return this.processor.generateAOMap(this.maps.normal, this.maps.height, this.tuningParams.ao);
     }
 
-    async generateEdgeMap(batchSuccesses) {
-        if (!this.maps.normal) {
-            if (!this.maps.normal) await this.generateMap('normal', false, batchSuccesses);
+    async generateEdgeMap(batchSuccesses, token = this.sourceToken, source = this.sourceImage) {
+        if (!this.maps.normal && this.isCurrentSource(token, source)) {
+            await this.generateMap('normal', false, batchSuccesses, token, source);
         }
+        if (!this.isCurrentSource(token, source) || !this.maps.normal) return null;
         return this.processor.generateEdgeMap(this.maps.normal, this.tuningParams.edge);
     }
 
-    async generateCombinedMap(batchSuccesses) {
+    async generateCombinedMap(batchSuccesses, isTuning = false) {
         if (!this.maps.ao || !this.maps.roughness || !this.maps.metallic) {
-            if (!batchSuccesses) Utils.showToast(this.t('need_maps'), 'warning');
+            if (!batchSuccesses && !isTuning) Utils.showToast(this.t('need_maps'), 'warning');
             return null;
         }
         return this.processor.combineORMMap(this.maps.ao, this.maps.roughness, this.maps.metallic);
     }
 
-    async generateAllMaps() {
-        if (!this.sourceImage) {
+    async generateAllMaps(token = this.sourceToken, source = this.sourceImage) {
+        if (!source) {
             Utils.showToast(this.t('source_required'), 'warning');
             return;
         }
-
-        const maps = ['height', 'normal', 'metallic', 'roughness', 'ao', 'edge', 'combined'];
-        const sourceImage = this.sourceImage;
-        const batchSuccesses = new Set();
-        for (const mapType of maps) {
-            await this.generateMap(mapType, false, batchSuccesses);
-            if (this.sourceImage !== sourceImage) return;
+        if (!this.processor || !this.isCurrentSource(token, source)) {
+            return;
         }
 
-        const succeeded = maps.filter((mapType) => batchSuccesses.has(mapType)).length;
-        const failed = maps.length - succeeded;
+        const batchSuccesses = new Set();
+        for (const mapType of INITIAL_GENERATION_MAPS) {
+            if (!this.isCurrentSource(token, source)) return;
+            await this.generateMap(mapType, false, batchSuccesses, token, source);
+            if (!this.isCurrentSource(token, source)) return;
+        }
+
+        if (!this.isCurrentSource(token, source)) return;
+        const succeeded = INITIAL_GENERATION_MAPS.filter((mapType) => batchSuccesses.has(mapType)).length;
+        const failed = INITIAL_GENERATION_MAPS.length - succeeded;
         if (failed === 0) {
             Utils.showToast(this.t('all_maps_generated'), 'success');
         } else if (succeeded === 0) {
@@ -895,9 +1038,10 @@ class PBRGenApp {
     }
 
     async saveMap(mapType) {
+        const token = this.sourceToken;
         const source = this.sourceImage;
-        await this.flushTuning();
-        if (this.sourceImage !== source) return;
+        await this.waitForGeneration(token, source);
+        if (!this.isCurrentSource(token, source)) return;
         const canvas = this.maps[mapType];
         if (!canvas) {
             Utils.showToast(this.t('generate_first'), 'warning');
@@ -926,6 +1070,10 @@ class PBRGenApp {
     }
 
     async useActiveMesh() {
+        if (this.isRendererUnavailable()) {
+            Utils.showToast(this.t('mesh_fail'), 'error');
+            return;
+        }
         const bridge = window.TextureStudioBridge;
         if (!bridge || typeof bridge.publishMesh !== 'function') {
             Utils.showToast(this.t('mesh_bridge_unavailable'), 'error');

@@ -129,6 +129,14 @@
         return item && item.status === 'ready' && item.resourceRef && item.id;
     }
 
+    function isRendererUnavailable(app) {
+        return Boolean(app && typeof app.isRendererUnavailable === 'function' && app.isRendererUnavailable());
+    }
+
+    function canGenerateMaps(app) {
+        return Boolean(app && app.webglAvailable !== false && app.processor);
+    }
+
     function normalizeItem(value) {
         return value && value.item ? value.item : value;
     }
@@ -196,10 +204,22 @@
         if (!refKey || refKey === sourceRequest?.refKey) {
             return;
         }
+        if (window.app && !canGenerateMaps(window.app)) {
+            sourceRequest = null;
+            reportBridge('');
+            return;
+        }
         const request = { refKey };
         sourceRequest = request;
         reportBridge(t('bridge.readingImage', { name: text(item.name, item.id), bytes: text(item.byteLength, '?') }, `Reading: ${text(item.name, item.id)}, ${text(item.byteLength, '?')} bytes`));
-        Promise.all([waitForApp(), webuiRef.resource.loadImage(item.resourceRef)]).then(async ([app, result]) => {
+        waitForApp().then(async (app) => {
+            if (sourceRequest !== request) return;
+            if (!canGenerateMaps(app)) {
+                sourceRequest = null;
+                reportBridge('');
+                return;
+            }
+            const result = await webuiRef.resource.loadImage(item.resourceRef);
             if (sourceRequest !== request) return;
             appliedSourceRefKey = '';
             const applied = await app.handleImageElement(result.image, text(item.name, item.id));
@@ -219,6 +239,10 @@
     }
 
     function loadEnvironmentHdr(item) {
+        if (isRendererUnavailable(window.app)) {
+            hdrRequest = null;
+            return;
+        }
         const refKey = resourceKey(item?.hdrResourceRef);
         if (!refKey) {
             if (!hdrRequest?.applied) hdrRequest = null;
@@ -233,19 +257,40 @@
         const isBlenderWorld = item.hdrSource === 'blender_world';
         const hdrKind = isBlenderWorld ? t('bridge.blenderHdr', {}, 'Blender HDR') : t('bridge.defaultHdr', {}, 'default HDR');
         const hdrLabel = text(item.hdrName, isBlenderWorld ? 'Blender World HDR' : 'studio_small_09_1k.hdr');
-        if (window.TextureStudioDiagnostics && typeof window.TextureStudioDiagnostics.report === 'function') {
-            window.TextureStudioDiagnostics.report('HDR', t('bridge.readingHdr', { kind: hdrKind, label: hdrLabel, bytes: text(item.hdrByteLength, '?') }, `Reading ${hdrKind} through the resource bridge: ${hdrLabel}, ${text(item.hdrByteLength, '?')} bytes`));
-        }
-        Promise.all([waitForApp(), webuiRef.resource.loadHDRBytes(item.hdrResourceRef)]).then(async ([app, result]) => {
+        waitForApp().then(async (app) => {
             if (!isCurrent()) return;
+            if (isRendererUnavailable(app)) {
+                hdrRequest = null;
+                return;
+            }
+            if (window.TextureStudioDiagnostics && typeof window.TextureStudioDiagnostics.report === 'function') {
+                window.TextureStudioDiagnostics.report('HDR', t('bridge.readingHdr', { kind: hdrKind, label: hdrLabel, bytes: text(item.hdrByteLength, '?') }, `Reading ${hdrKind} through the resource bridge: ${hdrLabel}, ${text(item.hdrByteLength, '?')} bytes`));
+            }
+            const result = await webuiRef.resource.loadHDRBytes(item.hdrResourceRef);
+            if (!isCurrent()) return;
+            if (isRendererUnavailable(app)) {
+                hdrRequest = null;
+                if (window.TextureStudioDiagnostics && typeof window.TextureStudioDiagnostics.report === 'function') {
+                    window.TextureStudioDiagnostics.report('HDR', '');
+                }
+                return;
+            }
             if (typeof app.handleHDRBuffer !== 'function') {
                 throw new Error('Texture Studio HDR loader is not ready.');
             }
-            await app.handleHDRBuffer(result.buffer, hdrLabel, {
+            const applied = await app.handleHDRBuffer(result.buffer, hdrLabel, {
                 flipX: isBlenderWorld,
                 flipY: true
             }, isCurrent);
-            request.applied = true;
+            if (!isCurrent()) return;
+            if (applied) {
+                request.applied = true;
+            } else {
+                hdrRequest = null;
+                if (window.TextureStudioDiagnostics && typeof window.TextureStudioDiagnostics.report === 'function') {
+                    window.TextureStudioDiagnostics.report('HDR', '');
+                }
+            }
         }).catch((error) => {
             if (!isCurrent()) return;
             hdrRequest = null;
@@ -312,13 +357,19 @@
         if (!resourceKey(item.resourceRef)) {
             throw new Error(t('bridge.meshRefInvalid', {}, 'The mesh resource reference is invalid.'));
         }
+        const app = await waitForApp();
+        if (!isCurrent() || isRendererUnavailable(app)) return null;
         reportBridge(t('bridge.readingMesh', { name: text(item.objectName, item.id), bytes: text(item.byteLength, '?') }, `Reading mesh: ${text(item.objectName, item.id)}, ${text(item.byteLength, '?')} bytes`));
-        const [app, buffer] = await Promise.all([waitForApp(), webuiRef.resource.arrayBuffer(item.resourceRef)]);
+        const buffer = await webuiRef.resource.arrayBuffer(item.resourceRef);
         if (!isCurrent()) return null;
-        await app.handleMeshBuffer(item.resourceRef, buffer, item, isCurrent);
+        if (isRendererUnavailable(app)) {
+            reportBridge('');
+            return null;
+        }
+        const applied = await app.handleMeshBuffer(item.resourceRef, buffer, item, isCurrent);
         if (!isCurrent()) return null;
         reportBridge('');
-        return item;
+        return applied ? item : null;
     }
 
     function resetMeshPreviewIfBlender() {

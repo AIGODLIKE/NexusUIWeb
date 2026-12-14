@@ -28611,7 +28611,9 @@ void main() {
       this.scene.background = new Color(3355443);
       this.scene.backgroundBlurriness = this.environmentBlur;
       const fov2 = 45;
-      const aspect2 = this.canvas.clientWidth / this.canvas.clientHeight;
+      const width = Math.max(1, this.canvas.clientWidth);
+      const height = Math.max(1, this.canvas.clientHeight);
+      const aspect2 = width / height;
       const near = 0.1;
       const far = 100;
       this.camera = new PerspectiveCamera(fov2, aspect2, near, far);
@@ -28621,7 +28623,7 @@ void main() {
         antialias: true,
         alpha: false
       });
-      this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, false);
+      this.renderer.setSize(width, height, false);
       this.renderer.setPixelRatio(window.devicePixelRatio);
       this.renderer.toneMapping = ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1;
@@ -28727,7 +28729,8 @@ void main() {
         this.mesh = null;
       }
     }
-    setMesh(type) {
+    setMesh(type, options = {}) {
+      const shouldFrame = options.frame !== false;
       this.clearMesh();
       this.currentMeshType = type;
       let geometry;
@@ -28751,6 +28754,9 @@ void main() {
       }
       this.mesh = new Mesh(geometry, this.material);
       this.scene.add(this.mesh);
+      if (shouldFrame) {
+        this.frameObject(this.mesh);
+      }
     }
     loadMeshBuffer(resourceRef, buffer, item = {}) {
       const geometry = this.importMeshGeometry(resourceRef, buffer);
@@ -28869,20 +28875,39 @@ void main() {
       mesh.applyMatrix4(new Matrix4().set(...matrix));
     }
     frameObject(object) {
+      object.updateMatrixWorld(true);
       const box = new Box3().setFromObject(object);
       if (box.isEmpty()) {
         return;
       }
       const sphere = box.getBoundingSphere(new Sphere());
       const radius = Math.max(sphere.radius, 0.5);
-      const distance = radius / Math.sin(MathUtils.degToRad(this.camera.fov) / 2);
+      const aspect2 = Number.isFinite(this.camera.aspect) && this.camera.aspect > 0 ? this.camera.aspect : 1;
+      const halfVFov = MathUtils.degToRad(this.camera.fov) / 2;
+      const halfHFov = Math.atan(Math.tan(halfVFov) * aspect2);
+      const limitingHalfFov = Math.min(halfVFov, halfHFov);
+      const distance = radius / Math.sin(Math.max(limitingHalfFov, 0.01));
       const direction = new Vector3(1, 0.7, 1).normalize();
-      this.controls.target.copy(sphere.center);
+      const near = Math.max(distance / 1e3, 1e-3);
+      const far = Math.max(distance * 10, radius * 20, 100);
+      if (this.controls) {
+        const wasDamping = this.controls.enableDamping;
+        this.controls.enableDamping = false;
+        this.controls.update();
+        this.controls.target.copy(sphere.center);
+        this.camera.position.copy(sphere.center).addScaledVector(direction, distance * 1.35);
+        this.camera.near = near;
+        this.camera.far = far;
+        this.camera.updateProjectionMatrix();
+        this.controls.update();
+        this.controls.enableDamping = wasDamping;
+        return;
+      }
       this.camera.position.copy(sphere.center).addScaledVector(direction, distance * 1.35);
-      this.camera.near = Math.max(distance / 1e3, 1e-3);
-      this.camera.far = Math.max(distance * 10, radius * 20, 100);
+      this.camera.lookAt(sphere.center);
+      this.camera.near = near;
+      this.camera.far = far;
       this.camera.updateProjectionMatrix();
-      this.controls.update();
     }
     positiveInteger(value) {
       return Number.isInteger(value) && value > 0;
@@ -28891,9 +28916,13 @@ void main() {
       return Number.isInteger(value) && value >= 0;
     }
     setSubdivision(level) {
-      this.subdivisionLevel = parseInt(level);
+      const parsed = Number.parseInt(level, 10);
+      if (!Number.isFinite(parsed) || parsed < 1) {
+        return;
+      }
+      this.subdivisionLevel = parsed;
       if (this.currentMeshType !== "blender") {
-        this.setMesh(this.currentMeshType);
+        this.setMesh(this.currentMeshType, { frame: false });
       }
     }
     applyHDRTexture(texture) {
@@ -29081,6 +29110,9 @@ void main() {
     resize() {
       const width = this.canvas.clientWidth;
       const height = this.canvas.clientHeight;
+      if (width <= 0 || height <= 0) {
+        return;
+      }
       if (this.canvas.width !== width || this.canvas.height !== height) {
         this.renderer.setSize(width, height, false);
         this.camera.aspect = width / height;
