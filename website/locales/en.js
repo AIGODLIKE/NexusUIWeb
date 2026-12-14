@@ -2270,6 +2270,7 @@ const SITE_ENGLISH = {
   "为实际位置。命令需要 Python 3.11 或更高版本；它按模板清单复制正式框架，已有框架目录时会拒绝覆盖。": " with the actual path. Requires Python 3.11 or later. Copies framework files according to the template manifest and refuses to overwrite an existing framework directory.",
   "修改插件名称时，保留模板原有的版权与许可声明；为自己的新增代码补充实际作者信息，不把已有作者归属替换成自己。": "Preserve template copyright and licenses when renaming. Add your authorship for new code without replacing existing attribution.",
   "负责登记、入口和 Python 逻辑；": " handles registration, entry points, and Python logic; ",
+  "负责侧栏开窗反馈；": " handles sidebar opening feedback; ",
   "负责页面；": " contains the page; ",
   "是内嵌的正式框架。": " is the embedded framework.",
   "模板名称修改对照表，可横向滚动": "Template renaming table; scroll horizontally",

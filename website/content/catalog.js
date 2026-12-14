@@ -19,7 +19,8 @@ const SITE_CATALOG = {
     ],
     "create": [
       "skill/nexus-ui-web/references/10-create-addon.md",
-      "skill/nexus-ui-web/assets/plugin-template/__init__.py"
+      "skill/nexus-ui-web/assets/plugin-template/__init__.py",
+      "skill/nexus-ui-web/assets/plugin-template/_opening.py"
     ],
     "ai": [
       "skill/nexus-ui-web/references/14-web-migration.md",

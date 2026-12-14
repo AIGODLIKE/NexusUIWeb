@@ -137,6 +137,7 @@ const SITE_FIRST_ADDON = {
           `my_addon/
 ├── blender_manifest.toml
 ├── __init__.py
+├── _opening.py
 ├── LICENSE
 ├── NOTICE.md
 ├── nexus_web/
@@ -175,8 +176,9 @@ const SITE_FIRST_ADDON = {
         </p>
         <p>
           <code>__init__.py</code> 负责登记、入口和 Python 逻辑；<code
-            >web/</code
+            >_opening.py</code
           >
+          负责侧栏开窗反馈；<code>web/</code>
           负责页面；<code>nexus_web/</code> 是内嵌的正式框架。
         </p>
         <div

@@ -17,7 +17,7 @@
     <meta property="og:image" content="assets/share.jpg" />
     <title>Runtime component command line · Nexus UI Web</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
-    <script src="locales/en.js?v=87025fefec73c0db"></script>
+    <script src="locales/en.js?v=b6675657c8b8c857"></script>
     <script src="shared/i18n.js?v=f3e85c7641f3c0e3"></script>
     <script src="shared/theme.js?v=2a200db5ee334c32"></script>
     <link rel="stylesheet" href="shared/theme.css?v=591cdfe6be0d93d7" />
@@ -33,9 +33,9 @@
     <script src="content/product.js?v=93beaa84370cc38c" defer></script>
     <script src="content/ai-workflows.js?v=2ebf62f030280721" defer></script>
     <script src="pages/ai/ai.js?v=bf569f3de8db75ad" defer></script>
-    <script src="content/catalog.js?v=699bc29e9283c86b" defer></script>
+    <script src="content/catalog.js?v=da12c011b3633d5b" defer></script>
     <script
-      src="content/generated/starter-sources.js?v=d1b2b3d679517379"
+      src="content/generated/starter-sources.js?v=ce7b2bd7b0d93581"
       defer
     ></script>
     <script
@@ -78,7 +78,7 @@
     <script src="content/guides/obtain.js?v=494311ecb7e7d2dd" defer></script>
     <script src="content/guides/runtime.js?v=c353464974e583c8" defer></script>
     <script
-      src="content/guides/first-addon.js?v=89c934b7c6f703ab"
+      src="content/guides/first-addon.js?v=34c34bb4b4124e66"
       defer
     ></script>
     <script defer src="content/guides/ai-start.js?v=0e0cbee154271f23"></script>
@@ -139,7 +139,7 @@
     <script src="pages/home/home.js?v=4cd0defdd9879b93" defer></script>
     <script defer src="content/api/errors.js?v=eadd5ca9d06bc6e7"></script>
     <script defer src="content/api/types.js?v=c50930f569d0dba9"></script>
-    <script defer src="content/api/install.js?v=8cadb1afc7396df6"></script>
+    <script defer src="content/api/install.js?v=d68514f8d1168838"></script>
     <script defer src="content/api/page-files.js?v=eca7c76d581da93f"></script>
     <script defer src="content/api/page-markers.js?v=2e964540e1c112bd"></script>
     <script defer src="content/api/adapters.js?v=c3b47072f69e7d4c"></script>
@@ -331,7 +331,7 @@
       <div class="workspace">
         <main id="main" tabindex="-1"><div class="wrap doc-layout reading-sample"><article>
       <div class="crumb"><a href="articles/index.html#api">API reference</a><span>/</span>Python API</div>
-      <div class="article-meta"><span class="sample-badge">API reference</span><span>Applies to  0.2.7</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
+      <div class="article-meta"><span class="sample-badge">API reference</span><span>Applies to  0.2.13</span><a href="articles/guide-compatibility.html#docs">Version policy</a><button class="copy-page" data-copy-link>Copy page link</button></div>
       <h1 id="article-title">Runtime component command line</h1><p class="article-lead">Arguments, results, and exit statuses for the existing public installation command.</p>
       <section class="article-section">
         <h2 id="scope" aria-label="An entry point for installation scripts">An entry point for installation scripts<a class="chapter-link" href="articles/api-api-install.html#scope" aria-label="An entry point for installation scripts section link">#</a></h2>
@@ -383,13 +383,13 @@ python3 -m nexus_web.runtime_downloader install --help</code></pre></figure><fig
               </tr>
               <tr>
                 <td>--json</td>
-                <td>Outputs the final result as JSON without skipping installation confirmation. Without --yes, standard output also contains confirmation text and a prompt. An automated installation that has already been explicitly authorized should combine --yes --json. JSON formatting is not an additional guarantee of successful installation.</td>
+                <td>Outputs the final result as JSON without skipping installation confirmation. Without --yes, --json writes the confirmation prompt to standard error (stderr) so standard output (stdout) still contains only one final JSON line. An automated installation that has already been explicitly authorized should combine --yes --json to avoid waiting for interactive input. JSON formatting is not an additional guarantee of successful installation.</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p>
-          Argument parsing failures are reported by the parser and may not use the final JSON format. Check the exit status, then handle the final result using the mode described above. Do not parse standard output containing interactive prompts as a single JSON document.
+          Command-line syntax errors are reported directly by the argument parser with exit code 2 and emit no final JSON result. Post-parse usage errors (such as passing --manifest-url offline, or passing a --zip path that is neither an existing absolute file nor a resumable local job) exit with code 2 and JSON reason code usage. Scripts should check the exit code first and then parse the single JSON result on stdout accordingly.
         </p>
       </section>
       <section class="article-section">
@@ -398,59 +398,68 @@ python3 -m nexus_web.runtime_downloader install --help</code></pre></figure><fig
           class="table-scroll"
           role="region"
           tabindex="0"
-          aria-label="Usage comparison"
+          aria-label="Exit codes and JSON reason codes"
         >
           <table>
             <thead>
               <tr>
-                <th>Item</th>
-                <th>Usage and limitations</th>
+                <th>Exit code</th>
+                <th>JSON reason code</th>
+                <th>Conditions and meaning</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td>0</td>
-                <td>Installation completed and the active shared pointer was verified.</td>
+                <td>ok</td>
+                <td>Installation completed and the active shared pointer and ready sentinel were verified, or the existing runtime is already usable.</td>
               </tr>
               <tr>
                 <td>1</td>
-                <td>Cancellation, including unconfirmed installation or interrupted installation waiting. An interrupt at the initial confirmation prompt does not guarantee this status.</td>
+                <td>cancelled</td>
+                <td>Cancelled because the user declined confirmation, reached end-of-input, or pressed Ctrl+C during either the confirmation prompt or installation wait.</td>
               </tr>
               <tr>
                 <td>2</td>
-                <td>Invalid arguments or unsuitable environment.</td>
+                <td>usage (or no JSON on syntax error)</td>
+                <td>Syntax parsing errors exit 2 with no JSON result; post-parse usage errors return reason code usage.</td>
               </tr>
               <tr>
                 <td>10</td>
-                <td>Network failure, no matching package, or changed download target.</td>
+                <td>network, invalid_manifest, incompatible, no_package, target_changed</td>
+                <td>Online access disallowed or download failed, invalid manifest, no matching package, or package incompatibility / target change detected during either online or local preparation.</td>
               </tr>
               <tr>
                 <td>11</td>
-                <td>Invalid installation package.</td>
+                <td>invalid_package</td>
+                <td>The package was found invalid or corrupted during validation or extraction.</td>
               </tr>
               <tr>
                 <td>12</td>
-                <td>Runtime components are in use.</td>
+                <td>in_use</td>
+                <td>The runtime component is currently in use by another Blender instance.</td>
               </tr>
               <tr>
                 <td>13</td>
-                <td>Installation failed, insufficient space, background failure, or an existing job is active.</td>
+                <td>install_failed, busy</td>
+                <td>Unsupported platform, insufficient disk space, unwritable or occupied job directory, install transaction failure, unexpected worker exit, or incomplete post-install cleanup returns install_failed; another active installation job returns busy.</td>
               </tr>
               <tr>
                 <td>14</td>
-                <td>Post-installation verification failed.</td>
+                <td>start_failed, incompatible, invalid_package</td>
+                <td>Post-installation verification failed: pointer or ready sentinel failure returns start_failed; an incompatible or unreadable installed identity during verification returns exit code 14 with incompatible or invalid_package.</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p>
-          JSON results contain ok, code, and message, with detail and package_id only when available. package_id is a package identity, not a path. Download completion does not mean extraction, validation, activation, and verification completed. Only the final successful result confirms installation.
+          Required JSON fields are ok, code, and message; optional fields detail and package_id are included only when present. All 13 JSON reason codes appear in the table above, and the same reason code can map to different exit codes depending on stage (for example, incompatible can use 10 or 14, and invalid_package can use 11 or 14). package_id is a package identity, not a path. Download completion does not mean extraction, validation, activation, and verification completed. Only the final successful result confirms installation.
         </p>
       </section>
       <section class="article-section">
         <h2 id="cancel" aria-label="Cancellation, active use, and post-installation checks">Cancellation, active use, and post-installation checks<a class="chapter-link" href="articles/api-api-install.html#cancel" aria-label="Cancellation, active use, and post-installation checks section link">#</a></h2>
         <p>
-          During installation, Ctrl+C ends the current wait and reports cancellation. The worker still needs to finish safely; this does not prove the disk transaction has rolled back. At the confirmation prompt before installation starts, Ctrl+C is handled by the interpreter and does not guarantee JSON or exit status 1. When busy, close Blender instances using the runtime and wait for the existing job. Do not delete public directories or hand-edit current.json.
+          Pressing Ctrl+C during the confirmation prompt is caught as cancellation, returning exit code 1 (and a JSON result with code cancelled in --json mode). Pressing Ctrl+C during installation wait ends the wait and also reports cancellation; the worker still needs to finish safely, and this does not guarantee the disk transaction has rolled back. When busy, close Blender instances using the runtime and wait for the existing job. Do not delete public directories or hand-edit current.json.
         </p>
         <ol class="article-steps">
           <li>Check the final exit status and message.</li>
