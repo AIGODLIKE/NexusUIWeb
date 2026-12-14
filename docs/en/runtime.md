@@ -398,10 +398,23 @@ These states are decided by the public runtime package `current.json`, the runti
 `python -m nexus_web.runtime_downloader install` is the public install entry for add-on authors and AI tools, installing the runtime without starting Blender:
 
 - `--online [--manifest-url URL]` installs online (the default is the release manifest URL); `--zip /abs/path.zip` installs fully offline from a local ZIP. Exactly one of them is required.
-- `--yes` skips the interactive confirmation (for callers that already have user consent); `--json` keeps stdout limited to one machine-readable final result.
+- `--yes` skips the interactive confirmation (for callers that already have user consent); `--json` keeps stdout limited to one machine-readable final JSON result. Without `--yes`, `--json` writes the confirmation prompt to stderr (normal mode writes it to stdout), and pressing `Ctrl+C` or reaching EOF at the confirmation prompt returns cancelled (exit code 1, `code: "cancelled"`).
 - The entry only creates the job and allows it immediately; the existing standalone worker process performs download, verification, extraction, the install transaction, and in-use detection. When the current package is already usable, the REPAIR semantics skip the install and succeed directly.
 - Success is never reported without verification: the worker error code, the `current.json` pointer, and the ready sentinel must all agree, and transaction and temporary cleanup must be complete. A runtime in use by Blender is refused through the existing `in_use` detection.
-- Exit codes: 0 success; 1 cancelled by the user; 2 usage error; 10 network/download failure; 11 invalid package; 12 runtime in use; 13 install transaction failure; 14 verification failure. The JSON result `code` is one of `ok`, `cancelled`, `network`, `no_package`, `invalid_package`, `in_use`, `install_failed`, `start_failed`, `busy`.
+- Required JSON fields are `ok`, `code`, and `message`; optional fields `detail` and `package_id` (package identity, not a filesystem path) are included only when present. Argument-parser syntax errors (such as missing a source, passing both `--online` and `--zip`, or unknown flags) exit directly with code 2 and emit no JSON result; post-parse usage errors (such as `--manifest-url` without `--online`, or `--zip` not pointing to an existing absolute file nor matching a resumable local job) exit with code 2 and JSON `code: "usage"`.
+- The stage where a failure happens can change the exit code for the same `code`, and local ZIP checks (incompatible package or ZIP changed during verification/extraction) can also return exit code 10. All 13 JSON reason codes and exit codes:
+
+| Exit code | JSON reason code (`code`) | Stage and conditions |
+| --- | --- | --- |
+| `0` | `ok` | Installation succeeded and passed final verification, or the existing runtime is already usable. |
+| `1` | `cancelled` | User declined confirmation, reached EOF, or pressed `Ctrl+C` during either confirmation or installation wait (interrupting an active install lets the worker finish safely). |
+| `2` | `usage` (or no JSON) | Argument-parser syntax errors exit 2 with no JSON result; post-parse usage errors return `usage`. |
+| `10` | `network`, `invalid_manifest`, `incompatible`, `no_package`, `target_changed` | Online access disallowed or download failed (`network`), invalid manifest (`invalid_manifest`), no package for this platform (`no_package`), or package incompatibility (`incompatible`) / target change (`target_changed`) during either online or local preparation. |
+| `11` | `invalid_package` | Package validation or extraction found an invalid or corrupted archive. |
+| `12` | `in_use` | The runtime component is currently in use by another Blender instance. |
+| `13` | `install_failed`, `busy` | Unsupported platform, insufficient disk space, unwritable or occupied job storage, install transaction failure, unexpected worker exit, or incomplete post-install cleanup returns `install_failed`; an existing active installation job returns `busy`. |
+| `14` | `start_failed`, `incompatible`, `invalid_package` | Post-install verification failed: pointer or ready sentinel failure returns `start_failed`; post-install identity mismatch against the original repair requirement or unreadable installed identity returns exit code 14 with `incompatible` or `invalid_package`. |
+
 - Job-storage failures, including an unwritable job directory or a file occupying it or an ancestor, return `install_failed` and exit code 13. With `--json --yes`, stdout still contains one final JSON result and details use the existing redaction rules.
 - The entry shares transactions and error codes with the download card but only promises file installation, never Blender startup confirmation. Outstanding startup-confirmed jobs must return to their original Blender workflow. It has no pause/resume interaction and no compatible-update channel (those belong to the card).
 

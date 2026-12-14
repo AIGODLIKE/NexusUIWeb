@@ -73,13 +73,13 @@ const SITE_API_INSTALL = {
               </tr>
               <tr>
                 <td>--json</td>
-                <td>仅将最终结果输出为 JSON，不会跳过安装确认。未传 --yes 时，标准输出还会包含确认说明与提示；已明确获准执行的自动安装脚本应组合使用 --yes --json。JSON 格式不是安装完成的额外保证。</td>
+                <td>仅将最终结果输出为 JSON，不会跳过安装确认。未传 --yes 时，--json 模式的确认提示写到标准错误（stderr），标准输出（stdout）仍只保留一条最终 JSON；已明确获准执行的自动安装脚本应组合使用 --yes --json，避免等待交互输入。JSON 格式不是安装完成的额外保证。</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p>
-          参数解析失败由命令行解析器报告，不保证也是最终 JSON 结构。脚本应先检查退出状态，再按上述模式处理最终结果；不要把含交互提示的整段标准输出当作一个 JSON 文档。
+          命令行语法解析失败由参数解析器直接以退出码 2 报告，不输出最终 JSON；解析通过后的用法错误（如离线传入 --manifest-url，或 --zip 不是已存在的绝对路径且无法续用已有本地任务）则以退出码 2 输出原因码 usage。脚本应先检查退出码，再按上述规则解析 stdout 的单条 JSON 结果。
         </p>
       </section>
       <section class="article-section">
@@ -88,61 +88,68 @@ const SITE_API_INSTALL = {
           class="table-scroll"
           role="region"
           tabindex="0"
-          aria-label="用法对照"
+          aria-label="退出码与原因码对照"
         >
           <table>
             <thead>
               <tr>
-                <th>项目</th>
-                <th>用法与限制</th>
+                <th>退出码</th>
+                <th>JSON 原因码</th>
+                <th>触发条件与说明</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td>0</td>
-                <td>安装完成且已复核当前公共指针。</td>
+                <td>ok</td>
+                <td>安装完成且已复核当前公共指针与就绪标记，或现有运行组件已可用。</td>
               </tr>
               <tr>
                 <td>1</td>
-                <td>取消，包括用户未确认或中断安装等待；确认提示中的直接中断不保证使用此状态。</td>
+                <td>cancelled</td>
+                <td>用户未确认、输入结束，或在确认提示及安装等待阶段按 Ctrl+C 取消。</td>
               </tr>
               <tr>
                 <td>2</td>
-                <td>参数或当前环境不符合使用条件。</td>
+                <td>usage（语法错误时无 JSON）</td>
+                <td>语法解析失败直接退出 2 且无结果 JSON；解析通过后的用法错误返回原因码 usage。</td>
               </tr>
               <tr>
                 <td>10</td>
-                <td>网络、无匹配包或下载目标变化。</td>
+                <td>network、invalid_manifest、incompatible、no_package、target_changed</td>
+                <td>禁止联网或下载失败、清单无效、无适用包，以及在线或本地核对阶段发现组件不兼容或下载目标/本地包变化。</td>
               </tr>
               <tr>
                 <td>11</td>
-                <td>安装包无效。</td>
+                <td>invalid_package</td>
+                <td>安装包校验或解压阶段发现包无效或损坏。</td>
               </tr>
               <tr>
                 <td>12</td>
-                <td>运行组件正在使用。</td>
+                <td>in_use</td>
+                <td>运行组件正被其他 Blender 实例占用。</td>
               </tr>
               <tr>
                 <td>13</td>
-                <td>安装失败、空间不足、后台异常或已有作业占用。</td>
+                <td>install_failed、busy</td>
+                <td>当前平台不受支持、磁盘空间不足、任务目录不可写或被占用、安装事务失败、后台异常或安装后清理未完成返回 install_failed；已有其他安装作业占用返回 busy。</td>
               </tr>
               <tr>
                 <td>14</td>
-                <td>安装后的复核失败。</td>
+                <td>start_failed、incompatible、invalid_package</td>
+                <td>安装后复核失败：公共指针或就绪标记异常返回 start_failed；复核已装组件身份不兼容或无法核验时，按复核阶段返回退出码 14 并搭配 incompatible 或 invalid_package。</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p>
-          JSON 结果含 ok、code、message，存在时才含
-          detail、package_id。package_id
-          是包身份，不是磁盘路径。传输完成不等于解压、验证、激活和复核完成；只有最终成功结果才表示本次安装已完成。
+          JSON 结果的必填字段为 ok、code、message，可选字段仅在存在时输出 detail、package_id；全部 13 个 JSON 原因码见上表，同一原因码会因发生阶段不同而对应不同退出码（如 incompatible 可对应 10 或 14，invalid_package 可对应 11 或 14）。package_id 是包身份，不是磁盘路径。传输完成不等于解压、验证、激活和复核完成；只有最终成功结果才表示本次安装已完成。
         </p>
       </section>
       <section class="article-section">
         <h2 id="cancel">取消、占用和安装后核对</h2>
         <p>
-          安装执行期间按 Ctrl+C 会结束当前等待并报告取消；后台安装进程仍需安全收尾，不能立即把它理解为磁盘事务已经回滚。若仍停留在开始安装前的确认提示，Ctrl+C 会交给解释器终止，不保证返回 JSON 或退出状态 1。出现占用时关闭使用中的 Blender，等待已有作业结束，不强删公共目录或手写 current.json。
+          确认提示阶段按 Ctrl+C 会由安装器捕获并按取消处理，返回退出码 1（--json 模式下输出 code 为 cancelled 的 JSON）。安装执行期间按 Ctrl+C 会结束当前等待并同样报告取消；后台安装进程仍需安全收尾，不能立即把它理解为磁盘事务已经回滚。出现占用时关闭使用中的 Blender，等待已有作业结束，不强删公共目录或手写 current.json。
         </p>
         <ol class="article-steps">
           <li>检查最终退出状态与提示。</li>
