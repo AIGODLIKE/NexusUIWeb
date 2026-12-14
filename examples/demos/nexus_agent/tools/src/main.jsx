@@ -94,8 +94,11 @@ function App() {
   const [environmentMessage, setEnvironmentMessage] = useState("");
   const modelPickerRef = useRef(null);
   const [status, setStatus] = useState({ key: "status.vault" });
-  const abortRef = useRef(null);
+  const activeRequestRef = useRef(null);
+  const activeConversationIdRef = useRef(activeConversationId);
   const threadRef = useRef(null);
+
+  activeConversationIdRef.current = activeConversationId;
 
   const activeConversation = useMemo(() => {
     return conversations.find((conversation) => conversation.id === activeConversationId) || conversations[0];
@@ -162,6 +165,17 @@ function App() {
       behavior: "smooth",
     });
   }, [activeConversationId, messages, isSending]);
+
+  useEffect(() => {
+    return () => {
+      const request = activeRequestRef.current;
+      if (request) {
+        request.cancelled = true;
+        activeRequestRef.current = null;
+        request.controller.abort();
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isModelMenuOpen) return;
@@ -303,34 +317,40 @@ function App() {
   }
 
   function createNewConversation() {
-    abortRef.current?.abort();
-    abortRef.current = null;
     const conversation = createConversation();
     setConversations((current) => [conversation, ...current]);
     setActiveConversationId(conversation.id);
     setPrompt("");
-    setIsSending(false);
     setIsSidebarOpen(false);
     setStatus({ key: "status.newChat" });
   }
 
   function resetCurrentChat() {
-    abortRef.current?.abort();
-    abortRef.current = null;
+    const targetId = activeConversation?.id;
+    if (!targetId) return;
+    const activeRequest = activeRequestRef.current;
+    if (activeRequest && activeRequest.conversationId === targetId) {
+      activeRequest.cancelled = true;
+      activeRequestRef.current = null;
+      activeRequest.controller.abort();
+      setIsSending(false);
+    }
     setConversations((current) =>
       current.map((conversation) =>
-        conversation.id === activeConversation?.id
+        conversation.id === targetId
           ? { ...conversation, title: NEW_CHAT_TITLE, messages: [createWelcomeMessage()] }
           : conversation,
       ),
     );
     setPrompt("");
-    setIsSending(false);
     setStatus({ key: "status.chatCleared" });
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (activeRequestRef.current) {
+      return;
+    }
     if (!canSend || !activeConversation) {
       setStatus({ key: configReady ? "status.enterMessage" : "status.enterKey" });
       return;
@@ -370,8 +390,20 @@ function App() {
     setStatus({ key: "status.requesting" });
 
     const controller = new AbortController();
-    abortRef.current = controller;
-    const isCurrentRequest = () => abortRef.current === controller;
+    const request = {
+      conversationId: activeId,
+      assistantId,
+      controller,
+      cancelled: false,
+    };
+    activeRequestRef.current = request;
+    const isCurrentRequest = () =>
+      activeRequestRef.current === request && !request.cancelled && !controller.signal.aborted;
+    const setOwnedStatus = (nextStatus) => {
+      if (isCurrentRequest() && activeConversationIdRef.current === activeId) {
+        setStatus(nextStatus);
+      }
+    };
 
     try {
       await streamService({
@@ -379,9 +411,7 @@ function App() {
         model: normalizeModel(model),
         messages: requestMessages,
         signal: controller.signal,
-        onStatus: (nextStatus) => {
-          if (isCurrentRequest()) setStatus(nextStatus);
-        },
+        onStatus: setOwnedStatus,
         onToken: (token) => {
           if (!isCurrentRequest()) return;
           setConversations((current) =>
@@ -407,10 +437,10 @@ function App() {
           ));
         },
       });
-      if (isCurrentRequest()) setStatus({ key: "status.complete" });
+      setOwnedStatus({ key: "status.complete" });
     } catch (error) {
       if (error.name === "AbortError") {
-        if (isCurrentRequest()) setStatus({ key: "status.stopped" });
+        setOwnedStatus({ key: "status.stopped" });
         return;
       }
       if (!isCurrentRequest()) return;
@@ -428,23 +458,41 @@ function App() {
             : conversation,
         ),
       );
-      setStatus({ key: "status.requestFailed" });
+      setOwnedStatus({ key: "status.requestFailed" });
     } finally {
-      setConversations((current) => current.map((conversation) =>
-        conversation.id === activeId
-          ? { ...conversation, messages: conversation.messages.map((message) =>
-              message.id === assistantId ? { ...message, pending: false } : message) }
-          : conversation,
-      ));
-      if (isCurrentRequest()) {
-        abortRef.current = null;
+      if (activeRequestRef.current === request) {
+        setConversations((current) => current.map((conversation) =>
+          conversation.id === activeId
+            ? { ...conversation, messages: conversation.messages.map((message) =>
+                message.id === assistantId ? { ...message, pending: false } : message) }
+            : conversation,
+        ));
+        activeRequestRef.current = null;
         setIsSending(false);
       }
     }
   }
 
   function stopGeneration() {
-    abortRef.current?.abort();
+    const request = activeRequestRef.current;
+    if (!request) return;
+    request.cancelled = true;
+    activeRequestRef.current = null;
+    request.controller.abort();
+    setConversations((current) =>
+      current.map((conversation) =>
+        conversation.id === request.conversationId
+          ? {
+              ...conversation,
+              messages: conversation.messages.map((message) =>
+                message.id === request.assistantId ? { ...message, pending: false } : message,
+              ),
+            }
+          : conversation,
+      ),
+    );
+    setIsSending(false);
+    setStatus({ key: "status.stopped" });
   }
 
   return (
@@ -882,8 +930,20 @@ function normalizeModel(value) {
   return value.trim();
 }
 
+function createAbortError() {
+  const error = new Error("Aborted");
+  error.name = "AbortError";
+  return error;
+}
+
 async function streamService({ baseUrl, model, messages, signal, onStatus, onToken, onContext }) {
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   await window.__NEXUS_AGENT_ENVIRONMENT__.beforeServiceRequest();
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   let response;
   try {
     response = await fetch(BRIDGE_CHAT_URL, {
@@ -909,12 +969,15 @@ async function streamService({ baseUrl, model, messages, signal, onStatus, onTok
       signal,
     });
   } catch (error) {
-    if (error.name === "AbortError") {
-      throw error;
+    if (signal?.aborted || error.name === "AbortError") {
+      throw createAbortError();
     }
     throw new Error(t("error.bridgeOffline", {}, "The local service is not running. Close this window and reopen Nexus Agent so the panel can start it automatically."));
   }
 
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
   if (!response.ok) {
     throw new Error(await responseErrorText(response));
   }
@@ -923,55 +986,82 @@ async function streamService({ baseUrl, model, messages, signal, onStatus, onTok
   }
 
   const reader = response.body.getReader();
+  const onAbort = () => {
+    reader.cancel().catch(() => {});
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
   const decoder = new TextDecoder();
   let buffer = "";
   let apiMessages = null;
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() || "";
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed || !trimmed.startsWith("data:")) {
-        continue;
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        throw createAbortError();
       }
-      const event = parseBridgeEvent(trimmed.slice(5).trim());
-      if (!event) {
-        throw new Error(t("error.incompleteStream", {}, "The response was interrupted before completion. Please retry."));
+      const { done, value } = await reader.read();
+      if (signal?.aborted) {
+        throw createAbortError();
       }
-      if (event.type === "done") {
-        if (!apiMessages) {
+      if (done) {
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        if (signal?.aborted) {
+          throw createAbortError();
+        }
+        const trimmed = line.trim();
+        if (!trimmed || !trimmed.startsWith("data:")) {
+          continue;
+        }
+        const event = parseBridgeEvent(trimmed.slice(5).trim());
+        if (!event) {
           throw new Error(t("error.incompleteStream", {}, "The response was interrupted before completion. Please retry."));
         }
-        onContext(apiMessages);
-        return;
-      }
-      if (event.type === "context" && Array.isArray(event.messages)) {
-        apiMessages = event.messages;
-      }
-      if (event.type === "error") {
-        throw new Error(
-          event.messageKey
-            ? t(event.messageKey, event.values || {}, event.messageKey)
-            : event.message || t("error.bridgeRequest", {}, "The local service request failed."),
-        );
-      }
-      if (event.type === "token" && event.content) {
-        onToken(event.content);
-      }
-      if ((event.type === "status" || event.type === "tool") && (event.messageKey || event.message)) {
-        onStatus?.(event.messageKey
-          ? { key: event.messageKey, values: event.values || {} }
-          : { raw: event.message });
+        if (event.type === "done") {
+          if (!apiMessages) {
+            throw new Error(t("error.incompleteStream", {}, "The response was interrupted before completion. Please retry."));
+          }
+          onContext(apiMessages);
+          return;
+        }
+        if (event.type === "context" && Array.isArray(event.messages)) {
+          apiMessages = event.messages;
+        }
+        if (event.type === "error") {
+          throw new Error(
+            event.messageKey
+              ? t(event.messageKey, event.values || {}, event.messageKey)
+              : event.message || t("error.bridgeRequest", {}, "The local service request failed."),
+          );
+        }
+        if (event.type === "token" && event.content) {
+          onToken(event.content);
+        }
+        if ((event.type === "status" || event.type === "tool") && (event.messageKey || event.message)) {
+          onStatus?.(event.messageKey
+            ? { key: event.messageKey, values: event.values || {} }
+            : { raw: event.message });
+        }
       }
     }
+    throw new Error(t("error.incompleteStream", {}, "The response was interrupted before completion. Please retry."));
+  } catch (error) {
+    if (signal?.aborted || error?.name === "AbortError") {
+      throw createAbortError();
+    }
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+    try {
+      reader.releaseLock();
+    } catch {
+      // Ignore if the stream lock was already released during cancellation.
+    }
   }
-  throw new Error(t("error.incompleteStream", {}, "The response was interrupted before completion. Please retry."));
 }
 
 function bridgeHeaders() {
