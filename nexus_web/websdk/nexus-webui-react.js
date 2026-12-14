@@ -23,28 +23,40 @@
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var placeholderCache = {};
+  var placeholderCache = Object.create(null);
 
   // Pre-store placeholder returned while React renders before the subscribe
-  // effect has created the store. Cached per key+shape so repeated getSnapshot
-  // calls in one render pass return the same reference (useSyncExternalStore
-  // treats a fresh object as a state change and would re-render forever).
+  // effect has created a matching store (including the first render after
+  // switching key, query, or options). Cached per key+shape so repeated
+  // getSnapshot calls in one render pass return the same reference
+  // (useSyncExternalStore treats a fresh object as a state change and would
+  // re-render forever).
   function placeholderSnapshot(key, shape) {
-    var cacheKey = String(key || '') + '\u0000' + shape;
+    var normalizedKey = String(key || '');
+    var cacheKey = normalizedKey + '\u0000' + shape;
     if (!placeholderCache[cacheKey]) {
-      var base = { key: String(key || ''), loading: true, error: null, snapshotRevision: 0 };
+      var base = { key: normalizedKey, loading: true, error: null, snapshotRevision: 0 };
       if (shape === 'item') {
         base.item = null;
       } else {
-        base.items = [];
-        base.ids = [];
-        base.entities = Object.create(null);
+        base.items = Object.freeze([]);
+        base.ids = Object.freeze([]);
+        base.entities = Object.freeze(Object.create(null));
         base.truncated = false;
         base.nextCursor = null;
       }
       placeholderCache[cacheKey] = Object.freeze(base);
     }
     return placeholderCache[cacheKey];
+  }
+
+  function serializeStoreKey(key, shape, query, options) {
+    return JSON.stringify([
+      String(key || ''),
+      shape,
+      query === undefined ? null : query,
+      options === undefined ? null : options
+    ]);
   }
 
   function createWebUIHooks(React, webui) {
@@ -65,28 +77,39 @@
       // Serialized identity: a new key/query/options combination re-subscribes,
       // an equivalent literal does not. Tutorial-level policy; hoist the query
       // object out of the component if you need to skip the stringify cost.
-      var storeKey = String(key || '') + '\u0000' +
-        JSON.stringify(query === undefined ? null : query) + '\u0000' +
-        JSON.stringify(options === undefined ? null : options);
-      var box = React.useRef(null);
-      if (box.current === null) { box.current = { store: null }; }
+      var storeKey = serializeStoreKey(key, shape, query, options);
+      var active = React.useRef(null);
 
       // The store is created inside subscribe (not render) so StrictMode's
-      // mount/unmount/mount cycle always pairs one store with one dispose.
+      // mount/unmount/mount cycle and interrupted renders never leak stores.
       var subscribe = React.useCallback(function (onStoreChange) {
         var store = resolveBridge().state.store(key, query, options);
-        box.current.store = store;
-        var stop = store.subscribe(function () { onStoreChange(); });
-        return function () {
-          stop();
+        var entry = { store: store, storeKey: storeKey };
+        var stop;
+        try {
+          active.current = entry;
+          stop = store.subscribe(function () { onStoreChange(); });
+        } catch (error) {
+          if (active.current === entry) { active.current = null; }
           store.dispose();
-          if (box.current.store === store) { box.current.store = null; }
+          throw error;
+        }
+        return function () {
+          try {
+            stop();
+          } finally {
+            store.dispose();
+            if (active.current === entry) { active.current = null; }
+          }
         };
       }, [storeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
       var getSnapshot = React.useCallback(function () {
-        var store = box.current.store;
-        return store ? store.getSnapshot() : placeholderSnapshot(key, shape);
+        var entry = active.current;
+        if (entry && entry.storeKey === storeKey) {
+          return entry.store.getSnapshot();
+        }
+        return placeholderSnapshot(key, shape);
       }, [storeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
       return React.useSyncExternalStore(subscribe, getSnapshot);

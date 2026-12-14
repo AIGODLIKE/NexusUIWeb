@@ -2936,7 +2936,204 @@ _ADAPTER_BEHAVIOR_TESTS = textwrap.dedent(
       assert.strictEqual(live.loading, false);
       assert.deepStrictEqual(live.items.map((item) => item.id), ['item_1']);
       assert.strictEqual(rt.render(() => hooks.useWebUIState('plugin.demo', { fields: ['id'] })), live);
+      // Repeated reads while data is unchanged must keep the same reference.
+      assert.strictEqual(slot.getSnapshot(), live);
+      assert.strictEqual(slot.getSnapshot(), live);
       cleanup();
+      await tick(0);
+      h.respond(h.take('state.unsubscribe'), true, { unsubscribed: true });
+    }
+
+    async function reactHookSwitchesQueryAndShapeSafelyOnFirstRender() {
+      const h = createHarness();
+      await h.ready(1);
+      const rt = createHookRuntime();
+      const hooks = NexusWebUIReact.createWebUIHooks(rt.React, h.webui);
+      const queryA = { filter: { type: 'MESH' } };
+      const queryB = { filter: { type: 'LIGHT' } };
+      const keyA = 'plugin.demo:{"filter":{"type":"MESH"}}';
+      const keyB = 'plugin.demo:{"filter":{"type":"LIGHT"}}';
+
+      // Mount query A (list shape) and receive live items.
+      const initA = rt.render(() => hooks.useWebUIState('plugin.demo', queryA));
+      assert.strictEqual(initA.loading, true);
+      assert.ok(Array.isArray(initA.items));
+      const slot = rt.externalSlot();
+      const cleanupA = slot.subscribe(() => {});
+      await tick(0);
+      h.respond(h.take('state.subscribe'), true, { subscriptionId: 'sub_a', canonicalKey: keyA });
+      await tick(0);
+      pushSnapshot(h, 'sub_a', keyA, {
+        key: 'plugin.demo',
+        snapshotRevision: 1,
+        items: [{ id: 'cube' }],
+        ids: ['cube']
+      });
+      await tick(0);
+      const liveA = rt.render(() => hooks.useWebUIState('plugin.demo', queryA));
+      assert.strictEqual(liveA.loading, false);
+      assert.deepStrictEqual(liveA.items.map((item) => item.id), ['cube']);
+
+      // 1) Switch only query parameters (A -> B): first render before commit
+      // must return a stable loading list placeholder, never query A's items.
+      const firstB = rt.render(() => hooks.useWebUIState('plugin.demo', queryB));
+      const firstBAgain = rt.render(() => hooks.useWebUIState('plugin.demo', queryB));
+      assert.strictEqual(firstB.loading, true);
+      assert.deepStrictEqual(firstB.items, []);
+      assert.strictEqual(firstB, firstBAgain);
+      assert.strictEqual(slot.getSnapshot(), firstB);
+      // Even if store A pushes an update before cleanup runs, query B's
+      // getSnapshot still ignores store A.
+      pushSnapshot(h, 'sub_a', keyA, {
+        key: 'plugin.demo',
+        snapshotRevision: 2,
+        items: [{ id: 'cube_2' }],
+        ids: ['cube_2']
+      });
+      await tick(0);
+      assert.strictEqual(slot.getSnapshot(), firstB);
+
+      // Commit transition: old store A is disposed and store B subscribes.
+      cleanupA();
+      let notifiedB;
+      const cleanupB = slot.subscribe(() => { notifiedB = slot.getSnapshot(); });
+      assert.ok(notifiedB && notifiedB.loading);
+      await tick(0);
+      h.respond(h.take('state.unsubscribe'), true, { unsubscribed: true });
+      h.respond(h.take('state.subscribe'), true, { subscriptionId: 'sub_b', canonicalKey: keyB });
+      await tick(0);
+      pushSnapshot(h, 'sub_b', keyB, {
+        key: 'plugin.demo',
+        snapshotRevision: 1,
+        items: [{ id: 'sun' }],
+        ids: ['sun']
+      });
+      await tick(0);
+      const liveB = rt.render(() => hooks.useWebUIState('plugin.demo', queryB));
+      assert.strictEqual(liveB.loading, false);
+      assert.deepStrictEqual(liveB.items.map((item) => item.id), ['sun']);
+      assert.strictEqual(slot.getSnapshot(), liveB);
+
+      // 2) Switch only snapshot shape (list -> item) with the same key & query:
+      // first render must already have item shape (item: null, no items array).
+      const firstItem = rt.render(() => hooks.useWebUIState('plugin.demo', queryB, { shape: 'item' }));
+      const firstItemAgain = rt.render(() => hooks.useWebUIState('plugin.demo', queryB, { shape: 'item' }));
+      assert.strictEqual(firstItem.loading, true);
+      assert.strictEqual(firstItem.item, null);
+      assert.strictEqual(Object.prototype.hasOwnProperty.call(firstItem, 'item'), true);
+      assert.strictEqual(Object.prototype.hasOwnProperty.call(firstItem, 'items'), false);
+      assert.strictEqual(firstItem, firstItemAgain);
+
+      cleanupB();
+      const cleanupItem = slot.subscribe(() => {});
+      await tick(0);
+      h.respond(h.take('state.unsubscribe'), true, { unsubscribed: true });
+      h.respond(h.take('state.subscribe'), true, { subscriptionId: 'sub_item', canonicalKey: keyB });
+      await tick(0);
+      pushSnapshot(h, 'sub_item', keyB, {
+        key: 'plugin.demo',
+        snapshotRevision: 1,
+        item: { id: 'sun', energy: 5 }
+      });
+      await tick(0);
+      const liveItem = rt.render(() => hooks.useWebUIState('plugin.demo', queryB, { shape: 'item' }));
+      assert.strictEqual(liveItem.loading, false);
+      assert.deepStrictEqual(liveItem.item, { id: 'sun', energy: 5 });
+      assert.strictEqual(slot.getSnapshot(), liveItem);
+
+      // 3) Switch shape back (item -> list): first render must have list shape.
+      const backToList = rt.render(() => hooks.useWebUIState('plugin.demo', queryB, { shape: 'list' }));
+      assert.strictEqual(backToList.loading, true);
+      assert.deepStrictEqual(backToList.items, []);
+      assert.strictEqual(Object.prototype.hasOwnProperty.call(backToList, 'item'), false);
+
+      cleanupItem();
+      await tick(0);
+      h.respond(h.take('state.unsubscribe'), true, { unsubscribed: true });
+    }
+
+    async function reactHookHandlesStrictModeAndInterruptedRenders() {
+      const h = createHarness();
+      await h.ready(1);
+      const rt = createHookRuntime();
+      const hooks = NexusWebUIReact.createWebUIHooks(rt.React, h.webui);
+      const queryA = { fields: ['id'] };
+      const keyA = CANONICAL_KEY;
+
+      // StrictMode mount: render twice without creating a store, then
+      // subscribe -> cleanup -> re-subscribe.
+      const pre1 = rt.render(() => hooks.useWebUIState('plugin.demo', queryA));
+      const pre2 = rt.render(() => hooks.useWebUIState('plugin.demo', queryA));
+      assert.strictEqual(pre1, pre2);
+      assert.strictEqual(h.sent.length, 0);
+
+      const slot = rt.externalSlot();
+      const cleanup1 = slot.subscribe(() => {});
+      await tick(0);
+      h.respond(h.take('state.subscribe'), true, { subscriptionId: 'strict_1', canonicalKey: keyA });
+      await tick(0);
+      cleanup1();
+      await tick(0);
+      h.respond(h.take('state.unsubscribe'), true, { unsubscribed: true });
+
+      const cleanup2 = slot.subscribe(() => {});
+      await tick(0);
+      h.respond(h.take('state.subscribe'), true, { subscriptionId: 'strict_2', canonicalKey: keyA });
+      await tick(0);
+      pushSnapshot(h, 'strict_2', keyA, {
+        key: 'plugin.demo',
+        snapshotRevision: 1,
+        items: [{ id: 'strict_item' }],
+        ids: ['strict_item']
+      });
+      await tick(0);
+      const liveStrict = rt.render(() => hooks.useWebUIState('plugin.demo', queryA));
+      assert.strictEqual(liveStrict.loading, false);
+      assert.deepStrictEqual(liveStrict.items.map((item) => item.id), ['strict_item']);
+
+      // Interrupted render: render a different query/shape without committing,
+      // then return to query A. No new subscription is opened and store A stays alive.
+      const sentBeforeInterrupted = h.sent.length;
+      const aborted = rt.render(() => hooks.useWebUIState('plugin.demo', { id: 'obj_9' }, { shape: 'item' }));
+      assert.strictEqual(aborted.loading, true);
+      assert.strictEqual(aborted.item, null);
+      assert.strictEqual(h.sent.length, sentBeforeInterrupted);
+
+      const resumedA = rt.render(() => hooks.useWebUIState('plugin.demo', queryA));
+      assert.strictEqual(resumedA, liveStrict);
+      pushSnapshot(h, 'strict_2', keyA, {
+        key: 'plugin.demo',
+        snapshotRevision: 2,
+        items: [{ id: 'strict_item_2' }],
+        ids: ['strict_item_2']
+      });
+      await tick(0);
+      const updatedA = rt.render(() => hooks.useWebUIState('plugin.demo', queryA));
+      assert.deepStrictEqual(updatedA.items.map((item) => item.id), ['strict_item_2']);
+
+      // Out-of-order cleanup: cleanup2 only disposes its own store and must not
+      // clear a newer active entry if another subscribe already replaced it.
+      // Because both stores share the same bridge localQueryKey, refCount goes
+      // 1 -> 2 on subscribe and 2 -> 1 on cleanup2 without dropping strict_2.
+      const subscribeFn = slot.subscribe;
+      const cleanup3 = subscribeFn(() => {});
+      await tick(0);
+      assert.strictEqual(h.sent.length, 0);
+      cleanup2();
+      await tick(0);
+      assert.strictEqual(h.sent.length, 0);
+      pushSnapshot(h, 'strict_2', keyA, {
+        key: 'plugin.demo',
+        snapshotRevision: 3,
+        items: [{ id: 'strict_item_3' }],
+        ids: ['strict_item_3']
+      });
+      await tick(0);
+      const live3 = rt.render(() => hooks.useWebUIState('plugin.demo', queryA));
+      assert.strictEqual(live3.loading, false);
+      assert.deepStrictEqual(live3.items.map((item) => item.id), ['strict_item_3']);
+
+      cleanup3();
       await tick(0);
       h.respond(h.take('state.unsubscribe'), true, { unsubscribed: true });
     }
@@ -3010,6 +3207,8 @@ _ADAPTER_BEHAVIOR_TESTS = textwrap.dedent(
 
     async function main() {
       await reactHookDeliversStoreSnapshots();
+      await reactHookSwitchesQueryAndShapeSafelyOnFirstRender();
+      await reactHookHandlesStrictModeAndInterruptedRenders();
       await vueComposableTracksStoreSnapshots();
       await svelteStoreFollowsStoreContract();
     }
