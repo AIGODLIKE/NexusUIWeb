@@ -153,7 +153,7 @@ When a usable runtime is installed, an add-on is bound to the framework and Blen
 
 Local interfaces need no running development server. Online services used by a page still need a network connection. **The Blender bridge is available to trusted local pages; development-server and remote pages do not receive it.**
 
-This source tree contains framework **0.2.11**. During 0.x, only the latest formal release is maintained, with no compatibility guarantee between versions or from 0.x to 1.0. Read the [version and compatibility policy](docs/en/runtime.md#extension-registration) before upgrading.
+The framework version in this source tree is defined by the `version` field in [`blender_manifest.toml`](blender_manifest.toml); runtime components are versioned independently per platform rather than sharing the framework version. During 0.x, only the latest formal release is maintained, with no compatibility guarantee between versions or from 0.x to 1.0. Read the [version and compatibility policy](docs/en/runtime.md#extension-registration) before upgrading.
 
 ## Documentation
 
