@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -192,7 +193,7 @@ def test_initial_single_file_path_handles_posix_and_windows_directories(tmp_path
     assert dialog_module._initial_single_file_path("C:\\pics\\") == "C:\\pics\\"
     assert dialog_module._initial_single_file_path("C:/pics") == "C:/pics/"
     assert dialog_module._initial_single_file_path(r"\\server\share") == "\\\\server\\share\\"
-    assert dialog_module._initial_single_file_path(str(sample_file)) == f"{tmp_path}/"
+    assert dialog_module._initial_single_file_path(str(sample_file)) == f"{tmp_path}{os.sep}"
     assert dialog_module._initial_single_file_path("/tmp/bad\x00path") == "/tmp/bad\x00path/"
 
 
