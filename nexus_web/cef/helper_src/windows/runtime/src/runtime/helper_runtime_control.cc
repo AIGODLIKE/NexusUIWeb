@@ -13,6 +13,8 @@
 #include "common/contract/base64.h"
 #include "../../../../cursor_event_protocol.h"
 #include "common/contract/pointer_coordinates.h"
+#include "include/base/cef_callback.h"
+#include "include/wrapper/cef_closure_task.h"
 #include "surface/input_dispatcher.h"
 
 namespace {
@@ -344,6 +346,7 @@ bool HelperRuntime::HandleTextInput(const ControlCommand& command) {
   if (!host) {
     return false;
   }
+  pointer_sampler_.FlushBeforeCommand(command);
 
   auto& input = WindowsInputDispatcher(options_.host_pid);
   if (command.kind == ControlKind::kImeFinish) {
@@ -401,13 +404,24 @@ bool HelperRuntime::HandleTextInput(const ControlCommand& command) {
 }
 
 bool HelperRuntime::SendPointer(const ControlCommand& command) {
-  CefRefPtr<CefBrowser> browser = BrowserForSurface(command.surface_id);
-  if (!browser) {
+  SurfaceState* surface = SurfaceForId(command.surface_id);
+  if (surface == nullptr || !surface->browser) {
     return false;
   }
+  if (surface->has_pending_screen_geometry) {
+    ApplyPendingSurfaceGeometry(*surface);
+  }
+  CefRefPtr<CefBrowser> browser = surface->browser;
   CefRefPtr<CefBrowserHost> host = browser->GetHost();
   if (!host) {
     return false;
+  }
+  if (command.kind == ControlKind::kPointerMove &&
+      pointer_sampler_.DeferMove(command, surface->has_screen_geometry)) {
+    return true;
+  }
+  if (command.kind != ControlKind::kPointerMove) {
+    pointer_sampler_.FlushBeforeCommand(command);
   }
   CefMouseEvent event;
   event.x = command.x;
@@ -457,7 +471,11 @@ bool HelperRuntime::SendPointer(const ControlCommand& command) {
       host->SetFocus(true);
       host->SendMouseClickEvent(event, MouseButton(command.button), true,
                                 command.click_count);
-      pointer_sampler_.StopSurface(command.surface_id);
+      if (PointerButtonsPressed(command.buttons)) {
+        RefreshPointerSampler(command, browser, event);
+      } else {
+        pointer_sampler_.StopSurface(command.surface_id);
+      }
       return true;
     default:
       return false;
@@ -467,35 +485,76 @@ bool HelperRuntime::SendPointer(const ControlCommand& command) {
 void HelperRuntime::RefreshPointerSampler(const ControlCommand& command,
                                           CefRefPtr<CefBrowser> browser,
                                           const CefMouseEvent& event) {
-  if (!PointerButtonsPressed(command.buttons)) {
+  const int effective_buttons =
+      command.kind == ControlKind::kPointerDown
+          ? (command.buttons | command.button)
+          : command.buttons;
+  if (!PointerButtonsPressed(effective_buttons)) {
     pointer_sampler_.StopSurface(command.surface_id);
     return;
   }
   SurfaceState* surface = SurfaceForId(command.surface_id);
   if (surface && surface->has_screen_geometry) {
-    pointer_sampler_.Refresh(command.surface_id, browser, event, command.buttons,
+    pointer_sampler_.Refresh(command.surface_id, browser, event,
+                             effective_buttons, command.modifiers,
                              surface->cef_target_fps);
   }
 }
 
 void HelperRuntime::StopPointerSampler() {
   pointer_sampler_.Stop();
+  if (!pointer_timer_.Shutdown()) {
+    return;
+  }
+  CefRefPtr<HelperRuntime> self_ref;
+  self_ref.swap(pointer_timer_self_ref_);
+}
+
+bool HelperRuntime::ArmPointerTimer(unsigned int generation,
+                                    std::int64_t interval_us) {
+  if (finished_) {
+    return false;
+  }
+  CefRefPtr<HelperRuntime> candidate_self_ref = this;
+  const bool armed = pointer_timer_.Arm(
+      generation, interval_us, [this](unsigned int tick_generation) {
+        return CefPostTask(
+            TID_UI,
+            base::BindOnce(&HelperRuntime::RunPointerSampler,
+                           CefRefPtr<HelperRuntime>(this), tick_generation));
+      });
+  if (armed && !pointer_timer_self_ref_) {
+    pointer_timer_self_ref_.swap(candidate_self_ref);
+  }
+  return armed;
 }
 
 void HelperRuntime::RunPointerSampler(unsigned int generation) {
-  pointer_sampler_.Run(generation, [this](const std::string& id, CefMouseEvent& event) {
-    const SurfaceState* surface = SurfaceForId(id);
-    POINT cursor;
-    if (!surface || !surface->has_screen_geometry || !GetCursorPos(&cursor)) return false;
-    // Screen geometry describes edges. Blender mouse Y indexes pixel rows
-    // from height - 1, one row below the top edge after the host flips Y.
-    return nexus_web_helper::ToViewportCoordinate(
-               double(cursor.x) - surface->screen_left_px,
-               double(surface->screen_right_px) - surface->screen_left_px,
-               surface->view_width_dip, event.x) &&
-           nexus_web_helper::ToViewportCoordinate(
-               double(cursor.y) - surface->screen_top_px + 1,
-               double(surface->screen_bottom_px) - surface->screen_top_px,
-               surface->view_height_dip, event.y);
-  });
+  pointer_timer_.AcknowledgeTickDispatched();
+  pointer_sampler_.Run(
+      generation,
+      [this](const std::string& id, CefMouseEvent& event, int& frame_rate) {
+        const SurfaceState* surface = SurfaceForId(id);
+        if (!surface || !surface->has_screen_geometry) {
+          return nexus_web_helper::SamplePositionStatus::kStop;
+        }
+        frame_rate = surface->cef_target_fps;
+        POINT cursor;
+        if (!GetCursorPos(&cursor)) {
+          return nexus_web_helper::SamplePositionStatus::kSkipTick;
+        }
+        // Screen geometry describes edges. Blender mouse Y indexes pixel rows
+        // from height - 1, one row below the top edge after the host flips Y.
+        const bool mapped =
+            nexus_web_helper::ToViewportCoordinate(
+                double(cursor.x) - surface->screen_left_px,
+                double(surface->screen_right_px) - surface->screen_left_px,
+                surface->view_width_dip, event.x) &&
+            nexus_web_helper::ToViewportCoordinate(
+                double(cursor.y) - surface->screen_top_px + 1,
+                double(surface->screen_bottom_px) - surface->screen_top_px,
+                surface->view_height_dip, event.y);
+        return mapped ? nexus_web_helper::SamplePositionStatus::kReady
+                      : nexus_web_helper::SamplePositionStatus::kSkipTick;
+      });
 }

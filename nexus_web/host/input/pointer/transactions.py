@@ -35,6 +35,7 @@ def begin_pointer_sequence(
         return False
     state.input_generation += 1
     state.pending_web_move = None
+    state.pending_web_move_redraw_requested = False
     state.next_web_move_dispatch_monotonic = 0.0
     state.web_move_dispatch_interval_seconds = 0.0
     state.last_raw_web_move_monotonic = monotonic()
@@ -116,6 +117,7 @@ def quarantine_pointer_sequence(state: WebHostPointerState) -> None:
     state.active_owner = PointerSequenceOwner(kind=PointerSequenceOwnerKind.CONSUMED)
     state.input_generation += 1
     state.pending_web_move = None
+    state.pending_web_move_redraw_requested = False
     for button, transaction in tuple(state.active_presses.items()):
         if transaction.web_down_delivered:
             state.active_presses[button] = replace(transaction, web_down_delivered=False)
@@ -126,6 +128,7 @@ def quarantine_pointer_sequence(state: WebHostPointerState) -> None:
 def clear_pointer_sequence(state: WebHostPointerState) -> None:
     state.input_generation += 1
     state.pending_web_move = None
+    state.pending_web_move_redraw_requested = False
     state.active_presses.clear()
     state.active_owner = None
     clear_delivered_web_point(state)

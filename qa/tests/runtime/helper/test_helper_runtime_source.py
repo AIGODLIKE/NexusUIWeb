@@ -126,18 +126,31 @@ def test_windows_helper_scopes_timer_resolution_to_input_and_owned_demands() -> 
         "CefRefPtr<CefLifeSpanHandler>",
         maxsplit=1,
     )[0]
-    pointer_sampler_source = pointer.split("void PointerSampler::Schedule", maxsplit=1)[1]
-    run_pointer_sampler_source = pointer.split("void PointerSampler::Run", maxsplit=1)[1]
+    arm_pointer_source = pointer.split("bool PointerSampler::ArmForCurrentRate", maxsplit=1)[1].split(
+        "void PointerSampler::FlushReleaseMove",
+        maxsplit=1,
+    )[0]
+    run_pointer_sampler_source = pointer.split("void PointerSampler::Run", maxsplit=1)[1].split(
+        "bool PointerSampler::DispatchMove",
+        maxsplit=1,
+    )[0]
 
     assert "#include <mmsystem.h>" in timer
     assert "kInteractiveTimerResolutionMs = 1" in timer
-    assert "std::ceil(1000.0 / normalized_rate)" in pointer
-    assert "recovery_delay_ms_ = sample_interval_ms_ * 2" in pointer
-    assert "last_host_input_ + std::chrono::milliseconds(recovery_delay_ms_)" in pointer
+    assert "std::llround(1000000.0 / (normalized_rate * 2.0))" in pointer
+    assert "host->SetFocus(true);" not in pointer
+    assert "recovery_delay_ms_" not in pointer
+    assert "(buttons & PhysicallyPressedPointerButtons()) != 0" in pointer
     assert "PhysicalButtonsStillPressed(buttons_)" in run_pointer_sampler_source
+    assert "StopForPhysicalRelease();" in run_pointer_sampler_source
+    assert "FlushReleaseMove(command.x, command.y, command.modifiers);" in pointer
+    assert "release_flush_browser_ = nullptr;" in pointer
+    assert "SamplePositionStatus::kSkipTick" in run_pointer_sampler_source
+    assert "SamplePositionStatus::kStop" in run_pointer_sampler_source
     assert "timer_resolution_" not in transform_update_source
-    assert "timer_resolution_.RenewPointer(surface_id_);" in pointer_sampler_source
-    assert pointer_sampler_source.index("RenewPointer(surface_id_)") < pointer_sampler_source.index("if (scheduled_)")
+    assert "timer_resolution_.RenewPointer(surface_id_);" in arm_pointer_source
+    assert "timer_resolution_.RenewPointer(surface_id_);" in run_pointer_sampler_source
+    assert arm_pointer_source.index("RenewPointer(surface_id_)") < arm_pointer_source.index("arm_tick_timer_(")
     assert "GetAsyncKeyState(VK_LBUTTON)" in timer
     assert "demands_.WantsPrecision(now)" in timer
     assert "demands_.ForgetOwner(surface)" in timer
@@ -148,7 +161,6 @@ def test_windows_helper_scopes_timer_resolution_to_input_and_owned_demands() -> 
     assert "StopPointerSampler();" in finish_source
     assert "StopPointerSampler();" in destructor_source
     assert "generation != generation_" in run_pointer_sampler_source
-    assert "Schedule(sample_interval_ms_);" in run_pointer_sampler_source
     control = Path("nexus_web/cef/helper_src/windows/runtime/src/runtime/helper_runtime_control.cc").read_text(
         encoding="utf-8"
     )
@@ -159,6 +171,73 @@ def test_windows_helper_scopes_timer_resolution_to_input_and_owned_demands() -> 
     assert "pointer_sampler_.StopSurface(command.surface_id);" in input_source
     assert "bool active_" in timer_header
     assert "bool release_scheduled_" in timer_header
+
+
+def test_windows_helper_opts_out_of_power_throttling_and_uses_high_res_pointer_sync() -> None:
+    cmake = Path("nexus_web/cef/helper_src/windows/runtime/CMakeLists.txt").read_text(encoding="utf-8")
+    entry = Path("nexus_web/cef/helper_src/windows/runtime/src/nexus_web_ui_runtime_windows.cpp").read_text(
+        encoding="utf-8"
+    )
+    power = Path("nexus_web/cef/helper_src/windows/runtime/src/win/power_throttling.cc").read_text(encoding="utf-8")
+    cef_app = Path("nexus_web/cef/helper_src/windows/runtime/src/app/cef_app.cc").read_text(encoding="utf-8")
+    high_res = Path("nexus_web/cef/helper_src/windows/runtime/src/runtime/high_res_tick_timer.cc").read_text(
+        encoding="utf-8"
+    )
+    control = Path("nexus_web/cef/helper_src/windows/runtime/src/runtime/helper_runtime_control.cc").read_text(
+        encoding="utf-8"
+    )
+    runtime = Path("nexus_web/cef/helper_src/windows/runtime/src/runtime/helper_runtime.cc").read_text(encoding="utf-8")
+    hmac = Path("nexus_web/cef/helper_src/windows/runtime/src/win/hmac.cc").read_text(encoding="utf-8")
+    surface = Path("nexus_web/cef/helper_src/windows/runtime/src/runtime/helper_runtime_surface.cc").read_text(
+        encoding="utf-8"
+    )
+
+    assert "src/runtime/high_res_tick_timer.cc" in cmake
+    assert "src/win/power_throttling.cc" in cmake
+    assert entry.index("DisableProcessPowerThrottling();") < entry.index("is_cef_subprocess")
+    assert "PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION" in power
+    assert "PROCESS_POWER_THROTTLING_EXECUTION_SPEED" in power
+    assert "SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling," in power
+    assert power.count("DisablePowerThrottlingFlag(") >= 3
+
+    for flag in (
+        "OnBeforeCommandLineProcessing",
+        "disable-renderer-backgrounding",
+        "disable-background-timer-throttling",
+        "disable-backgrounding-occluded-windows",
+        "UseEcoQoSForBackgroundProcess",
+        "disable-features",
+    ):
+        assert flag in cef_app
+
+    assert "CREATE_WAITABLE_TIMER_HIGH_RESOLUTION" in high_res
+    assert "CreateWaitableTimerExW(" in high_res
+    assert "CreateWaitableTimerW(" in high_res
+    assert "SetWaitableTimerEx(" in high_res
+    assert "tick_in_flight_.exchange(true" in high_res
+    assert "CancelWaitableTimer(" in high_res
+    shutdown_body = high_res.split("bool HighResTickTimer::Shutdown()", maxsplit=1)[1].split(
+        "bool HighResTickTimer::IsStarted()", maxsplit=1
+    )[0]
+    assert shutdown_body.index("WaitForSingleObject(thread_to_join, INFINITE)") < shutdown_body.index(
+        "timer_handle_.Reset()"
+    )
+
+    stop_sampler = control.split("void HelperRuntime::StopPointerSampler()", maxsplit=1)[1].split(
+        "bool HelperRuntime::ArmPointerTimer(", maxsplit=1
+    )[0]
+    assert stop_sampler.index("pointer_timer_.Shutdown()") < stop_sampler.index(
+        "self_ref.swap(pointer_timer_self_ref_)"
+    )
+    assert "pointer_sampler_.DeferMove(command, surface->has_screen_geometry)" in control
+    assert "pointer_sampler_.FlushBeforeCommand(command);" in control
+    assert "ApplyPendingSurfaceGeometry(*surface);" in control
+    assert "if (PointerButtonsPressed(command.buttons))" in control
+    assert "FlushPendingPointerMove(&pending_move);" in runtime
+    assert "static const BCRYPT_ALG_HANDLE kAlgorithm = OpenSharedHmacSha256Algorithm();" in hmac
+    assert "static ScopedBcryptAlgorithm" not in hmac
+    assert "static nexus_web_helper::ScopedBcryptAlgorithm" not in hmac
+    assert "if (geometry_changed)" in surface
 
 
 def test_macos_helper_ime_rect_uses_composition_caret_source() -> None:

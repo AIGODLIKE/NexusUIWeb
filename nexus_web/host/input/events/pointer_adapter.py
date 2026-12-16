@@ -109,7 +109,7 @@ def dispatch_pointer_move_fast_path(
         event, event_type=event_type, event_value=event_value, state=state
     )
     if handled:
-        request_area_key_redraw(backend, redraw_area)
+        request_area_key_redraw(backend, redraw_area, state=state)
         return _CONSUMED_RESULT
     if event_type == "INBETWEEN_MOUSEMOVE":
         if owner is None or owner.kind == PointerSequenceOwnerKind.BLENDER:

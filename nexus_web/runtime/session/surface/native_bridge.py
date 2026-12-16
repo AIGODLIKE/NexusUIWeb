@@ -451,12 +451,12 @@ class SurfaceBridgeCoordinator:
         return count
 
     def _should_log_draw_attempt(self, attempt_index: int) -> bool:
-        # log every attempt for the first 20 draws (covers startup), then every
-        # 120th (~2s at 60Hz) to keep the timing log from growing unboundedly.
-        return attempt_index <= 20 or attempt_index % 120 == 0
+        # Log every attempt for the first 20 draws (covers startup) and avoid
+        # periodic synchronous disk I/O during ongoing interaction.
+        return attempt_index <= 20
 
     def _should_log_draw_result(self, attempt_index: int, result: WebFrameDrawResult) -> bool:
-        return (not result.ok) or attempt_index <= 20 or attempt_index % 120 == 0
+        return (not result.ok) or attempt_index <= 20
 
     def _record_draw_attempt(
         self,

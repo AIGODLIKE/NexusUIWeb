@@ -50,6 +50,7 @@ set(NEXUS_WEB_UI_RUNTIME_SOURCES
   src/runtime/helper_runtime_webui.cc
   src/runtime/helper_runtime_events.cc
   src/runtime/helper_runtime_surface.cc
+  src/runtime/high_res_tick_timer.cc
   src/runtime/host_lease.cc
   src/runtime/interactive_timer_resolution.cc
   src/runtime/pointer_sampler.cc
@@ -63,6 +64,7 @@ set(NEXUS_WEB_UI_RUNTIME_SOURCES
   src/win/file_io.cc
   src/win/hmac.cc
   src/win/path.cc
+  src/win/power_throttling.cc
   src/win/secret_channel.cc
   src/win/security.cc
   src/win/utf8.cc

@@ -139,13 +139,10 @@ HelperRuntime::HelperRuntime(const HelperProcessOptions& options)
       pointer_sampler_(
           interactive_timer_resolution_,
           [this]() { return finished_; },
-          [this](unsigned int generation, int delay_ms) {
-            CefPostDelayedTask(
-                TID_UI,
-                base::BindOnce(&HelperRuntime::RunPointerSampler,
-                               CefRefPtr<HelperRuntime>(this), generation),
-                delay_ms);
-          }),
+          [this](unsigned int generation, std::int64_t interval_us) {
+            return ArmPointerTimer(generation, interval_us);
+          },
+          [this]() { pointer_timer_.Disarm(); }),
       control_wakeup_wait_(
           reinterpret_cast<HANDLE>(options.control_event_handle)) {}
 
@@ -266,11 +263,15 @@ void HelperRuntime::DrainControlOnce() {
   }
   FlushPendingWebUIEvents();
   ControlPipeDrainResult result = control_reader_.DrainLines();
+  std::unique_ptr<ControlCommand> pending_move;
   for (const std::string& line : result.lines) {
-    HandleControlLine(line);
+    HandleControlLine(line, &pending_move);
     if (finished_) {
       break;
     }
+  }
+  if (!finished_) {
+    FlushPendingPointerMove(&pending_move);
   }
   control_reader_.ReleaseLines(result);
   if (finished_) {
@@ -395,7 +396,9 @@ void HelperRuntime::StopControlWakeupWait() {
   self_ref.swap(control_wait_self_ref_);
 }
 
-void HelperRuntime::HandleControlLine(const std::string& line) {
+void HelperRuntime::HandleControlLine(
+    const std::string& line,
+    std::unique_ptr<ControlCommand>* pending_move) {
   std::string command_line = line;
   // Authenticate every control command before parsing. The host signs the v2
   // command line with HMAC(control_key, base_line) and appends the hex mac as a
@@ -425,7 +428,11 @@ void HelperRuntime::HandleControlLine(const std::string& line) {
   // The host emits a single strictly increasing control sequence per helper.
   // Reject anything not greater than the last accepted sequence so a captured
   // command line cannot be replayed or reordered against the helper.
-  if (command.sequence <= last_control_sequence_) {
+  const unsigned int newest_sequence =
+      (pending_move != nullptr && *pending_move)
+          ? (*pending_move)->sequence
+          : last_control_sequence_;
+  if (command.sequence <= newest_sequence) {
     if (ShouldWriteControlAck(command.kind)) {
       AppendControlAck(command.sequence, command.target, command.raw_kind,
                        "failed", "stale or replayed control sequence");
@@ -433,8 +440,35 @@ void HelperRuntime::HandleControlLine(const std::string& line) {
     AppendLog("control: stale_sequence " + std::to_string(command.sequence));
     return;
   }
+  if (pending_move != nullptr && command.kind == ControlKind::kPointerMove) {
+    if (*pending_move && (*pending_move)->target != command.target) {
+      FlushPendingPointerMove(pending_move);
+    }
+    *pending_move = std::make_unique<ControlCommand>(std::move(command));
+    return;
+  }
+  if (pending_move != nullptr) {
+    FlushPendingPointerMove(pending_move);
+  }
+  if (finished_) {
+    return;
+  }
   last_control_sequence_ = command.sequence;
   HandleControlCommand(command);
+}
+
+void HelperRuntime::FlushPendingPointerMove(
+    std::unique_ptr<ControlCommand>* pending_move) {
+  if (pending_move == nullptr || !*pending_move) {
+    return;
+  }
+  ControlCommand move = std::move(**pending_move);
+  pending_move->reset();
+  if (finished_ || move.sequence <= last_control_sequence_) {
+    return;
+  }
+  last_control_sequence_ = move.sequence;
+  HandleControlCommand(move);
 }
 
 SurfaceState* HelperRuntime::SurfaceForId(const std::string& surface_id) {

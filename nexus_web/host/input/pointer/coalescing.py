@@ -40,15 +40,18 @@ def queue_latest_web_pointer_move(
 ) -> bool:
     """Overwrite the active pointer capture's pending move.
 
-    Returns whether the slot changed from empty to pending, which is the only
-    transition that needs an immediate redraw demand.
+    Returns whether a redraw still needs to be requested for the pending slot
+    (either transitioning from empty or retrying a previously dropped redraw
+    request).
     """
 
     owner = state.active_owner
     if owner is None or not pointer_move_capture_active(state):
         return False
     now = monotonic() if received_monotonic is None else float(received_monotonic)
-    was_empty = state.pending_web_move is None
+    was_empty = pending_web_pointer_move(state) is None
+    if was_empty:
+        state.pending_web_move_redraw_requested = False
     state.pending_web_move = PendingWebPointerMove(
         generation=state.input_generation,
         owner=owner,
@@ -57,15 +60,17 @@ def queue_latest_web_pointer_move(
         modifiers=int(modifiers),
     )
     state.last_raw_web_move_monotonic = now
-    return was_empty
+    return not state.pending_web_move_redraw_requested
 
 
 def pending_web_pointer_move(state: WebHostPointerState) -> PendingWebPointerMove | None:
     pending = state.pending_web_move
     if pending is None:
+        state.pending_web_move_redraw_requested = False
         return None
     if pending.generation != state.input_generation or pending.owner != state.active_owner:
         state.pending_web_move = None
+        state.pending_web_move_redraw_requested = False
         return None
     return pending
 
@@ -104,6 +109,7 @@ def mark_web_pointer_move_dispatched(
 ) -> None:
     if state.pending_web_move is pending:
         state.pending_web_move = None
+        state.pending_web_move_redraw_requested = False
     current = monotonic() if dispatched_monotonic is None else float(dispatched_monotonic)
     interval = _display_interval(display_refresh_hz)
     previous_interval = state.web_move_dispatch_interval_seconds

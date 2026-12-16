@@ -15,7 +15,12 @@ from typing import cast
 
 from ..contracts.platform import is_macos, is_windows
 from ..identity.paths import WebHelperDataPaths
-from .windows_lifecycle import cancel_synchronous_io_for_thread, close_windows_handle, write_windows_pipe
+from .windows_lifecycle import (
+    cancel_synchronous_io_for_thread,
+    close_windows_handle,
+    signal_control_wakeup_event,
+    write_windows_pipe,
+)
 
 _CONTROL_WRITE_TIMEOUT_SECONDS = 2.0
 _WINDOWS_CONTROL_QUEUE_MAX_ITEMS = 4096
@@ -31,7 +36,7 @@ _STOPPING_WINDOWS_WRITERS_LOCK = threading.Lock()
 _STOPPING_WINDOWS_WRITERS: dict[threading.Thread, ControlPipeWriter] = {}
 
 
-def _empty_payload_queue() -> deque[tuple[bytes, bool]]:
+def _empty_payload_queue() -> deque[tuple[bytes, bool, int | None]]:
     return deque()
 
 
@@ -198,7 +203,7 @@ class ControlPipeWriter:
     handle: int = 0
     _fifo_fd: int | None = field(default=None, init=False, repr=False)
     _macos_state: _MacOSControlTransportState | None = field(default=None, init=False, repr=False)
-    _queue: deque[tuple[bytes, bool]] = field(default_factory=_empty_payload_queue, init=False, repr=False)
+    _queue: deque[tuple[bytes, bool, int | None]] = field(default_factory=_empty_payload_queue, init=False, repr=False)
     _queued_bytes: int = field(default=0, init=False, repr=False)
     _inflight: bytes = field(default=b"", init=False, repr=False)
     _progress_at: float = field(default=0.0, init=False, repr=False)
@@ -226,7 +231,13 @@ class ControlPipeWriter:
                 self._fifo_fd = None
             raise
 
-    def write_line(self, line: str, *, coalescible: bool | None = None) -> None:
+    def write_line(
+        self,
+        line: str,
+        *,
+        coalescible: bool | None = None,
+        wakeup_event_handle: int | None = None,
+    ) -> None:
         payload = line.encode("utf-8")
         if not payload:
             raise OSError(errno.EINVAL, "Empty helper control write")
@@ -238,7 +249,11 @@ class ControlPipeWriter:
                 raise self._write_error
             if self._closed:
                 raise OSError(errno.EPIPE, f"Helper control pipe is closed for {self.path}")
-            if not self._enqueue_payload(payload, coalescible=allow_coalescing):
+            if not self._enqueue_payload(
+                payload,
+                coalescible=allow_coalescing,
+                wakeup_event_handle=wakeup_event_handle,
+            ):
                 raise OSError(errno.EAGAIN, f"Helper control pipe queue is full for {self.path}")
             self._condition.notify()
 
@@ -284,16 +299,27 @@ class ControlPipeWriter:
             self.cancel_stopping_write()
         return message
 
-    def _enqueue_payload(self, payload: bytes, *, coalescible: bool) -> bool:
-        if coalescible and self._replace_tail_pointer_move(payload):
+    def _enqueue_payload(
+        self,
+        payload: bytes,
+        *,
+        coalescible: bool,
+        wakeup_event_handle: int | None = None,
+    ) -> bool:
+        if coalescible and self._replace_tail_pointer_move(payload, wakeup_event_handle=wakeup_event_handle):
             return True
         if self._has_capacity_for(payload):
-            self._queue.append((payload, coalescible))
+            self._queue.append((payload, coalescible, wakeup_event_handle))
             self._queued_bytes += len(payload)
             return True
         return False
 
-    def _replace_tail_pointer_move(self, payload: bytes) -> bool:
+    def _replace_tail_pointer_move(
+        self,
+        payload: bytes,
+        *,
+        wakeup_event_handle: int | None = None,
+    ) -> bool:
         if not self._queue or not self._queue[-1][1]:
             return False
         old_payload = self._queue[-1][0]
@@ -301,7 +327,8 @@ class ControlPipeWriter:
             return False
         if not self._has_capacity_for(payload, replacing=old_payload):
             return False
-        self._queue[-1] = (payload, True)
+        effective_handle = self._queue[-1][2] if wakeup_event_handle is None else wakeup_event_handle
+        self._queue[-1] = (payload, True, effective_handle)
         self._queued_bytes += len(payload) - len(old_payload)
         return True
 
@@ -353,7 +380,7 @@ class ControlPipeWriter:
                     self._condition.wait()
                 if self._closed:
                     return
-                payload, coalescible = self._queue.popleft()
+                payload, coalescible, wakeup_event_handle = self._queue.popleft()
                 self._queued_bytes -= len(payload)
                 self._inflight, self._progress_at = payload, time.monotonic()
             try:
@@ -363,6 +390,10 @@ class ControlPipeWriter:
                     )
                 else:
                     write_windows_pipe(self.handle, payload, progress=self._record_write_progress)
+                    with self._condition:
+                        closed = self._closed
+                    if not closed:
+                        signal_control_wakeup_event(wakeup_event_handle)
             except OSError as exc:
                 if coalescible and exc.errno in {errno.EAGAIN, errno.EWOULDBLOCK}:
                     continue
@@ -443,6 +474,7 @@ def write_helper_control_line(
     line: str,
     *,
     coalescible: bool | None = None,
+    wakeup_event_handle: int | None = None,
 ) -> None:
     """Write one complete newline-terminated command to the helper control channel."""
 
@@ -456,7 +488,7 @@ def write_helper_control_line(
             _CONTROL_WRITERS[path] = writer
     if writer is None:
         raise OSError(errno.ENOTCONN, f"Helper control pipe is not registered for {path}")
-    writer.write_line(line, coalescible=coalescible)
+    writer.write_line(line, coalescible=coalescible, wakeup_event_handle=wakeup_event_handle)
 
 
 def _write_macos_recorded(

@@ -75,20 +75,37 @@ def queue_raw_captured_web_move(
     window_y = numeric_event_attr(event, "mouse_y")
     if window_x is None or window_y is None or owner is None:
         return (False, None)
-    was_empty = queue_latest_web_pointer_move(
+    needs_redraw = queue_latest_web_pointer_move(
         state,
         window_x=window_x,
         window_y=window_y,
         modifiers=pointer_modifiers(event),
     )
-    return (True, owner.area_key if was_empty else None)
+    return (True, owner.area_key if needs_redraw else None)
 
 
-def request_area_key_redraw(backend: WebHostEventBackend, area_key: WebHostAreaKey | None) -> None:
+def request_area_key_redraw(
+    backend: WebHostEventBackend,
+    area_key: WebHostAreaKey | None,
+    *,
+    state: WebHostPointerState | None = None,
+) -> bool:
     if area_key is None:
-        return
+        return False
     boost_web_host_event_pump()
-    backend.request_area_redraw(area_key)
+    accepted = backend.request_area_redraw(area_key) is not False
+    if state is not None and state.pending_web_move is not None and accepted:
+        state.pending_web_move_redraw_requested = True
+    return accepted
+
+
+def _retry_pending_web_move_redraw(
+    backend: WebHostEventBackend,
+    state: WebHostPointerState,
+    area_key: WebHostAreaKey | None,
+) -> None:
+    if pending_web_pointer_move(state) is not None and not state.pending_web_move_redraw_requested:
+        request_area_key_redraw(backend, area_key, state=state)
 
 
 def dispatch_captured_web_pointer_timer(
@@ -103,6 +120,7 @@ def dispatch_captured_web_pointer_timer(
     if owner is None or not pointer_move_capture_active(state):
         return (False, {"PASS_THROUGH"})
     if not web_pointer_recovery_sample_due(state):
+        _retry_pending_web_move_redraw(backend, state, owner.area_key)
         if owner.kind == PointerSequenceOwnerKind.WEB and pump_webui(state) > 0:
             sync_active_web_cursor()
             return (True, {"RUNNING_MODAL"})
@@ -114,15 +132,16 @@ def dispatch_captured_web_pointer_timer(
         or area_point.window_y is None
         or same_pointer_sample(state, area_point)
     ):
+        _retry_pending_web_move_redraw(backend, state, owner.area_key)
         return (True, {"PASS_THROUGH"})
-    was_empty = queue_latest_web_pointer_move(
+    needs_redraw = queue_latest_web_pointer_move(
         state,
         window_x=area_point.window_x,
         window_y=area_point.window_y,
         modifiers=timer_pointer_modifiers(event, state),
     )
-    if was_empty:
-        request_area_key_redraw(backend, owner.area_key)
+    if needs_redraw:
+        request_area_key_redraw(backend, owner.area_key, state=state)
     return (True, {"RUNNING_MODAL"})
 
 
@@ -212,6 +231,7 @@ def flush_pending_web_pointer_move(
     active_backend = BlenderWebHostEventBackend() if backend is None else backend
     refresh_hz = _display_refresh_hz(display_refresh_hz, pending.owner.area_key)
     if not force and not web_pointer_move_gate_open(state, display_refresh_hz=refresh_hz):
+        state.pending_web_move_redraw_requested = False
         return None
     local = active_backend.area_local_point(
         context,
@@ -220,6 +240,7 @@ def flush_pending_web_pointer_move(
         window_y=pending.window_y,
     )
     if local is None:
+        state.pending_web_move_redraw_requested = False
         return None
     host_event = _pending_host_event(pending, local=local, force=force)
     host_event = prepare_web_cursor_pointer(context, host_event, state)
@@ -237,6 +258,8 @@ def flush_pending_web_pointer_move(
             display_refresh_hz=refresh_hz,
             advance_display_phase=not force,
         )
+    else:
+        state.pending_web_move_redraw_requested = False
     sync_web_cursor_after_pointer(result, state)
     return result
 

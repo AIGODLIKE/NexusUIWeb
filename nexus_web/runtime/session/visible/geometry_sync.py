@@ -102,6 +102,7 @@ class VisibleSurfaceGeometry:
                 code=helper_status_session_error_code(helper.status),
                 message=helper.message,
             )
+        self.visible_state.forget_screen_geometry(session.session_id)
         self.visible_state.pending_resizes[session.session_id] = PendingVisibleResize(
             sent=geometry,
             target=geometry,
@@ -125,6 +126,7 @@ class VisibleSurfaceGeometry:
             # API. Its write follows the already-sent request on the pipe.
             if not inflight.acknowledged:
                 self.helper_for_session(session.session_id).forget_visible_resize(session.surface_id)
+            self.visible_state.forget_screen_geometry(session.session_id)
             self.visible_state.pending_resizes.pop(session.session_id)
             return
         dx = geometry.rect.x - session.rect.x
@@ -263,7 +265,17 @@ def sync_visible_session_surface_geometry(
     helper_lifecycle = lifecycle.helper_for_session(session_id)
     if state.defer_screen_geometry(session, geometry):
         return helper_lifecycle.describe()
-    return helper_lifecycle.update_surface_geometry(session.surface_id, geometry)
+    if state.matches_sent_screen_geometry(session, geometry):
+        current = helper_lifecycle.describe()
+        if current.status == WebHelperStatus.RUNNING:
+            return current
+        state.forget_screen_geometry(session_id)
+    result = helper_lifecycle.update_surface_geometry(session.surface_id, geometry)
+    if result.status == WebHelperStatus.RUNNING:
+        state.record_sent_screen_geometry(session, geometry)
+    else:
+        state.forget_screen_geometry(session_id)
+    return result
 
 
 __all__ = [

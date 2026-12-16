@@ -18,6 +18,7 @@ _T = TypeVar("_T")
 # Hard cap on tag_redraw rate to prevent runaway redraws when the display
 # refresh rate query fails or returns an unusually high value.
 _REDRAW_FPS_CAP = 144.0
+_MAX_REDRAW_GATE_EARLY_TOLERANCE_SECONDS = 0.001
 _next_redraw_perf_by_area: dict[tuple[int, int], tuple[float, float]] = {}
 
 
@@ -124,10 +125,15 @@ def _redraw_fps_gate_open(window_pointer: int, area_pointer: int) -> bool:
         _next_redraw_perf_by_area[area_key] = (now + interval, interval)
         return True
     next_redraw, _previous_interval = previous
-    if now < next_redraw:
+    tolerance = min(_MAX_REDRAW_GATE_EARLY_TOLERANCE_SECONDS, interval * 0.1)
+    if now + tolerance < next_redraw:
         return False
-    elapsed_intervals = int((now - next_redraw) // interval) + 1
-    _next_redraw_perf_by_area[area_key] = (next_redraw + elapsed_intervals * interval, interval)
+    if now >= next_redraw:
+        elapsed_intervals = int((now - next_redraw) // interval) + 1
+        next_due = next_redraw + elapsed_intervals * interval
+    else:
+        next_due = next_redraw + interval
+    _next_redraw_perf_by_area[area_key] = (next_due, interval)
     return True
 
 

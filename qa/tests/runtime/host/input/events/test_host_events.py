@@ -801,6 +801,102 @@ def test_captured_move_slot_keeps_only_latest_coordinates(
     assert state.pending_web_move is None
 
 
+@pytest.mark.parametrize("owner_kind", [PointerSequenceOwnerKind.WEB, PointerSequenceOwnerKind.WINDOW_DRAG])
+def test_captured_move_retries_redraw_after_gate_drop_without_spamming_once_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+    owner_kind: PointerSequenceOwnerKind,
+) -> None:
+    area_key = WebHostAreaKey(window_pointer=10, area_pointer=20)
+    state = _captured_state(area_key=area_key, owner_kind=owner_kind)
+    captured_events: list[WebHostPointerEvent] = []
+    backend = _FakeEventBackend(owner_local_point=(70.0, 80.0))
+    responses = iter((False, False, True, True))
+    redraw_attempts: list[WebHostAreaKey] = []
+
+    def request_redraw(key: WebHostAreaKey) -> bool:
+        redraw_attempts.append(key)
+        return next(responses)
+
+    def dispatch_pointer_event(event: WebHostPointerEvent) -> object:
+        captured_events.append(event)
+        return SimpleNamespace(passed_through=False, target=None)
+
+    monkeypatch.setattr(backend, "request_area_redraw", request_redraw)
+    monkeypatch.setattr(host_events, "get_web_host_pointer_state", lambda: state)
+    monkeypatch.setattr(host_events, "dispatch_web_host_pointer_event", dispatch_pointer_event)
+
+    for index, event_type in enumerate(("MOUSEMOVE", "INBETWEEN_MOUSEMOVE", "INBETWEEN_MOUSEMOVE", "MOUSEMOVE")):
+        host_event_dispatch.dispatch_web_host_blender_event(
+            object(),
+            _FakeBlenderEvent(type=event_type, value="NOTHING", mouse_x=100.0 + index, mouse_y=200.0 + index),
+            backend=backend,
+        )
+
+    assert captured_events == []
+    # Attempts 1 and 2 returned False (Gate 1 drop), attempt 3 returned True,
+    # and move 4 did NOT spam request_area_redraw once accepted.
+    assert redraw_attempts == [area_key, area_key, area_key]
+    assert state.pending_web_move_redraw_requested is True
+    assert state.pending_web_move is not None
+    assert (state.pending_web_move.window_x, state.pending_web_move.window_y) == (103.0, 203.0)
+
+    host_events.flush_pending_web_pointer_move(object(), backend=backend, force=True)
+    assert state.pending_web_move is None
+    assert state.pending_web_move_redraw_requested is False
+
+    host_event_dispatch.dispatch_web_host_blender_event(
+        object(),
+        _FakeBlenderEvent(type="MOUSEMOVE", value="NOTHING", mouse_x=104.0, mouse_y=204.0),
+        backend=backend,
+    )
+    assert redraw_attempts == [area_key, area_key, area_key, area_key]
+    assert state.pending_web_move_redraw_requested is True
+
+
+def test_captured_timer_retries_dropped_move_redraw_when_move_remains_pending(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    area_key = WebHostAreaKey(window_pointer=10, area_pointer=20)
+    state = _captured_state(area_key=area_key, owner_kind=PointerSequenceOwnerKind.WEB)
+    backend = _FakeEventBackend(owner_local_point=(70.0, 80.0))
+    responses = iter((False, False, True))
+    redraw_attempts: list[WebHostAreaKey] = []
+
+    def request_redraw(key: WebHostAreaKey) -> bool:
+        redraw_attempts.append(key)
+        return next(responses)
+
+    def recovery_not_due(_state: WebHostPointerState) -> bool:
+        return False
+
+    def no_webui_events(_state: WebHostPointerState) -> int:
+        return 0
+
+    monkeypatch.setattr(backend, "request_area_redraw", request_redraw)
+    monkeypatch.setattr(host_events, "get_web_host_pointer_state", lambda: state)
+    monkeypatch.setattr("nexus_web.host.input.pointer.scheduling.web_pointer_recovery_sample_due", recovery_not_due)
+    monkeypatch.setattr(host_events, "_pump_pointer_sample_webui_events", no_webui_events)
+
+    host_event_dispatch.dispatch_web_host_blender_event(
+        object(),
+        _FakeBlenderEvent(type="MOUSEMOVE", value="NOTHING", mouse_x=111.0, mouse_y=222.0),
+        backend=backend,
+    )
+    assert redraw_attempts == [area_key]
+    assert state.pending_web_move_redraw_requested is False
+
+    # First timer retry drops again, second timer retry succeeds, third does not spam.
+    for _ in range(3):
+        host_event_dispatch.dispatch_web_host_blender_event(
+            object(),
+            _FakeBlenderEvent(type="TIMER", value=""),
+            backend=backend,
+        )
+
+    assert redraw_attempts == [area_key, area_key, area_key]
+    assert state.pending_web_move_redraw_requested is True
+
+
 @pytest.mark.parametrize(
     ("phase", "button"),
     [(PointerDragPhase.ARMED, WEB_POINTER_BUTTON_LEFT), (PointerDragPhase.NONE, WEB_POINTER_BUTTON_RIGHT)],

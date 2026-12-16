@@ -11,6 +11,7 @@
 #include <deque>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -34,6 +35,7 @@
 #include "runtime/browser_state_store.h"
 #include "runtime/control_pipe_reader.h"
 #include "runtime/control_wait_registration.h"
+#include "runtime/high_res_tick_timer.h"
 #include "runtime/host_lease.h"
 #include "runtime/interactive_timer_resolution.h"
 #include "runtime/pointer_sampler.h"
@@ -264,7 +266,9 @@ class HelperRuntime : public CefClient,
   void StopControlPipeReader();
   bool HostLeaseExpired();
   void CloseHostWatchdog();
-  void HandleControlLine(const std::string& line);
+  void HandleControlLine(const std::string& line,
+                         std::unique_ptr<ControlCommand>* pending_move);
+  void FlushPendingPointerMove(std::unique_ptr<ControlCommand>* pending_move);
 
   SurfaceState* SurfaceForId(const std::string& surface_id);
   CefRefPtr<CefBrowser> BrowserForSurface(const std::string& surface_id);
@@ -383,6 +387,7 @@ class HelperRuntime : public CefClient,
                              CefRefPtr<CefBrowser> browser,
                              const CefMouseEvent& event);
   void StopPointerSampler();
+  bool ArmPointerTimer(unsigned int generation, std::int64_t interval_us);
   void RunPointerSampler(unsigned int generation);
   void RefreshClosedPopupFrame(const std::string& surface_id,
                                unsigned int generation);
@@ -438,6 +443,7 @@ class HelperRuntime : public CefClient,
   std::shared_ptr<nexus_web_helper::BrowserUpstreams> page_upstreams_;
   std::shared_ptr<nexus_web_helper::BrowserDownstreams> page_downstreams_;
   nexus_web_helper::ResourceRejectThrottle resource_reject_throttle_;
+  nexus_web_helper::HighResTickTimer pointer_timer_;
   nexus_web_helper::PointerSampler pointer_sampler_;
   // Inherited auto-reset event the host signals on each control command, and the
   // thread-pool wait registered on it. The wait is unregistered (waiting for any
@@ -452,6 +458,7 @@ class HelperRuntime : public CefClient,
   // until process exit instead of risking a use-after-free.
   CefRefPtr<HelperRuntime> control_wait_self_ref_;
   CefRefPtr<HelperRuntime> control_pipe_self_ref_;
+  CefRefPtr<HelperRuntime> pointer_timer_self_ref_;
   // Coalescing guard: true while an event-driven poll is already queued or
   // running on the UI thread. A burst of host signals (e.g. a fast pointer drag
   // emitting many commands) then posts only one UI-thread drain instead of one

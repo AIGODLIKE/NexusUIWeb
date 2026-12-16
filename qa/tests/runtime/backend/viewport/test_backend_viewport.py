@@ -61,6 +61,27 @@ def test_redraw_fps_gate_keeps_display_phase_after_late_poll(monkeypatch: pytest
     assert backend_draw._redraw_fps_gate_open(10, 20) is True
 
 
+def test_redraw_fps_gate_allows_early_tolerance_and_keeps_phase(monkeypatch: pytest.MonkeyPatch) -> None:
+    interval = 1.0 / 144.0
+    now_values = iter(
+        (
+            100.0,
+            100.0 + interval - 0.0005,
+            100.0 + interval - 0.0001,
+            100.0 + 2.0 * interval - 0.0005,
+        )
+    )
+    monkeypatch.setattr(backend_draw._time, "perf_counter", lambda: next(now_values))
+    monkeypatch.setattr(backend_draw, "_next_redraw_perf_by_area", {})
+    monkeypatch.setattr(backend_display, "current_display_refresh_hz", _fps_gate_refresh_hz)
+
+    assert backend_draw._redraw_fps_gate_open(10, 20) is True
+    assert backend_draw._redraw_fps_gate_open(10, 20) is True
+    assert backend_draw._redraw_fps_gate_open(10, 20) is False
+    assert backend_draw._redraw_fps_gate_open(10, 20) is True
+    assert backend_draw._next_redraw_perf_by_area[(10, 20)][0] == pytest.approx(100.0 + 3.0 * interval)
+
+
 def test_list_area_candidates_captures_space_tree_and_skips_missing_window_region(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

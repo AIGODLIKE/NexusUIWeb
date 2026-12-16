@@ -551,6 +551,10 @@ void HelperRuntime::ApplyPendingSurfaceGeometry(SurfaceState& surface) {
           surface.pending_view_width_dip ||
       (surface.has_screen_geometry ? surface.view_height_dip : surface.height) !=
           surface.pending_view_height_dip;
+  const bool geometry_changed = !surface.has_screen_geometry || view_size_changed ||
+      surface.screen_left_px != surface.pending_screen_left_px || surface.screen_top_px != surface.pending_screen_top_px ||
+      surface.screen_right_px != surface.pending_screen_right_px || surface.screen_bottom_px != surface.pending_screen_bottom_px ||
+      ScaleFactorChanged(surface.scale_factor, surface.pending_scale_factor);
   surface.geometry_sequence = surface.pending_geometry_sequence;
   surface.has_screen_geometry = true;
   surface.screen_left_px = surface.pending_screen_left_px;
@@ -560,20 +564,18 @@ void HelperRuntime::ApplyPendingSurfaceGeometry(SurfaceState& surface) {
   surface.view_width_dip = surface.pending_view_width_dip;
   surface.view_height_dip = surface.pending_view_height_dip;
   surface.scale_factor = surface.pending_scale_factor;
-  CefRefPtr<CefBrowserHost> host = surface.browser->GetHost();
-  if (host) {
-    host->NotifyScreenInfoChanged();
-    if (view_size_changed) {
-      host->WasResized();
+  if (geometry_changed) {
+    if (CefRefPtr<CefBrowserHost> host = surface.browser->GetHost()) {
+      host->NotifyScreenInfoChanged();
+      if (view_size_changed) {
+        host->WasResized();
+      }
     }
+    AppendLog("surface_geometry: surface=" + surface.surface_id + " seq=" + std::to_string(surface.geometry_sequence) +
+              " screen=" + std::to_string(surface.screen_left_px) + "," + std::to_string(surface.screen_top_px) + "," +
+              std::to_string(surface.screen_right_px) + "," + std::to_string(surface.screen_bottom_px) +
+              " scale=" + std::to_string(surface.scale_factor));
   }
-  AppendLog("surface_geometry: surface=" + surface.surface_id +
-            " seq=" + std::to_string(surface.geometry_sequence) +
-            " screen=" + std::to_string(surface.screen_left_px) + "," +
-            std::to_string(surface.screen_top_px) + "," +
-            std::to_string(surface.screen_right_px) + "," +
-            std::to_string(surface.screen_bottom_px) +
-            " scale=" + std::to_string(surface.scale_factor));
   AppendControlAck(surface.pending_control_sequence, surface.surface_id,
                    "surface_geometry", "ok", "surface geometry updated");
 }

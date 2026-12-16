@@ -56,6 +56,7 @@ def reset_web_host_pointer_state(*, state: WebHostPointerState | None = None) ->
     active_state.last_modifiers = WEB_POINTER_MODIFIER_NONE
     active_state.input_generation += 1
     active_state.pending_web_move = None
+    active_state.pending_web_move_redraw_requested = False
     active_state.last_raw_web_move_monotonic = 0.0
     active_state.next_web_move_dispatch_monotonic = 0.0
     active_state.web_move_dispatch_interval_seconds = 0.0

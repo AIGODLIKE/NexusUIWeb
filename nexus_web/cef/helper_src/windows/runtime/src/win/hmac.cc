@@ -29,14 +29,38 @@ int HexNibble(char c) {
   return -1;
 }
 
+BCRYPT_ALG_HANDLE OpenSharedHmacSha256Algorithm() {
+  BCRYPT_ALG_HANDLE algorithm = nullptr;
+  if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr,
+                                  BCRYPT_ALG_HANDLE_HMAC_FLAG) !=
+      STATUS_SUCCESS) {
+    return nullptr;
+  }
+  return algorithm;
+}
+
+BCRYPT_ALG_HANDLE SharedHmacSha256Algorithm() {
+  // Retain the CNG provider handle for the helper process lifetime instead of
+  // calling BCryptCloseAlgorithmProvider from a static destructor under the
+  // Windows DLL loader lock during DLL_PROCESS_DETACH.
+  static const BCRYPT_ALG_HANDLE kAlgorithm = OpenSharedHmacSha256Algorithm();
+  return kAlgorithm;
+}
+
 }  // namespace
 
 std::string HmacSha256Hex(const std::vector<std::uint8_t>& key,
                           const std::string& message) {
-  nexus_web_helper::ScopedBcryptAlgorithm algorithm;
-  if (BCryptOpenAlgorithmProvider(algorithm.Out(), BCRYPT_SHA256_ALGORITHM, nullptr,
-                                  BCRYPT_ALG_HANDLE_HMAC_FLAG) != STATUS_SUCCESS) {
-    return std::string();
+  BCRYPT_ALG_HANDLE algorithm = SharedHmacSha256Algorithm();
+  nexus_web_helper::ScopedBcryptAlgorithm fallback_algorithm;
+  if (algorithm == nullptr) {
+    if (BCryptOpenAlgorithmProvider(fallback_algorithm.Out(),
+                                    BCRYPT_SHA256_ALGORITHM, nullptr,
+                                    BCRYPT_ALG_HANDLE_HMAC_FLAG) !=
+        STATUS_SUCCESS) {
+      return std::string();
+    }
+    algorithm = fallback_algorithm.Get();
   }
 
   std::string result;
@@ -46,7 +70,7 @@ std::string HmacSha256Hex(const std::vector<std::uint8_t>& key,
   PUCHAR key_pointer = key.empty()
                            ? &empty_key
                            : const_cast<PUCHAR>(key.data());
-  if (BCryptCreateHash(algorithm.Get(), hash.Out(), nullptr, 0, key_pointer,
+  if (BCryptCreateHash(algorithm, hash.Out(), nullptr, 0, key_pointer,
                        static_cast<ULONG>(key.size()), 0) == STATUS_SUCCESS) {
     unsigned char digest[32] = {};
     if (BCryptHashData(hash.Get(),

@@ -31,7 +31,6 @@ from .protocol import (
     format_surface_geometry_command,
 )
 from .secret_keys import sign_control_line
-from .windows_lifecycle import signal_control_wakeup_event
 
 _WINDOWS_PRIVATE_FRAME_TRANSPORTS = frozenset({"windows_shared_memory"})
 
@@ -63,18 +62,23 @@ def _write_helper_command(
         if config.control_key:
             base = line.removesuffix("\n")
             line = sign_control_line(config.control_key, base) + "\n"
-        if transient_backpressure is None:
+        if transient_backpressure is None and config.control_event_handle is None:
             write_helper_control_line(config.helper_paths, line)
+        elif config.control_event_handle is None:
+            write_helper_control_line(config.helper_paths, line, coalescible=transient_backpressure)
+        elif transient_backpressure is None:
+            write_helper_control_line(
+                config.helper_paths,
+                line,
+                wakeup_event_handle=config.control_event_handle,
+            )
         else:
             write_helper_control_line(
                 config.helper_paths,
                 line,
                 coalescible=transient_backpressure,
+                wakeup_event_handle=config.control_event_handle,
             )
-        # Wake the helper now so it reads the command without waiting out its
-        # polling interval. No-op when no event was delivered (non-Windows, or the
-        # optional wakeup channel was unavailable); the helper still polls.
-        signal_control_wakeup_event(config.control_event_handle)
     except (OSError, ValueError) as exc:
         error = str(exc)
         failure_code = "write_failed"

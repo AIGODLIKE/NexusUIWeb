@@ -119,3 +119,107 @@ def test_screen_geometry_waits_for_resized_frame_and_uses_latest_position(
     state.remove(session.session_id)
     state.flush_screen_geometry(lambda _id: ready, lambda _id: helper, failed)
     assert calls == [latest, after_frame]
+
+
+def test_sync_visible_session_surface_geometry_deduplicates_unchanged_geometry() -> None:
+    from dataclasses import replace
+    from typing import cast
+
+    from nexus_web.contracts.availability import WebHelperProcessInfo, WebHelperStatus
+    from nexus_web.contracts.session import WebSessionInfo, WebSessionRequest, WebSessionStatus
+    from nexus_web.contracts.source import WebSourceInfo, WebSourceKind
+    from nexus_web.contracts.types import WebSurfaceScreenGeometry
+    from nexus_web.runtime.helper.ports import HelperSurfacePort
+    from nexus_web.runtime.session.state.store import WebSessionStore
+    from nexus_web.runtime.session.visible.geometry_sync import (
+        VisibleSurfaceGeometrySessionProvider,
+        sync_visible_session_surface_geometry,
+    )
+    from qa.tests.runtime.session.test_visible_surface_lifecycle import _helper
+
+    state = VisibleSessionState()
+    base = WebSessionStore().create_waiting_session(
+        WebSessionRequest(
+            plugin_id="plugin.geom",
+            client_key="client.geom",
+            source=WebSourceInfo(kind=WebSourceKind.LOCAL_PLUGIN, value="file:///tmp/index.html"),
+        )
+    )
+    current_session = replace(base, status=WebSessionStatus.RUNNING, connection_epoch=1)
+    state.add(current_session.session_id)
+    calls: list[WebSurfaceScreenGeometry] = []
+    next_status = [WebHelperStatus.RUNNING]
+
+    class Helper:
+        def describe(self) -> WebHelperProcessInfo:
+            return _helper(WebHelperStatus.RUNNING)
+
+        def update_surface_geometry(self, surface_id: str, geometry: WebSurfaceScreenGeometry) -> WebHelperProcessInfo:
+            assert surface_id == current_session.surface_id
+            calls.append(geometry)
+            return _helper(next_status[0])
+
+    helper = cast(HelperSurfacePort, Helper())
+
+    class Lifecycle:
+        def require_visible_session(self, session_id: str, *, label: str) -> WebSessionInfo:
+            del label
+            assert session_id == current_session.session_id
+            return current_session
+
+        def helper_for_session(self, session_id: str) -> HelperSurfacePort:
+            assert session_id == current_session.session_id
+            return helper
+
+    provider = cast(VisibleSurfaceGeometrySessionProvider, Lifecycle())
+    w, h = current_session.css_viewport_size.width, current_session.css_viewport_size.height
+    g1 = WebSurfaceScreenGeometry(1, 10, 20, 10 + w, 20 + h, w, h, current_session.scale_factor)
+    g1_new_seq = replace(g1, geometry_sequence=2)
+    g2_moved = replace(g1, geometry_sequence=3, screen_left_px=15, screen_right_px=15 + w)
+
+    # First call sends; identical geometry with a bumped sequence is skipped.
+    assert (
+        sync_visible_session_surface_geometry(provider, current_session.session_id, g1, state=state).status
+        == WebHelperStatus.RUNNING
+    )
+    assert (
+        sync_visible_session_surface_geometry(provider, current_session.session_id, g1_new_seq, state=state).status
+        == WebHelperStatus.RUNNING
+    )
+    assert calls == [g1]
+
+    # Changed coordinates send and update the cached signature.
+    sync_visible_session_surface_geometry(provider, current_session.session_id, g2_moved, state=state)
+    sync_visible_session_surface_geometry(
+        provider, current_session.session_id, replace(g2_moved, geometry_sequence=4), state=state
+    )
+    assert calls == [g1, g2_moved]
+
+    # Connection epoch change invalidates the cached signature and sends again.
+    current_session = replace(current_session, connection_epoch=2)
+    sync_visible_session_surface_geometry(provider, current_session.session_id, g2_moved, state=state)
+    assert calls == [g1, g2_moved, g2_moved]
+
+    # Explicit forget / remove clears the cache so the next identical call sends.
+    state.forget_screen_geometry(current_session.session_id)
+    sync_visible_session_surface_geometry(provider, current_session.session_id, g2_moved, state=state)
+    assert len(calls) == 4
+
+    state.remove(current_session.session_id)
+    state.add(current_session.session_id)
+    sync_visible_session_surface_geometry(provider, current_session.session_id, g2_moved, state=state)
+    assert len(calls) == 5
+
+    # Failed update does not poison the cache.
+    g3_moved = replace(g2_moved, geometry_sequence=5, screen_top_px=30, screen_bottom_px=30 + h)
+    next_status[0] = WebHelperStatus.START_FAILED
+    assert (
+        sync_visible_session_surface_geometry(provider, current_session.session_id, g3_moved, state=state).status
+        == WebHelperStatus.START_FAILED
+    )
+    next_status[0] = WebHelperStatus.RUNNING
+    assert (
+        sync_visible_session_surface_geometry(provider, current_session.session_id, g3_moved, state=state).status
+        == WebHelperStatus.RUNNING
+    )
+    assert len(calls) == 7

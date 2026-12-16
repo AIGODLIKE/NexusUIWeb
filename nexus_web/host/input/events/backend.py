@@ -42,7 +42,7 @@ class WebHostEventBackend(Protocol):
         window_y: float,
     ) -> tuple[float, float] | None: ...
 
-    def request_area_redraw(self, area_key: WebHostAreaKey) -> None: ...
+    def request_area_redraw(self, area_key: WebHostAreaKey) -> bool | None: ...
 
 
 class BlenderWebHostEventBackend:
@@ -194,10 +194,10 @@ class BlenderWebHostEventBackend:
             return None
         return (float(window_x) - float(region.x), float(window_y) - float(region.y))
 
-    def request_area_redraw(self, area_key: WebHostAreaKey) -> None:
+    def request_area_redraw(self, area_key: WebHostAreaKey) -> bool:
         from ....backend import tag_bindable_redraw
 
-        tag_bindable_redraw(area_keys=((area_key.window_pointer, area_key.area_pointer),))
+        return tag_bindable_redraw(area_keys=((area_key.window_pointer, area_key.area_pointer),))
 
 
 __all__ = ["BlenderWebHostEventBackend", "WebHostEventBackend", "WebHostEventCallback"]

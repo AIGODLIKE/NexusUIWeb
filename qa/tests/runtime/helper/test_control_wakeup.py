@@ -98,7 +98,7 @@ def _writer_with_queue(payloads: tuple[bytes, ...]) -> control_module.ControlPip
     writer.handle = 4242
     writer._fifo_fd = None
     writer._macos_state = None
-    writer._queue = deque((payload, b" move " in payload) for payload in payloads)
+    writer._queue = deque((payload, b" move " in payload, None) for payload in payloads)
     writer._queued_bytes = sum(len(payload) for payload in payloads)
     writer._inflight = b""
     writer._progress_at = 0.0
@@ -754,10 +754,12 @@ def test_windows_control_writer_replaces_tail_pointer_move() -> None:
     old_move = b"v2 2 surface move 1 1\n"
     new_move = b"v2 3 surface move 2 2\n"
     writer = _writer_with_queue((reliable_click, old_move))
+    writer._queue[-1] = (old_move, True, 4242)
 
     assert writer._enqueue_payload(new_move, coalescible=True)
 
     assert tuple(item[0] for item in writer._queue) == (reliable_click, new_move)
+    assert writer._queue[-1][2] == 4242
     assert writer._queued_bytes == len(reliable_click) + len(new_move)
 
 
@@ -848,56 +850,121 @@ def test_control_handles_join_inherited_handle_list(tmp_path: Path) -> None:
     assert _windows_launch_handles(_config(helper_paths)) == []
 
 
-@pytest.mark.skipif(
-    os.name != "nt",
-    reason="Windows control pipe writer is only active on Windows",
-)
-def test_control_command_signals_wakeup_event(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_control_command_signals_wakeup_event_after_pipe_write(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     helper_paths = _helper_paths(tmp_path)
-    signaled: list[int | None] = []
-    writes: list[bytes] = []
+    events: list[tuple[str, object]] = []
+    entered_write = threading.Event()
+    release_write = threading.Event()
+    signaled_done = threading.Event()
+
+    def record_pipe_write(
+        _handle: int,
+        payload: bytes,
+        *,
+        progress: Callable[[], None] | None = None,
+    ) -> None:
+        if progress is not None:
+            progress()
+        entered_write.set()
+        assert release_write.wait(timeout=2.0)
+        events.append(("write", payload))
+
+    def record_signal(handle: int | None) -> None:
+        events.append(("signal", handle))
+        signaled_done.set()
+
     _select_windows_control_mode(monkeypatch)
-    monkeypatch.setattr(control_module, "write_windows_pipe", _record_pipe_writes(writes))
+    monkeypatch.setattr(control_module, "write_windows_pipe", record_pipe_write)
     monkeypatch.setattr(control_module, "close_windows_handle", _ignore_windows_handle)
     monkeypatch.setattr(control_module, "cancel_synchronous_io_for_thread", _ignore_thread_cancel)
-    monkeypatch.setattr(commands_module, "signal_control_wakeup_event", signaled.append)
+    monkeypatch.setattr(control_module, "signal_control_wakeup_event", record_signal)
 
     register_windows_control_pipe_writer(helper_paths, 4243)
     config = _config(helper_paths, control_event_handle=4242)
     try:
         assert request_helper_quit(config, sequence=5).ok
+        assert entered_write.wait(timeout=2.0)
+        # Main thread returned while pipe write is still in flight; wakeup event
+        # must NOT be signaled before write_windows_pipe completes.
+        assert events == []
 
-        _wait_for_writes(writes, count=1)
-        assert writes == [b"v2 5 - quit\n"]
+        release_write.set()
+        assert signaled_done.wait(timeout=2.0)
+        assert events == [("write", b"v2 5 - quit\n"), ("signal", 4242)]
         assert not helper_control_fifo(helper_paths).exists()
-        assert signaled == [4242]
     finally:
+        release_write.set()
         close_helper_control_writer(helper_paths)
 
 
-@pytest.mark.skipif(
-    os.name != "nt",
-    reason="Windows control pipe writer is only active on Windows",
-)
 def test_control_command_signal_is_noop_without_event(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     helper_paths = _helper_paths(tmp_path)
     signaled: list[int | None] = []
     writes: list[bytes] = []
+    signaled_done = threading.Event()
+
+    def record_signal(handle: int | None) -> None:
+        signaled.append(handle)
+        signaled_done.set()
+
     _select_windows_control_mode(monkeypatch)
     monkeypatch.setattr(control_module, "write_windows_pipe", _record_pipe_writes(writes))
     monkeypatch.setattr(control_module, "close_windows_handle", _ignore_windows_handle)
     monkeypatch.setattr(control_module, "cancel_synchronous_io_for_thread", _ignore_thread_cancel)
-    monkeypatch.setattr(commands_module, "signal_control_wakeup_event", signaled.append)
+    monkeypatch.setattr(control_module, "signal_control_wakeup_event", record_signal)
 
     register_windows_control_pipe_writer(helper_paths, 4243)
     try:
         assert request_helper_quit(_config(helper_paths), sequence=5).ok
-        _wait_for_writes(writes, count=1)
+        assert signaled_done.wait(timeout=2.0)
         # No event delivered: the pipe reader still receives the command, and the
-        # uniform signal chokepoint is invoked once with None.
+        # uniform signal chokepoint is invoked once with None after the write.
         assert writes == [b"v2 5 - quit\n"]
         assert signaled == [None]
     finally:
+        close_helper_control_writer(helper_paths)
+
+
+def test_closed_windows_writer_skips_wakeup_signal_after_inflight_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    helper_paths = _helper_paths(tmp_path)
+    signaled: list[int | None] = []
+    entered_write = threading.Event()
+    release_write = threading.Event()
+
+    def slow_pipe_write(
+        _handle: int,
+        _payload: bytes,
+        *,
+        progress: Callable[[], None] | None = None,
+    ) -> None:
+        if progress is not None:
+            progress()
+        entered_write.set()
+        assert release_write.wait(timeout=2.0)
+
+    _select_windows_control_mode(monkeypatch)
+    monkeypatch.setattr(control_module, "write_windows_pipe", slow_pipe_write)
+    monkeypatch.setattr(control_module, "close_windows_handle", _ignore_windows_handle)
+    monkeypatch.setattr(control_module, "cancel_synchronous_io_for_thread", _ignore_thread_cancel)
+    monkeypatch.setattr(control_module, "signal_control_wakeup_event", signaled.append)
+    monkeypatch.setattr(control_module, "_WINDOWS_CONTROL_THREAD_JOIN_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(control_module, "_WINDOWS_CONTROL_CANCEL_INTERVAL_SECONDS", 0.01)
+
+    register_windows_control_pipe_writer(helper_paths, 4243)
+    writer = control_module._CONTROL_WRITERS[helper_control_fifo(helper_paths)]
+    try:
+        assert request_helper_quit(_config(helper_paths, control_event_handle=4242), sequence=5).ok
+        assert entered_write.wait(timeout=2.0)
+        close_helper_control_writer(helper_paths)
+        release_write.set()
+        writer._thread.join(timeout=2.0)
+        assert not writer._thread.is_alive()
+        assert signaled == []
+    finally:
+        release_write.set()
+        writer._thread.join(timeout=2.0)
         close_helper_control_writer(helper_paths)
 
 

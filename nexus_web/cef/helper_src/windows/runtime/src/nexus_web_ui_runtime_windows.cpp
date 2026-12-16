@@ -18,6 +18,7 @@
 #include "app/command_line_config.h"
 #include "win/file_io.h"
 #include "win/path.h"
+#include "win/power_throttling.h"
 #include "win/secret_channel.h"
 #include "win/utf8.h"
 
@@ -64,6 +65,7 @@ int RunMain(HINSTANCE instance, void* sandbox_info) {
   if (sandbox_info == nullptr) {
     return 2;
   }
+  nexus_web_helper::DisableProcessPowerThrottling();
   CefMainArgs main_args(instance);
   CefRefPtr<CefCommandLine> command_line = CefCommandLine::CreateCommandLine();
   command_line->InitFromString(::GetCommandLineW());

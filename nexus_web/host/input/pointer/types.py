@@ -249,6 +249,7 @@ class WebHostPointerState:
     last_delivered_web_local_y: float | None = None
     input_generation: int = 0
     pending_web_move: PendingWebPointerMove | None = None
+    pending_web_move_redraw_requested: bool = False
     last_raw_web_move_monotonic: float = 0.0
     next_web_move_dispatch_monotonic: float = 0.0
     web_move_dispatch_interval_seconds: float = 0.0
