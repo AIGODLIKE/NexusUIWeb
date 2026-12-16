@@ -26,11 +26,57 @@ if TYPE_CHECKING:
     from .tsf_text_store import TextStoreACPBridge
 
 
+_VK_RETURN = 0x0D
+_VK_SHIFT_KEYS = frozenset({0x10, 0xA0, 0xA1})
+_VK_CAPITAL = 0x14
+_VK_ESCAPE = 0x1B
+_VK_SPACE = 0x20
+_VK_DIGIT_CANDIDATE_KEYS = frozenset(range(0x31, 0x3A))
+_IMMEDIATE_COMMIT_KEYS = frozenset({_VK_RETURN, _VK_CAPITAL, _VK_ESCAPE, _VK_SPACE}) | _VK_DIGIT_CANDIDATE_KEYS
+_KEY_REPEAT_BIT = 1 << 30
+
+
 class _BridgeCompositionMixin:
     _composition: CompositionState
     _layout: _LayoutState
     _text_store: TextStoreACPBridge
     _transient_ascii_preedit_active: bool
+    _bare_shift_down: bool
+    _commit_key_pending: bool
+
+    def _has_open_or_deferred_composition(self) -> bool:
+        return self._composition.active or self._transient_ascii_preedit_active
+
+    def observe_key_trace(self, *, virtual_key: int, pressed: bool, flags: int) -> None:
+        is_repeat = bool(flags & _KEY_REPEAT_BIT)
+        if virtual_key in _VK_SHIFT_KEYS:
+            if pressed:
+                if not is_repeat and self._has_open_or_deferred_composition():
+                    self._bare_shift_down = True
+                    self._commit_key_pending = False
+            elif self._bare_shift_down:
+                self._bare_shift_down = False
+                self._commit_key_pending = True
+            return
+        if not pressed:
+            return
+        self._bare_shift_down = False
+        if virtual_key in _IMMEDIATE_COMMIT_KEYS and self._has_open_or_deferred_composition():
+            self._commit_key_pending = True
+            return
+        self._commit_key_pending = False
+
+    def finalize_transient_ascii_preedit(self) -> bool:
+        if not self._transient_ascii_preedit_active:
+            return False
+        if self._text_store.is_locked:
+            self._text_store.mark_composition_end()
+            self._commit_key_pending = True
+            return False
+        self._transient_ascii_preedit_active = False
+        self._finish_document_composition()
+        self._reset_composition_state()
+        return True
 
     def on_text_store_text_buffered(
         self,
@@ -108,6 +154,8 @@ class _BridgeCompositionMixin:
 
     def handle_start_composition(self, *, composition_view: c_void_p) -> None:
         snapshot = self._layout.snapshot
+        self._bare_shift_down = False
+        self._commit_key_pending = False
         self._composition.activate()
         self._text_store.clear_dedup_state()
         if not self._preserve_transient_ascii_preedit_range(snapshot):
@@ -133,7 +181,12 @@ class _BridgeCompositionMixin:
 
     def _complete_or_defer_composition_end(self) -> None:
         snapshot = self._layout.snapshot
-        if snapshot is not None and self._should_defer_transient_ascii_end(snapshot):
+        if (
+            snapshot is not None
+            and not self._commit_key_pending
+            and not self._bare_shift_down
+            and self._should_defer_transient_ascii_end(snapshot)
+        ):
             self._transient_ascii_preedit_active = True
             composition_range = composition_range_or_full_text_range(snapshot)
             if composition_range[1] > composition_range[0]:
@@ -187,6 +240,8 @@ class _BridgeCompositionMixin:
 
     def _reset_composition_state(self) -> None:
         self._transient_ascii_preedit_active = False
+        self._bare_shift_down = False
+        self._commit_key_pending = False
         self._text_store.clear_dedup_state()
         self._composition.reset()
 

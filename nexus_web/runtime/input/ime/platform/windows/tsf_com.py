@@ -314,8 +314,14 @@ class _TraceObject(ctypes.Structure):
 class SpaceKeyTrace:
     """Keep the COM sink alive until its owner-thread unsubscription."""
 
-    def __init__(self, observe: Callable[[bool, int], None]) -> None:
+    def __init__(
+        self,
+        observe: Callable[[bool, int], None] | None,
+        *,
+        on_key: Callable[[int, bool, int], None] | None = None,
+    ) -> None:
         self._observe: Callable[[bool, int], None] | None = observe
+        self._on_key: Callable[[int, bool, int], None] | None = on_key
         self._refs = 1
         self._callbacks = (
             QueryInterfaceFunc(self._query),
@@ -348,6 +354,7 @@ class SpaceKeyTrace:
 
     def close(self) -> int:
         self._observe = None
+        self._on_key = None
         source = self._source
         if source is None:
             return S_OK
@@ -381,12 +388,18 @@ class SpaceKeyTrace:
         observe = self._observe
         if key == 0x20 and observe is not None:
             observe(True, flags)
+        on_key = self._on_key
+        if on_key is not None:
+            on_key(key, True, flags)
         return S_OK
 
     def _up(self, _: c_void_p, key: int, flags: int) -> int:
         observe = self._observe
         if key == 0x20 and observe is not None:
             observe(False, flags)
+        on_key = self._on_key
+        if on_key is not None:
+            on_key(key, False, flags)
         return S_OK
 
 

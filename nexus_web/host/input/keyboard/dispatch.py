@@ -201,6 +201,23 @@ def _apply_ledger_transition(ledger: WebHostKeyboardLedger, *, session_id: str, 
         discard_keyboard_key(ledger, session_id=session_id, key_name=command.payload)
 
 
+_IME_OWNED_CONTROL_KEYS = frozenset({"SPACE", "RET", "NUMPAD_ENTER"})
+
+
+def _consume_ime_owned_key(event: WebInputEvent) -> bool | None:
+    if event.key not in _IME_OWNED_CONTROL_KEYS or not (event.is_key_press or event.raw_value == "RELEASE"):
+        return None
+    from ..ime.platform_binding import get_web_host_ime_binding
+
+    binding = get_web_host_ime_binding()
+    if event.key == "SPACE":
+        return binding.consume_space_key(pressed=event.is_key_press)
+    return binding.consume_enter_key(
+        pressed=event.is_key_press,
+        numpad=event.key == "NUMPAD_ENTER",
+    )
+
+
 def _route_for_event(
     event: WebInputEvent,
     key_command: WebKeyboardCommand | None,
@@ -210,13 +227,15 @@ def _route_for_event(
 ) -> _KeyboardRouteDecision:
     if event.raw_type == "TEXTINPUT":
         return _route_textinput(event)
-    space_owned = None
-    if event.key == "SPACE" and (event.is_key_press or event.raw_value == "RELEASE"):
-        from ..ime.platform_binding import get_web_host_ime_binding
-
-        space_owned = get_web_host_ime_binding().consume_space_key(pressed=event.is_key_press)
+    ime_key_owned = _consume_ime_owned_key(event)
     if event.is_key_press:
-        return _route_key_press(event, key_command, session_id=session_id, ledger=ledger, space_owned=space_owned)
+        return _route_key_press(
+            event,
+            key_command,
+            session_id=session_id,
+            ledger=ledger,
+            ime_key_owned=ime_key_owned,
+        )
     if event.raw_value == "RELEASE":
         return _route_key_release(key_command, session_id=session_id, ledger=ledger)
     return _PASS_THROUGH_ROUTE
@@ -239,17 +258,17 @@ def _route_key_press(
     *,
     session_id: str,
     ledger: WebHostKeyboardLedger,
-    space_owned: bool | None,
+    ime_key_owned: bool | None,
 ) -> _KeyboardRouteDecision:
     has_meta = key_command is not None and bool(key_command.modifiers & WEB_POINTER_MODIFIER_META)
     text_command = None if has_meta else build_keyboard_text_command(event)
-    blocked = _ime_blocks_raw_text_input() if space_owned is None else space_owned
-    if event.key == "SPACE" and space_owned is not None:
+    blocked = _ime_blocks_raw_text_input() if ime_key_owned is None else ime_key_owned
+    if ime_key_owned is not None and key_command is not None and event.key in _IME_OWNED_CONTROL_KEYS:
         # Repeats retain the first host press's ownership, including after a
         # native release that is still queued ahead of Blender's release.
-        if keyboard_ledger_has_suppressed_key(ledger, session_id=session_id, key_name="space"):
+        if keyboard_ledger_has_suppressed_key(ledger, session_id=session_id, key_name=key_command.payload):
             blocked = True
-        elif keyboard_ledger_has_key(ledger, session_id=session_id, key_name="space"):
+        elif keyboard_ledger_has_key(ledger, session_id=session_id, key_name=key_command.payload):
             blocked = False
     if blocked and _is_raw_text_gesture(event, text_command):
         # Composition is in progress: silence both channels for plain-text
@@ -296,12 +315,12 @@ def _route_key_release(
 
 def _is_raw_text_gesture(event: WebInputEvent, text_command: WebKeyboardCommand | None) -> bool:
     # Mirrors the pre-existing IME composition gate: only "plain text" gestures
-    # are silenced while a candidate window is open. Space is a control key on
-    # the wire (its character is helper-supplied), but is text in intent, so it
-    # is called out explicitly the same way the prior implementation did.
+    # are silenced while a candidate window is open. Space and Enter are control
+    # keys on the wire (their character is helper-supplied), but commit/confirm
+    # text in IME composition, so they are gated alongside text commands.
     if text_command is not None and text_command.payload:
         return True
-    return event.key == "SPACE"
+    return event.key in _IME_OWNED_CONTROL_KEYS
 
 
 def _focused_target(

@@ -549,3 +549,103 @@ def test_external_text_notification_uses_utf16_change(monkeypatch: pytest.Monkey
     monkeypatch.setattr(tsf_text_store, "_sink_on_text_change", notify)
     assert store.notify_external_state_change(previous_snapshot=before, previous_layout=(None, None))
     assert changes == [(2, 3, 4)]
+
+
+def test_transient_ascii_end_defers_without_commit_key_and_finalizes_on_demand() -> None:
+    snapshot = IMETextDocumentSnapshot("测abc", 4, 4, 1, 4)
+    document = _RecordingDocument(snapshot)
+    bridge = TSFLayoutBridge()
+    bridge._layout.snapshot = snapshot
+    bridge._layout.document = document
+    bridge.handle_start_composition(composition_view=c_void_p())
+    bridge.observe_key_trace(virtual_key=0x41, pressed=True, flags=0)
+
+    bridge.handle_end_composition()
+
+    assert bridge.is_transient_ascii_deferred is True
+    assert bridge.is_composing is True
+    assert bridge.has_transient_ascii_preedit is True
+    assert document.replace_call is None
+
+    assert bridge.finalize_transient_ascii_preedit() is True
+    assert document.replace_call == (1, 4, "abc", 4, 4, False)
+    assert bridge.is_transient_ascii_deferred is False
+    assert bridge.is_composing is False
+    assert bridge.has_transient_ascii_preedit is False
+    assert bridge.finalize_transient_ascii_preedit() is False
+
+
+def test_transient_ascii_end_finalizes_immediately_after_bare_shift_tap() -> None:
+    snapshot = IMETextDocumentSnapshot("测abc", 4, 4, 1, 4)
+    document = _RecordingDocument(snapshot)
+    bridge = TSFLayoutBridge()
+    bridge._layout.snapshot = snapshot
+    bridge._layout.document = document
+    bridge.handle_start_composition(composition_view=c_void_p())
+    bridge.observe_key_trace(virtual_key=0x10, pressed=True, flags=0)
+    bridge.observe_key_trace(virtual_key=0x10, pressed=False, flags=0)
+
+    bridge.handle_end_composition()
+
+    assert document.replace_call == (1, 4, "abc", 4, 4, False)
+    assert bridge.is_transient_ascii_deferred is False
+    assert bridge.is_composing is False
+    assert bridge.has_transient_ascii_preedit is False
+
+
+def test_shift_letter_chord_does_not_force_transient_ascii_finalize() -> None:
+    snapshot = IMETextDocumentSnapshot("abcA", 4, 4, 0, 4)
+    document = _RecordingDocument(snapshot)
+    bridge = TSFLayoutBridge()
+    bridge._layout.snapshot = snapshot
+    bridge._layout.document = document
+    bridge.handle_start_composition(composition_view=c_void_p())
+    bridge.observe_key_trace(virtual_key=0x10, pressed=True, flags=0)
+    bridge.observe_key_trace(virtual_key=0x41, pressed=True, flags=0)
+    bridge.observe_key_trace(virtual_key=0x10, pressed=True, flags=1 << 30)
+    bridge.observe_key_trace(virtual_key=0x41, pressed=False, flags=0)
+    bridge.observe_key_trace(virtual_key=0x10, pressed=False, flags=0)
+
+    bridge.handle_end_composition()
+
+    assert bridge.is_transient_ascii_deferred is True
+    assert bridge.is_composing is True
+    assert document.replace_call is None
+
+
+@pytest.mark.parametrize("virtual_key", [0x0D, 0x14, 0x1B, 0x20, 0x31])
+def test_transient_ascii_end_finalizes_immediately_after_commit_keys(virtual_key: int) -> None:
+    snapshot = IMETextDocumentSnapshot("abc", 3, 3, 0, 3)
+    document = _RecordingDocument(snapshot)
+    bridge = TSFLayoutBridge()
+    bridge._layout.snapshot = snapshot
+    bridge._layout.document = document
+    bridge.handle_start_composition(composition_view=c_void_p())
+    bridge.observe_key_trace(virtual_key=virtual_key, pressed=True, flags=0)
+
+    bridge.handle_end_composition()
+
+    assert document.replace_call == (0, 3, "abc", 3, 3, False)
+    assert bridge.is_transient_ascii_deferred is False
+    assert bridge.is_composing is False
+
+
+def test_finalize_transient_ascii_preedit_while_locked_waits_for_lock_release() -> None:
+    snapshot = IMETextDocumentSnapshot("abc", 3, 3, 0, 3)
+    document = _RecordingDocument(snapshot)
+    bridge = TSFLayoutBridge()
+    bridge._layout.snapshot = snapshot
+    bridge._layout.document = document
+    bridge.handle_start_composition(composition_view=c_void_p())
+    bridge.handle_end_composition()
+    assert bridge.is_transient_ascii_deferred is True
+
+    bridge._text_store._lock_flags = TS_LF_READWRITE
+    assert bridge.finalize_transient_ascii_preedit() is False
+    assert document.replace_call is None
+
+    bridge._text_store._lock_flags = 0
+    bridge.on_text_store_lock_released()
+    assert document.replace_call == (0, 3, "abc", 3, 3, False)
+    assert bridge.is_transient_ascii_deferred is False
+    assert bridge.is_composing is False

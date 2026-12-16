@@ -7,7 +7,7 @@ from ctypes import POINTER, byref, c_bool, c_int, c_void_p, wintypes
 from typing import cast
 
 from ......contracts.dynlib import load_windll
-from ......contracts.errors import ignore_exception
+from ......contracts.errors import RECOVERABLE_EXCEPTIONS, ignore_exception
 from ......contracts.platform import is_windows
 from ....windows_window_identity import (
     is_current_process_window as _shared_is_current_process_window,
@@ -33,9 +33,19 @@ MSG = wintypes.MSG
 WH_GETMESSAGE = 3
 WH_CALLWNDPROC = 4
 
+WM_INPUTLANGCHANGE = 0x0051
+WM_CHAR = 0x0102
 WM_IME_STARTCOMPOSITION = 0x010D
 WM_IME_ENDCOMPOSITION = 0x010E
 WM_IME_COMPOSITION = 0x010F
+WM_IME_NOTIFY = 0x0282
+
+# WM_IME_NOTIFY wParam values (winuser.h).
+IMN_SETCONVERSIONMODE = 0x0006
+IMN_SETOPENSTATUS = 0x0008
+
+# ImmGetConversionStatus native mode flag (imm.h).
+IME_CMODE_NATIVE = 0x0001
 
 # ImmAssociateContextEx flags (winuser.h).
 # IACE_DEFAULT restores the hwnd's association with the thread's default
@@ -240,6 +250,10 @@ def get_imm32() -> ctypes.CDLL | None:
         imm32.ImmGetContext.restype = c_void_p
         imm32.ImmReleaseContext.argtypes = [wintypes.HWND, c_void_p]
         imm32.ImmReleaseContext.restype = c_bool
+        imm32.ImmGetOpenStatus.argtypes = [c_void_p]
+        imm32.ImmGetOpenStatus.restype = c_bool
+        imm32.ImmGetConversionStatus.argtypes = [c_void_p, POINTER(wintypes.DWORD), POINTER(wintypes.DWORD)]
+        imm32.ImmGetConversionStatus.restype = c_bool
         imm32.ImmNotifyIME.argtypes = [c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD]
         imm32.ImmNotifyIME.restype = c_bool
         imm32.ImmSetCandidateWindow.argtypes = [c_void_p, POINTER(CANDIDATEFORM)]
@@ -259,6 +273,69 @@ def get_imm32() -> ctypes.CDLL | None:
     return _imm32
 
 
+def is_imm32_native_composition_mode(imm32: ctypes.CDLL | None, hwnd: int) -> bool:
+    """Return False when IMM32 reports the IME is closed or in alphanumeric mode."""
+    if imm32 is None or hwnd <= 0:
+        return True
+    get_context = cast(Callable[[int], object | None] | None, getattr(imm32, "ImmGetContext", None))
+    release_context = cast(Callable[[int, object], bool] | None, getattr(imm32, "ImmReleaseContext", None))
+    if get_context is None or release_context is None:
+        return True
+    context: object | None = None
+    try:
+        context = get_context(hwnd)
+        if context is None:
+            return True
+        get_open = cast(Callable[[object], bool] | None, getattr(imm32, "ImmGetOpenStatus", None))
+        if get_open is not None and not bool(get_open(context)):
+            return False
+        get_conversion = cast(
+            Callable[[object, object, object], bool] | None,
+            getattr(imm32, "ImmGetConversionStatus", None),
+        )
+        if get_conversion is None:
+            return True
+        conversion = wintypes.DWORD(0)
+        sentence = wintypes.DWORD(0)
+        if not bool(get_conversion(context, byref(conversion), byref(sentence))):
+            return True
+        return bool(int(conversion.value) & IME_CMODE_NATIVE)
+    except RECOVERABLE_EXCEPTIONS as exc:
+        ignore_exception(
+            "WindowsIMEPlatformApi",
+            exc,
+            "query IMM32 native composition mode failed",
+            throttle_key="WindowsPlatformApi:imm_native_mode:fallback",
+        )
+        return True
+    finally:
+        if context is not None:
+            try:
+                release_context(hwnd, context)
+            except RECOVERABLE_EXCEPTIONS as exc:
+                ignore_exception(
+                    "WindowsIMEPlatformApi",
+                    exc,
+                    "ImmReleaseContext failed after mode query",
+                    throttle_key="WindowsPlatformApi:imm_native_mode:release",
+                )
+
+
+def should_finalize_deferred_ascii_on_message(
+    imm32: ctypes.CDLL | None,
+    *,
+    hwnd: int,
+    msg: int,
+    wparam: int,
+) -> bool:
+    """Return True when a hook message proves deferred ASCII preedit is no longer composing."""
+    if msg == WM_CHAR or msg == WM_INPUTLANGCHANGE:
+        return True
+    if msg == WM_IME_NOTIFY and wparam in (IMN_SETCONVERSIONMODE, IMN_SETOPENSTATUS):
+        return not is_imm32_native_composition_mode(imm32, hwnd)
+    return False
+
+
 __all__ = [
     "CANDIDATEFORM",
     "CPS_CANCEL",
@@ -270,6 +347,9 @@ __all__ = [
     "CWPSTRUCT",
     "HOOKPROC",
     "IACE_DEFAULT",
+    "IME_CMODE_NATIVE",
+    "IMN_SETCONVERSIONMODE",
+    "IMN_SETOPENSTATUS",
     "IS_WINDOWS",
     "LPARAM",
     "LRESULT",
@@ -281,15 +361,20 @@ __all__ = [
     "RECT",
     "WH_CALLWNDPROC",
     "WH_GETMESSAGE",
+    "WM_CHAR",
     "WM_IME_COMPOSITION",
     "WM_IME_ENDCOMPOSITION",
+    "WM_IME_NOTIFY",
     "WM_IME_STARTCOMPOSITION",
+    "WM_INPUTLANGCHANGE",
     "WPARAM",
     "get_imm32",
     "get_kernel32",
     "get_user32",
     "is_current_process_window",
+    "is_imm32_native_composition_mode",
     "load_optional_windll",
     "resolve_current_process_foreground_hwnd",
     "resolve_window_screen_rect",
+    "should_finalize_deferred_ascii_on_message",
 ]

@@ -43,7 +43,9 @@ class _SpacePress:
 class SpaceKeyOwnership:
     """Match physical Space cycles without counting coalesced Blender repeats."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, label: str = "Space", throttle_key: str = "IMEWindows:space_alignment") -> None:
+        self._label = label
+        self._throttle_key = throttle_key
         self._pending: deque[_SpacePress] = deque()
         self._native: _SpacePress | None = None
         self._host: _SpacePress | None = None
@@ -93,7 +95,8 @@ class SpaceKeyOwnership:
             elif self._pending:
                 self._lose_alignment()
             return None
-        if not self._host.released:
+        # Native TSF key-up can trail Blender's RELEASE for the active press.
+        if not self._host.released and self._host is not self._native:
             self._lose_alignment()
             return None
         owned = self._host.owned
@@ -107,9 +110,29 @@ class SpaceKeyOwnership:
         self._aligned = False
         report_exception(
             "IMEWindows",
-            RuntimeError("Native and host Space cycles no longer align; refocus the text field."),
-            "Space key observation stopped for the current focus binding",
+            RuntimeError(f"Native and host {self._label} cycles no longer align; refocus the text field."),
+            f"{self._label} key observation stopped for the current focus binding",
             severity="ignorable",
             capture_stack=False,
-            throttle_key="IMEWindows:space_alignment",
+            throttle_key=self._throttle_key,
         )
+
+
+class EnterKeyOwnership:
+    """Track main Enter and numpad Enter ownership independently."""
+
+    def __init__(self) -> None:
+        self._main = SpaceKeyOwnership(label="Enter", throttle_key="IMEWindows:enter_alignment")
+        self._numpad = SpaceKeyOwnership(label="Numpad Enter", throttle_key="IMEWindows:numpad_enter_alignment")
+
+    def clear(self) -> None:
+        self._main.clear()
+        self._numpad.clear()
+
+    def observe(self, *, pressed: bool, repeat: bool, owned: bool, numpad: bool) -> None:
+        target = self._numpad if numpad else self._main
+        target.observe(pressed=pressed, repeat=repeat, owned=owned)
+
+    def consume(self, *, pressed: bool, numpad: bool) -> bool | None:
+        target = self._numpad if numpad else self._main
+        return target.consume(pressed=pressed)

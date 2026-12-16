@@ -107,3 +107,60 @@ def test_resolve_window_screen_rect_maps_client_rect(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(platform_api, "get_user32", lambda: user32)
 
     assert platform_api.resolve_window_screen_rect(500) == (10, 20, 650, 500)
+
+
+def test_should_finalize_deferred_ascii_on_message_checks_imm32_mode_and_releases_context() -> None:
+    import ctypes
+
+    class _FakeImm32:
+        def __init__(self, *, is_open: bool, conversion: int) -> None:
+            self.is_open = is_open
+            self.conversion = conversion
+            self.context = object()
+            self.release_calls: list[tuple[int, object]] = []
+
+        def ImmGetContext(self, hwnd: int) -> object:
+            assert hwnd == 500
+            return self.context
+
+        def ImmReleaseContext(self, hwnd: int, context: object) -> bool:
+            self.release_calls.append((hwnd, context))
+            return True
+
+        def ImmGetOpenStatus(self, context: object) -> bool:
+            assert context is self.context
+            return self.is_open
+
+        def ImmGetConversionStatus(self, context: object, conv_ref: object, sent_ref: object) -> bool:
+            assert context is self.context
+            conv = cast(wintypes.DWORD | None, getattr(conv_ref, "_obj", None))
+            sent = cast(wintypes.DWORD | None, getattr(sent_ref, "_obj", None))
+            assert conv is not None and sent is not None
+            conv.value = self.conversion
+            sent.value = 0
+            return True
+
+    fake_imm = _FakeImm32(is_open=True, conversion=platform_api.IME_CMODE_NATIVE)
+    imm_dll = cast(ctypes.CDLL, fake_imm)
+
+    assert platform_api.should_finalize_deferred_ascii_on_message(
+        imm_dll, hwnd=500, msg=platform_api.WM_CHAR, wparam=97
+    )
+    assert platform_api.should_finalize_deferred_ascii_on_message(
+        imm_dll, hwnd=500, msg=platform_api.WM_INPUTLANGCHANGE, wparam=0
+    )
+    assert not platform_api.should_finalize_deferred_ascii_on_message(
+        imm_dll, hwnd=500, msg=platform_api.WM_IME_NOTIFY, wparam=platform_api.IMN_SETCONVERSIONMODE
+    )
+
+    fake_imm.conversion = 0
+    assert platform_api.should_finalize_deferred_ascii_on_message(
+        imm_dll, hwnd=500, msg=platform_api.WM_IME_NOTIFY, wparam=platform_api.IMN_SETCONVERSIONMODE
+    )
+
+    fake_imm.conversion = platform_api.IME_CMODE_NATIVE
+    fake_imm.is_open = False
+    assert platform_api.should_finalize_deferred_ascii_on_message(
+        imm_dll, hwnd=500, msg=platform_api.WM_IME_NOTIFY, wparam=platform_api.IMN_SETOPENSTATUS
+    )
+    assert len(fake_imm.release_calls) == 3

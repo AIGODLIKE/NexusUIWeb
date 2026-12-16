@@ -52,6 +52,7 @@ from .platform_api import (
     is_current_process_window,
     resolve_current_process_foreground_hwnd,
     resolve_window_screen_rect,
+    should_finalize_deferred_ascii_on_message,
 )
 from .positioning import (
     WindowsIMEClientRect,
@@ -60,7 +61,7 @@ from .positioning import (
     resolve_geometry_snapshot,
     resolve_screen_rect,
 )
-from .service_state import SpaceKeyOwnership, WindowsBindingState
+from .service_state import EnterKeyOwnership, SpaceKeyOwnership, WindowsBindingState
 from .tsf_bridge import TSFLayoutBridge
 
 _SERVICE_NAMESPACE = "nexus_web.runtime.input.ime.platform.windows.service"
@@ -118,7 +119,8 @@ class WindowsIMEService:
         self._binding = WindowsBindingState()
         self._hook = HookRuntime()
         self._space_keys = SpaceKeyOwnership()
-        self._tsf_runtime = TSFLayoutBridge(self._observe_space_key)
+        self._enter_keys = EnterKeyOwnership()
+        self._tsf_runtime = TSFLayoutBridge(on_key_trace=self._observe_key_trace)
         self._imm32 = get_imm32()
         self._active = False
         self._binding_context: IMEBindContext | None = None
@@ -232,21 +234,27 @@ class WindowsIMEService:
     def should_block_raw_text_input(self) -> bool:
         return self._active and (self.is_composing or self._tsf_runtime.has_transient_ascii_preedit)
 
-    def _observe_space_key(self, pressed: bool, flags: int) -> None:
+    def _observe_key_trace(self, virtual_key: int, pressed: bool, flags: int) -> None:
         if not self._active or self._binding.get_widget() is None:
             return
         if resolve_current_process_foreground_hwnd() != self.resolve_target_hwnd():
             return
-        self._space_keys.observe(
-            pressed=pressed,
-            repeat=bool(flags & (1 << 30)),
-            owned=self.should_block_raw_text_input(),
-        )
+        repeat = bool(flags & (1 << 30))
+        owned = self.should_block_raw_text_input()
+        if virtual_key == 0x20:
+            self._space_keys.observe(pressed=pressed, repeat=repeat, owned=owned)
+        elif virtual_key == 0x0D:
+            self._enter_keys.observe(pressed=pressed, repeat=repeat, owned=owned, numpad=bool(flags & (1 << 24)))
 
     def consume_space_key(self, *, owner: HostHandle, pressed: bool) -> bool | None:
         if not self._active or not self._binding.is_owner(owner):
             return None
         return self._space_keys.consume(pressed=pressed)
+
+    def consume_enter_key(self, *, owner: HostHandle, pressed: bool, numpad: bool = False) -> bool | None:
+        if not self._active or not self._binding.is_owner(owner):
+            return None
+        return self._enter_keys.consume(pressed=pressed, numpad=numpad)
 
     def resolve_target_hwnd(self) -> int | None:
         hook_hwnd = self._hook.hwnd
@@ -287,6 +295,7 @@ class WindowsIMEService:
     ) -> None:
         binding_context = self._binding_context
         self._space_keys.clear()
+        self._enter_keys.clear()
         self._release_platform_ime_composition(disposition=release_disposition)
         self._hook.uninstall()
         self._tsf_runtime.shutdown()
@@ -309,12 +318,19 @@ class WindowsIMEService:
         )
 
     def _on_hook_message(self, hwnd: int, msg: int, wparam: int, lparam: int) -> None:
-        del hwnd, wparam, lparam
+        del lparam
         if msg == WM_IME_STARTCOMPOSITION or msg == WM_IME_COMPOSITION:
             self._imm32_composing = True
             return
         if msg == WM_IME_ENDCOMPOSITION:
             self._imm32_composing = False
+            return
+        if (
+            self._active
+            and self._tsf_runtime.is_transient_ascii_deferred
+            and should_finalize_deferred_ascii_on_message(self._imm32, hwnd=hwnd, msg=msg, wparam=wparam)
+        ):
+            self._tsf_runtime.finalize_transient_ascii_preedit()
 
     def _apply_composition_rect_locked(self, rect: IMECompositionRect) -> bool:
         if not self._active:

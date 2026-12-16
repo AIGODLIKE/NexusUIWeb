@@ -25,7 +25,7 @@ from nexus_web.host.input.cleanup import (
     invalidate_web_host_record_input,
 )
 from nexus_web.host.input.ime.platform_binding import WebHostIMEBinding
-from nexus_web.runtime.input.ime.platform.windows.service_state import SpaceKeyOwnership
+from nexus_web.runtime.input.ime.platform.windows.service_state import EnterKeyOwnership, SpaceKeyOwnership
 from nexus_web.runtime.input.keyboard import WebKeyboardCommand, WebKeyboardInputKind
 from qa.tests.runtime.host._host_fakes import (
     _FakeLoopRuntime,
@@ -99,6 +99,38 @@ def test_native_space_ownership_routes_delayed_cycles_and_settles_ledger(
         (WebKeyboardInputKind.KEY_DOWN, "space"),
         (WebKeyboardInputKind.KEY_DOWN, "space"),
         (WebKeyboardInputKind.KEY_UP, "space"),
+    ]
+
+
+def test_native_enter_ownership_routes_delayed_cycles_and_settles_ledger(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    keys = EnterKeyOwnership()
+    binding = WebHostIMEBinding()
+    monkeypatch.setattr(binding, "consume_enter_key", keys.consume)
+    monkeypatch.setattr(binding, "should_block_raw_text_input", lambda: False)
+    monkeypatch.setattr("nexus_web.host.input.ime.platform_binding.get_web_host_ime_binding", lambda: binding)
+    registry, runtime, state = _focused_keyboard_window(tmp_path)
+    ledger = WebHostKeyboardLedger()
+    keys.observe(pressed=True, repeat=False, owned=True, numpad=False)
+    keys.observe(pressed=False, repeat=False, owned=False, numpad=False)
+    keys.observe(pressed=True, repeat=False, owned=False, numpad=False)
+    keys.observe(pressed=False, repeat=False, owned=False, numpad=False)
+    for _cycle in range(2):
+        for pressed in (True, False):
+            result = dispatch_web_host_keyboard_event(
+                _key_event("RET", is_key_press=pressed),
+                registry=registry,
+                runtime=runtime,
+                state=state,
+                ledger=ledger,
+            )
+            assert result.consumed
+        assert not ledger.pressed_keys
+        assert not ledger.suppressed_keys
+    assert [(command.kind, command.payload) for _, command in runtime.keyboard_commands] == [
+        (WebKeyboardInputKind.KEY_DOWN, "enter"),
+        (WebKeyboardInputKind.KEY_UP, "enter"),
     ]
 
 
@@ -324,6 +356,11 @@ def test_dispatch_web_host_keyboard_consumes_raw_text_while_ime_composes(
 ) -> None:
     class _ComposingIMEBinding:
         def consume_space_key(self, *, pressed: bool) -> bool | None:
+            del pressed
+            return None
+
+        def consume_enter_key(self, *, pressed: bool, numpad: bool = False) -> bool | None:
+            del pressed, numpad
             return None
 
         def consume_deduped_system_textinput(self, char: str) -> bool:
@@ -377,6 +414,13 @@ def test_dispatch_web_host_keyboard_consumes_raw_text_while_ime_composes(
         state=state,
         ledger=ledger,
     )
+    raw_enter_result = dispatch_web_host_keyboard_event(
+        _key_event("RET"),
+        registry=registry,
+        runtime=runtime,
+        state=state,
+        ledger=ledger,
+    )
     raw_digit_result = dispatch_web_host_keyboard_event(
         _key_event("ONE", unicode="1"),
         registry=registry,
@@ -400,6 +444,13 @@ def test_dispatch_web_host_keyboard_consumes_raw_text_while_ime_composes(
     )
     raw_space_release_result = dispatch_web_host_keyboard_event(
         _key_event("SPACE", is_key_press=False),
+        registry=registry,
+        runtime=runtime,
+        state=state,
+        ledger=ledger,
+    )
+    raw_enter_release_result = dispatch_web_host_keyboard_event(
+        _key_event("RET", is_key_press=False),
         registry=registry,
         runtime=runtime,
         state=state,
@@ -430,9 +481,11 @@ def test_dispatch_web_host_keyboard_consumes_raw_text_while_ime_composes(
     raw_key_results = (
         raw_text_result,
         raw_space_result,
+        raw_enter_result,
         raw_digit_result,
         raw_text_release_result,
         raw_space_release_result,
+        raw_enter_release_result,
         raw_digit_release_result,
     )
     assert all(result.passed_through is False for result in raw_key_results)

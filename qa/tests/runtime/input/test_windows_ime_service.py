@@ -3,6 +3,7 @@ from __future__ import annotations
 import ctypes
 import threading
 from collections.abc import Iterator
+from ctypes import wintypes
 from typing import cast
 
 import pytest
@@ -42,6 +43,7 @@ class _FakeHook:
 
 class _FakeTSF:
     is_composing = False
+    is_transient_ascii_deferred = False
     has_transient_ascii_preedit = False
     has_pending_teardown = False
 
@@ -49,6 +51,15 @@ class _FakeTSF:
         self.updates: list[tuple[int, tuple[int, int, int, int] | None, tuple[int, int, int, int] | None, object]] = []
         self.invalidate_calls = 0
         self.shutdown_calls = 0
+        self.finalize_calls = 0
+
+    def finalize_transient_ascii_preedit(self) -> bool:
+        self.finalize_calls += 1
+        was_deferred = self.is_transient_ascii_deferred
+        self.is_transient_ascii_deferred = False
+        self.is_composing = False
+        self.has_transient_ascii_preedit = False
+        return was_deferred
 
     def update_layout(
         self,
@@ -88,6 +99,7 @@ def _new_test_service(*, hook: _FakeHook, tsf: _FakeTSF) -> win_service.WindowsI
     service = object.__new__(win_service.WindowsIMEService)
     service._binding = win_service.WindowsBindingState()
     service._space_keys = win_service.SpaceKeyOwnership()
+    service._enter_keys = win_service.EnterKeyOwnership()
     service._hook = cast(win_service.HookRuntime, hook)
     service._tsf_runtime = cast(win_service.TSFLayoutBridge, tsf)
     service._imm32 = None
@@ -120,6 +132,19 @@ def test_space_ownership_survives_commit_and_native_release(released_before_host
     assert keys.consume(pressed=True) is False
     keys.observe(pressed=False, repeat=False, owned=False)
     assert keys.consume(pressed=False) is False
+
+
+def test_space_ownership_survives_host_release_before_native_release() -> None:
+    keys = win_service.SpaceKeyOwnership()
+    keys.observe(pressed=True, repeat=False, owned=True)
+    assert keys.consume(pressed=True) is True
+    assert keys.consume(pressed=False) is True
+    # Native TSF OnKeyTraceUp can arrive after Blender has already dispatched RELEASE.
+    keys.observe(pressed=False, repeat=False, owned=False)
+    keys.observe(pressed=True, repeat=False, owned=True)
+    keys.observe(pressed=False, repeat=False, owned=False)
+    assert keys.consume(pressed=True) is True
+    assert keys.consume(pressed=False) is True
 
 
 def test_space_queued_cycles_keep_ordinary_spaces_and_allow_blender_repeat_coalescing() -> None:
@@ -779,3 +804,88 @@ def test_bind_hook_install_failure_clears_binding_context(monkeypatch: pytest.Mo
     )
     assert fake_hook.uninstall_calls == 1
     assert fake_tsf.shutdown_calls == 1
+
+
+def test_hook_message_finalizes_deferred_ascii_on_mode_switch_and_raw_char() -> None:
+    class _FakeImm32:
+        def __init__(self, *, is_open: bool, conversion: int) -> None:
+            self.is_open = is_open
+            self.conversion = conversion
+            self.context = object()
+
+        def ImmGetContext(self, hwnd: int) -> object:
+            assert hwnd == 500
+            return self.context
+
+        def ImmReleaseContext(self, hwnd: int, context: object) -> bool:
+            assert hwnd == 500
+            assert context is self.context
+            return True
+
+        def ImmGetOpenStatus(self, context: object) -> bool:
+            assert context is self.context
+            return self.is_open
+
+        def ImmGetConversionStatus(self, context: object, conv_ref: object, sent_ref: object) -> bool:
+            assert context is self.context
+            conv = cast(wintypes.DWORD | None, getattr(conv_ref, "_obj", None))
+            sent = cast(wintypes.DWORD | None, getattr(sent_ref, "_obj", None))
+            assert conv is not None and sent is not None
+            conv.value = self.conversion
+            sent.value = 0
+            return True
+
+    from nexus_web.runtime.input.ime.platform.windows.platform_api import (
+        IMN_SETCONVERSIONMODE,
+        WM_CHAR,
+        WM_IME_NOTIFY,
+        WM_INPUTLANGCHANGE,
+    )
+
+    tsf = _FakeTSF()
+    service = _new_test_service(hook=_FakeHook(), tsf=tsf)
+    fake_imm = _FakeImm32(is_open=True, conversion=1)
+    service._imm32 = cast(ctypes.CDLL, fake_imm)
+
+    tsf.is_transient_ascii_deferred = True
+    service._on_hook_message(500, WM_CHAR, ord("d"), 0)
+    assert tsf.finalize_calls == 0
+
+    service._active = True
+    service._on_hook_message(500, WM_IME_NOTIFY, IMN_SETCONVERSIONMODE, 0)
+    assert tsf.finalize_calls == 0
+
+    fake_imm.conversion = 0
+    service._on_hook_message(500, WM_IME_NOTIFY, IMN_SETCONVERSIONMODE, 0)
+    assert tsf.finalize_calls == 1
+
+    tsf.is_transient_ascii_deferred = True
+    service._on_hook_message(500, WM_INPUTLANGCHANGE, 0, 0)
+    assert tsf.finalize_calls == 2
+
+    tsf.is_transient_ascii_deferred = True
+    service._on_hook_message(500, WM_CHAR, ord("d"), 0)
+    assert tsf.finalize_calls == 3
+
+
+def test_enter_key_ownership_tracks_main_and_numpad_independently(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(win_service, "resolve_current_process_foreground_hwnd", lambda: 500)
+    hook = _FakeHook()
+    hook.hwnd = 500
+    tsf = _FakeTSF()
+    service = _new_test_service(hook=hook, tsf=tsf)
+    widget = object()
+    service._binding.bind(widget)
+    service._active = True
+
+    tsf.is_composing = True
+    service._observe_key_trace(0x0D, True, 0)
+    tsf.is_composing = False
+    service._observe_key_trace(0x0D, False, 0)
+    service._observe_key_trace(0x0D, True, 1 << 24)
+    service._observe_key_trace(0x0D, False, 1 << 24)
+
+    assert service.consume_enter_key(owner=widget, pressed=True, numpad=False) is True
+    assert service.consume_enter_key(owner=widget, pressed=False, numpad=False) is True
+    assert service.consume_enter_key(owner=widget, pressed=True, numpad=True) is False
+    assert service.consume_enter_key(owner=widget, pressed=False, numpad=True) is False

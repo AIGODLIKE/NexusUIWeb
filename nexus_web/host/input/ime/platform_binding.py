@@ -229,6 +229,13 @@ class WebHostIMEBinding:
 
         return WindowsIMEService().consume_space_key(owner=self, pressed=pressed)
 
+    def consume_enter_key(self, *, pressed: bool, numpad: bool = False) -> bool | None:
+        if self._bound_window_ptr is None or not is_windows():
+            return None
+        from ....runtime.input.ime.platform.windows.service import WindowsIMEService
+
+        return WindowsIMEService().consume_enter_key(owner=self, pressed=pressed, numpad=numpad)
+
     def consume_deduped_system_textinput(self, char: str) -> bool:
         """Swallow the Blender TEXTINPUT echo of text already committed via IME."""
         pending = self._pending_textinput_dedup

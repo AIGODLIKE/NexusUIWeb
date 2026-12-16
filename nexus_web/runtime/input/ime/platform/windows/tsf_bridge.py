@@ -132,7 +132,10 @@ class _PendingRuntimeTeardown:
 class TSFLayoutBridge(_BridgeCompositionMixin):
     """Minimal viable TSF text store bridge."""
 
-    def __init__(self, on_space_key: Callable[[bool, int], None] | None = None) -> None:
+    def __init__(
+        self,
+        on_key_trace: Callable[[int, bool, int], None] | None = None,
+    ) -> None:
         self._ole32 = _get_ole32()
         self._layout = _LayoutState()
         self._text_store = _TextStoreACPBridge(self._layout, self)
@@ -147,13 +150,19 @@ class TSFLayoutBridge(_BridgeCompositionMixin):
         self._thread_id: int | None = None
         self._composition = _CompositionState()
         self._transient_ascii_preedit_active = False
+        self._bare_shift_down = False
+        self._commit_key_pending = False
         self._pending_teardown: _PendingRuntimeTeardown | None = None
-        self._on_space_key = on_space_key
+        self._on_key_trace = on_key_trace
         self._key_trace: SpaceKeyTrace | None = None
 
     @property
     def is_composing(self) -> bool:
         return self._composition.active
+
+    @property
+    def is_transient_ascii_deferred(self) -> bool:
+        return self._transient_ascii_preedit_active
 
     @property
     def has_pending_teardown(self) -> bool:
@@ -361,8 +370,8 @@ class TSFLayoutBridge(_BridgeCompositionMixin):
         return self._install_key_trace(thread_mgr)
 
     def _install_key_trace(self, thread_mgr: c_void_p) -> TSFLayoutStatus:
-        if self._on_space_key is not None:
-            trace = SpaceKeyTrace(self._on_space_key)
+        if self._on_key_trace is not None:
+            trace = SpaceKeyTrace(None, on_key=self._handle_key_trace_event)
             result = trace.install(thread_mgr)
             if result < 0:
                 self._teardown_runtime_handles(
@@ -371,6 +380,11 @@ class TSFLayoutBridge(_BridgeCompositionMixin):
                 return TSFLayoutStatus.fail("key_trace", result)
             self._key_trace = trace
         return TSFLayoutStatus.ok("ready")
+
+    def _handle_key_trace_event(self, virtual_key: int, pressed: bool, flags: int) -> None:
+        if self._on_key_trace is not None:
+            self._on_key_trace(virtual_key, pressed, flags)
+        self.observe_key_trace(virtual_key=virtual_key, pressed=pressed, flags=flags)
 
     def _take_previous_document_mgr(self) -> c_void_p | None:
         previous_document_mgr = self._previous_document_mgr

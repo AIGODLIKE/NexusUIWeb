@@ -66,6 +66,24 @@ def test_key_trace_only_observes_space_and_stops_before_unsubscribe() -> None:
     assert len(events) == 3
 
 
+def test_key_trace_optional_on_key_observes_all_keys_and_stops_on_close() -> None:
+    space_events: list[tuple[bool, int]] = []
+    all_events: list[tuple[int, bool, int]] = []
+    trace = SpaceKeyTrace(
+        lambda pressed, flags: space_events.append((pressed, flags)),
+        on_key=lambda key, pressed, flags: all_events.append((key, pressed, flags)),
+    )
+    trace._down(c_void_p(), 0x10, 0)
+    trace._up(c_void_p(), 0x10, 0)
+    trace._down(c_void_p(), 0x0D, 1 << 24)
+    trace._down(c_void_p(), 0x20, 1)
+    assert space_events == [(True, 1)]
+    assert all_events == [(0x10, True, 0), (0x10, False, 0), (0x0D, True, 1 << 24), (0x20, True, 1)]
+    assert trace.close() == 0
+    trace._down(c_void_p(), 0x10, 0)
+    assert len(all_events) == 4
+
+
 def _dirty_bridge() -> TSFLayoutBridge:
     bridge = TSFLayoutBridge()
     bridge._layout.hwnd = 500
