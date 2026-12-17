@@ -94,6 +94,38 @@ def window_size(
     return validate_window_size(size)
 
 
+def window_fill(
+    *,
+    minimum: tuple[int, int] | None = None,
+    maximum: tuple[int, int] | None = None,
+    avoid_side_panels: bool = False,
+) -> WebWindowSize:
+    """Declare a host-managed Area-filling size policy for a Nexus Web window."""
+
+    validated_min = (
+        None if minimum is None else validate_integer_pair(minimum, label="window_fill.minimum", owner="WebWindow")
+    )
+    validated_max = (
+        None if maximum is None else validate_integer_pair(maximum, label="window_fill.maximum", owner="WebWindow")
+    )
+    validated_avoid = validate_bool(
+        cast(object, avoid_side_panels),
+        label="window_fill.avoid_side_panels",
+        owner="WebWindow",
+        error_code=WebSessionErrorCode.INVALID_SIZE,
+    )
+    size = WebWindowSize(
+        initial=validated_min or (1, 1),
+        minimum=validated_min,
+        maximum=validated_max,
+        resizable=False,
+        auto_fit=False,
+        avoid_side_panels=validated_avoid,
+        fill_area=True,
+    )
+    return validate_window_size(size)
+
+
 def window_placement(
     placement: str,
     *,
@@ -497,6 +529,7 @@ __all__ = [
     "resource_imports",
     "resource_io",
     "window",
+    "window_fill",
     "window_placement",
     "window_position",
     "window_size",

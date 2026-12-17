@@ -486,6 +486,7 @@ def test_published_provider_operation_vocabulary_is_frozen() -> None:
             "window_visibility",
             "window_open",
             "window_open_targets",
+            "window_set_layout",
             "windows_symbols_clear_pdb_dir",
             "windows_symbols_clear_state",
             "windows_symbols_remember_pdb_dir",
@@ -1554,8 +1555,12 @@ def test_side_panel_policy_keeps_default_window_payload_compatible() -> None:
 
     default = WebWindowSize((300, 200))
     encoded = cast(tuple[str, str, tuple[tuple[str, object], ...]], encode_neutral(default))
-    assert "avoid_side_panels" not in dict(encoded[2])
+    encoded_fields = dict(encoded[2])
+    assert "avoid_side_panels" not in encoded_fields
+    assert "fill_area" not in encoded_fields
     assert decode_neutral(encoded) == default
     for avoid in (True, False):
         size = WebWindowSize((300, 200), avoid_side_panels=avoid)
         assert decode_neutral(encode_neutral(size)) == size
+    fill = WebWindowSize((1, 1), avoid_side_panels=False, fill_area=True)
+    assert decode_neutral(encode_neutral(fill)) == fill

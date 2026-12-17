@@ -29,6 +29,7 @@ from ...sharing import get_or_create_owned_state
 
 _HOST_NAMESPACE = shared_namespace("host")
 _WINDOW_REGISTRY_NAME = "window_registry"
+_UNSET_MANUAL_POSITION = object()
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +145,12 @@ class WebWindowRegistry:
     def preferred_viewport(self, record: WebWindowRecord) -> WebViewportSize:
         policy = self.resize_policies.get((record.plugin_id, record.window_key))
         return record.viewport if policy is None or policy.session_id != record.session_id else policy.preferred
+
+    def set_preferred_viewport(self, record: WebWindowRecord, viewport: WebViewportSize) -> None:
+        assert_main_thread("WebWindowRegistry", "set_preferred_viewport")
+        policy = self.resize_policies.get((record.plugin_id, record.window_key))
+        if policy is not None and policy.session_id == record.session_id:
+            policy.preferred = viewport
 
     def accept_manual_size(self, record: WebWindowRecord, session: WebSessionInfo, direction: tuple[int, int]) -> None:
         policy = self.resize_policies.get((record.plugin_id, record.window_key))
@@ -262,6 +269,27 @@ class WebWindowRegistry:
                 "WebWindow record rect size must equal pixel size; use update_geometry for resizing.",
             )
         updated = replace(record, rect=rect, manual_position=_normalize_manual_position(manual_position))
+        self.records[_record_key(plugin_id=plugin_id, window_key=window_key)] = updated
+        return updated
+
+    def update_placement(
+        self,
+        *,
+        plugin_id: str,
+        window_key: str,
+        placement: WebWindowPlacement | None,
+        manual_position: tuple[float, float] | None | object = _UNSET_MANUAL_POSITION,
+    ) -> WebWindowRecord:
+        """Update stored placement policy and optional manual position."""
+
+        assert_main_thread("WebWindowRegistry", "update_placement")
+        record = self._require(plugin_id=plugin_id, window_key=window_key)
+        resolved_manual = (
+            record.manual_position
+            if manual_position is _UNSET_MANUAL_POSITION
+            else _normalize_manual_position(cast("tuple[float, float] | None", manual_position))
+        )
+        updated = replace(record, placement=placement, manual_position=resolved_manual)
         self.records[_record_key(plugin_id=plugin_id, window_key=window_key)] = updated
         return updated
 

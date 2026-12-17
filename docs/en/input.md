@@ -64,6 +64,29 @@ Bounds constrain automatic and manual changes. The framework cannot infer page u
 
 Fitting reuses the host display watcher, toolbar/sidebar boundaries and margins. Do not implement a competing resize timer or change page fonts or user scale settings. Restoring an entire framework-hidden window recalculates its geometry; hiding page elements internally is separate. Geometry changes keep the same document: pages must adapt their content, menus and overlays to the real viewport while retaining content, selection, pan and zoom. Moving across displays means moving the Blender window; Web windows remain embedded in their editor and are not automatically tiled. Explicit fixed-geometry maintenance disables automatic display following and fitting; position-only maintenance preserves both.
 
+## Area-Filling Mode and In-Place Layout Updates
+
+`web.window_fill(minimum=None, maximum=None, avoid_side_panels=False)` declares a host-managed Area-filling mode intended for workspace and canvas add-ons that need to occupy an editor region edge-to-edge:
+
+```python
+spec = web.window(
+    web.local_app("web/index.html"),
+    size=web.window_fill(avoid_side_panels=False),
+)
+plugin.open_window("canvas", spec)
+```
+
+An Area-filling window opens directly at the exact target `WINDOW` region dimensions without subtracting the 64-UI-unit top recovery clearance or resize corner margins, and opts out of title-bar recovery shifts and CSS window dragging. `avoid_side_panels=False` (default) fills the entire `WINDOW` region; `avoid_side_panels=True` stays clear of overlapping T toolbars and N sidebars. `web.window_fill(...)` is mutually exclusive with `placement`, `resizable=True`, and `auto_fit=True`; opening fails when no usable target editor region exists.
+
+When Blender toggles area maximize/fullscreen, drags an editor splitter, toggles sidebars, or changes display scale, the host detects the drift inside the draw path without blocking GPU work and schedules a coalesced main-loop in-place resize (reusing the single-in-flight async resize pipeline on Windows) without closing the window, reloading the page, or recopying resources. When an Area collapses during window minimization, the last valid geometry is kept instead of sending degenerate dimensions to the runtime. Restoring a framework-hidden fill window recalculates the current Area fill geometry.
+
+`WebPlugin.set_window_layout(window_key, *, size=None, placement=None)` updates an open window's size, fill mode, or placement in place without closing or reloading the page, while preserving automatic display-scale ownership:
+
+- Passing only `placement` updates the draw position immediately without waiting for a new frame;
+- Passing `size=(width, height)` resizes in place within the existing policy bounds (updating preferred viewport size when `auto_fit` is active);
+- Passing `size=web.window_size(...)` or `size=web.window_fill(...)` switches between floating and Area-filling modes on the same live document;
+- Before resolving geometry, the host reconciles Blender Area lifecycle state (so calls made right after toggling fullscreen target the migrated Area) and settles any active window drag or edge resize.
+
 ## Page-Side Size Adaptation
 
 The initial viewport is established before the first frame. For resizable windows, prefer Grid/Flex, size constraints, wrapping, scrolling, and container queries while retaining original text and button sizes. Do not substitute root-font or whole-page `transform: scale()` scaling for responsive layout. Scaling a fixed design is appropriate only when that different behavior is explicitly intended; it changes text and control sizes.

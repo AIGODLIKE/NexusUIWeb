@@ -178,6 +178,7 @@ class WebWindowSize:
     resizable: bool = False
     auto_fit: bool = False
     avoid_side_panels: bool | None = field(default=None, metadata={"omit_if_none": True})
+    fill_area: bool | None = field(default=None, metadata={"omit_if_none": True})
 
 
 @dataclass(frozen=True, slots=True)

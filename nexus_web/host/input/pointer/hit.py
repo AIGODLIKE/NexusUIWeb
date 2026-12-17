@@ -58,8 +58,7 @@ def hit_test_web_host_pointer(
             resize_pending=middle_press and active_runtime.visible_resize_pending(session.session_id),
         )
         direction = resize_direction_at(active_registry, record, session, local_x=local_x, local_y=local_y)
-        if direction != (0, 0):
-            decision = WebPointerDecision(owner=WebPointerOwner.WINDOW_DRAG)
+        decision = _resolve_hit_decision(active_registry, record, decision, direction)
         if decision.owner == WebPointerOwner.PASS_THROUGH:
             continue
         return WebHostPointerHit(
@@ -71,6 +70,21 @@ def hit_test_web_host_pointer(
             resize_direction=direction,
         )
     return None
+
+
+def _resolve_hit_decision(
+    registry: WebWindowRegistry,
+    record: WebWindowRecord,
+    decision: WebPointerDecision,
+    direction: tuple[int, int],
+) -> WebPointerDecision:
+    if direction != (0, 0):
+        return WebPointerDecision(owner=WebPointerOwner.WINDOW_DRAG)
+    if decision.owner == WebPointerOwner.WINDOW_DRAG:
+        policy = registry.resize_policy(record)
+        if policy is not None and policy.fill_area is True:
+            return WebPointerDecision(owner=WebPointerOwner.WEB)
+    return decision
 
 
 def sync_record_geometry_from_session(

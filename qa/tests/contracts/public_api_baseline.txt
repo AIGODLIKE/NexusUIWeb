@@ -141,6 +141,7 @@ class WebPlugin:
   open_window(self, window_key: 'str', spec: 'WebWindowSpec', *, target: 'WebAreaTarget | None' = None, replace_existing: 'bool' = False) -> 'WebWindowOpenResult'
   @property plugin_id(self) -> 'str'
   @property root(self) -> 'Path | None'
+  set_window_layout(self, window_key: 'str', *, size: 'WebWindowSize | tuple[int, int] | None' = None, placement: 'WebWindowPlacement | None' = None) -> 'WebWindowState'
   show_window(self, window_key: 'str') -> 'bool'
 
 WebResourceFileKind = typing.Literal['binary', 'text']
@@ -306,6 +307,8 @@ def resource_io(*, imports: 'WebResourceImportsSpec | None' = None, exports: 'We
 
 def window(app: 'WebWindowApp', *, size: 'WebWindowSize', title: 'str | None' = None, placement: 'WebWindowPlacement | None' = None, browser_state: 'WebBrowserStateSpec | None' = None, transparent: 'bool | None' = None, external_files: 'WebExternalFilesSpec | None' = None, resource_io: 'WebResourceIOSpec | None' = None, debug_label: 'str | None' = None) -> 'WebWindowSpec'
 
+def window_fill(*, minimum: 'tuple[int, int] | None' = None, maximum: 'tuple[int, int] | None' = None, avoid_side_panels: 'bool' = False) -> 'WebWindowSize'
+
 def window_placement(placement: 'str', *, margin: 'int | float | tuple[int | float, int | float]' = 0, offset: 'tuple[int | float, int | float]' = (0, 0), padding: 'int | float' = 8, overflow: 'WebWindowOverflowMode' = 'shift', stick: 'bool' = False) -> 'WebWindowPlacement'
 
 def window_position(x: 'int | float', y: 'int | float', *, padding: 'int | float' = 8, overflow: 'WebWindowOverflowMode' = 'shift', stick: 'bool' = False) -> 'WebWindowPlacement'
@@ -430,13 +433,14 @@ WebWindowPlacementMode = typing.Literal['placement', 'position']
 WebWindowPlacementName = typing.Literal['top_left', 'top', 'top_right', 'left', 'center', 'right', 'bottom_left', 'bottom', 'bottom_right']
 
 class WebWindowSize (dataclass frozen slots):
-  __init__(initial: 'tuple[int, int]', minimum: 'tuple[int, int] | None' = None, maximum: 'tuple[int, int] | None' = None, resizable: 'bool' = False, auto_fit: 'bool' = False, avoid_side_panels: 'bool | None' = None) -> None
+  __init__(initial: 'tuple[int, int]', minimum: 'tuple[int, int] | None' = None, maximum: 'tuple[int, int] | None' = None, resizable: 'bool' = False, auto_fit: 'bool' = False, avoid_side_panels: 'bool | None' = None, fill_area: 'bool | None' = None) -> None
   initial: tuple[int, int]
   minimum: tuple[int, int] | None = None
   maximum: tuple[int, int] | None = None
   resizable: bool = False
   auto_fit: bool = False
   avoid_side_panels: bool | None = None
+  fill_area: bool | None = None
 
 class WebWindowSpec (dataclass frozen slots):
   __init__(app: 'WebWindowApp', size: 'WebWindowSize', title: 'str | None' = None, placement: 'WebWindowPlacement | None' = None, browser_state: 'WebBrowserStateSpec | None' = None, transparent: 'bool | None' = None, external_files: 'WebExternalFilesSpec | None' = None, resource_io: 'WebResourceIOSpec | None' = None, debug_label: 'str | None' = None) -> None

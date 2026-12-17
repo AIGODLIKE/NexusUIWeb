@@ -14,6 +14,7 @@ from ....contracts.session import WebSessionInfo
 from ....identity.paths import runtime_cache_root
 from ....identity.resolution import shared_namespace
 from ....sharing import get_or_create_owned_state
+from .async_cleanup import enqueue_resource_file_deletions
 from .issue import WebResourceDataWriter, publish_resource_data, publish_resource_manifest
 from .ledger_file import register_data_file_with_writer
 from .manifest import (
@@ -104,7 +105,7 @@ def groom_web_resource_cache() -> WebResourceGroomingReport:
 def discard_web_resources_for_session(session: WebSessionInfo) -> None:
     """Discard resources owned by one session/document lifecycle."""
 
-    get_web_resource_ledger().discard_session(session=session)
+    get_web_resource_ledger().discard_session(session=session, async_unlink=True)
 
 
 def discard_web_resources_for_client(*, plugin_id: str, client_key: str) -> None:
@@ -346,7 +347,7 @@ class WebResourceLedger:
         self._store.pop(resource_key_value, None)
         return True
 
-    def discard_session(self, *, session: WebSessionInfo) -> int:
+    def discard_session(self, *, session: WebSessionInfo, async_unlink: bool = False) -> int:
         """Delete every resource owned by one Web session."""
 
         return self._discard_records(
@@ -355,6 +356,7 @@ class WebResourceLedger:
                 and record.binding.client_key == session.client_key
                 and record.binding.session_id == session.session_id
             ),
+            async_unlink=async_unlink,
         )
 
     def discard_client(self, *, plugin_id: str, client_key: str) -> int:
@@ -441,7 +443,11 @@ class WebResourceLedger:
     def _discard_records(
         self,
         predicate: Callable[[_StoredRecord], bool],
+        *,
+        async_unlink: bool = False,
     ) -> int:
+        if async_unlink:
+            return self._discard_records_async(predicate)
         count = 0
         errors: list[Exception] = []
         for key, record in tuple(self._store.items()):
@@ -456,6 +462,19 @@ class WebResourceLedger:
             for cleanup_error in errors[1:]:
                 errors[0].add_note(f"Additional Web resource cleanup failed: {cleanup_error}")
             raise errors[0]
+        return count
+
+    def _discard_records_async(self, predicate: Callable[[_StoredRecord], bool]) -> int:
+        count = 0
+        paths: list[Path] = []
+        for key, record in tuple(self._store.items()):
+            if not predicate(record) or (not _is_resource_record(record) and not _is_upload_record(record)):
+                continue
+            self._store.pop(key, None)
+            paths.extend(self._record_paths(record))
+            count += 1
+        if paths:
+            enqueue_resource_file_deletions(paths)
         return count
 
     def _delete_record_files(self, record: WebResourceRecord) -> None:

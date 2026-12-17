@@ -53,6 +53,29 @@ Bounds constrain automatic and manual changes. The framework cannot infer page u
 
 Fitting reuses the host display watcher, toolbar/sidebar boundaries and margins. Do not implement a competing resize timer or change page fonts or user scale settings. Restoring an entire framework-hidden window recalculates its geometry; hiding page elements internally is separate. Geometry changes keep the same document: pages must adapt their content, menus and overlays to the real viewport while retaining content, selection, pan and zoom. Moving across displays means moving the Blender window; Web windows remain embedded in their editor and are not automatically tiled. Explicit fixed-geometry maintenance disables automatic display following and fitting; position-only maintenance preserves both.
 
+### Area-filling mode and in-place layout updates
+
+For full-editor canvases, workspaces, or asset browsers that should fill the Blender editor edge-to-edge without closing and reopening on fullscreen or area splitter changes, use `web.window_fill(...)`:
+
+```python
+spec = web.window(
+    web.local_app("web/index.html"),
+    size=web.window_fill(avoid_side_panels=False),  # True stays clear of overlapping T/N sidebars
+)
+plugin.open_window("canvas", spec)
+```
+
+`web.window_fill(...)` opens at the exact editor `WINDOW` region size (no 64px top clearance or border gap), tracks Blender fullscreen toggles, splitter drags, sidebar toggles, and display-scale shifts in place without reloading the page or recopying resources, and opts out of CSS window dragging and title-bar shifts. Do not combine `web.window_fill(...)` with `placement`, `resizable=True`, or `auto_fit=True`.
+
+To resize, move, or switch an already-open window between floating and fill mode without closing or reloading it, call `plugin.set_window_layout(window_key, *, size=..., placement=...)`:
+
+```python
+plugin.set_window_layout("main", size=(960, 640))
+plugin.set_window_layout("main", placement=web.window_placement("top_right", margin=(16, 16)))
+plugin.set_window_layout("main", size=web.window_fill(avoid_side_panels=False))
+plugin.set_window_layout("main", size=web.window_size((720, 480)), placement=web.window_placement("center"))
+```
+
 ### Draggable title bar (three-marker pattern)
 
 The host coalesces active title-bar movement and captured Web movement to the latest position at the owning display's cadence. Drag-threshold detection and final release retain their ordering. Do not add a mouse handler, redraw timer or page-side position loop to compensate for high mouse report rates. Display cadence does not guarantee the same actual drawing rate.

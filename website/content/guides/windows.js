@@ -47,6 +47,20 @@ const SITE_GUIDE_WINDOWS = {
         </p>
       </section>
       <section class="article-section">
+        <h2 id="fill-and-layout">铺满编辑区与原地调整布局</h2>
+        <p>
+          需要画布类全编辑区界面时，使用 web.window_fill() 代替估算尺寸后关闭重开。窗口会按编辑区当前尺寸直接贴齐首帧，并在切换全屏、拖动编辑区分隔线、开关侧栏或切换缩放时原地跟随更新，不重新加载页面也不重新复制已发布媒体。
+        </p>
+        ${code(
+          SITE_I18N.text("声明铺满当前编辑区的窗口"),
+          "python",
+          'spec = web.window(\n    web.local_app("web/index.html"),\n    title="画布工作区",\n    size=web.window_fill(minimum=(640, 400), avoid_side_panels=False),\n)',
+        )}
+        <p>
+          已打开的窗口可通过 plugin.set_window_layout(window_key, size=..., placement=...) 原地修改尺寸、位置，或在浮动窗口与铺满编辑区模式之间直接切换。所有变化都作用在同一页面实例上，保留页面内存状态与已加载资源。
+        </p>
+      </section>
+      <section class="article-section">
         <h2 id="close">打开、关闭与重复打开</h2>
         <p>
           单窗口使用固定键。同键再次 open_window 默认失败，replace_existing=True

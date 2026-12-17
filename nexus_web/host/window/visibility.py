@@ -66,7 +66,7 @@ def _fit_restore(record: WebWindowRecord) -> WebWindowRecord:
     from .titlebar_recovery import GatewayWebHostTitlebarRecoveryPort, recover_record_titlebar_in_current_area
 
     policy = get_web_window_registry().resize_policy(record)
-    if policy is not None and policy.auto_fit and record.auto_display_scale:
+    if policy is not None and (policy.auto_fit or policy.fill_area is True) and record.auto_display_scale:
         from .display_scale import restore_auto_fit_window
 
         return restore_auto_fit_window(record)
@@ -76,19 +76,34 @@ def _fit_restore(record: WebWindowRecord) -> WebWindowRecord:
     size = current_window_region_size_for_area(window_pointer=key.window_pointer, area_pointer=key.area_pointer)
     if size is None:
         return record
-    viewport = WebViewportSize(
-        max(1, min(record.viewport.width, math.floor((size[0] - 16) / record.scale_factor))),
-        max(1, min(record.viewport.height, math.floor((size[1] - 16) / record.scale_factor))),
-    )
-    pixels = expected_web_window_pixel_size(viewport, record.scale_factor)
-    rect = WebWindowRect(
-        max(0, min(record.rect.x, size[0] - pixels.width)),
-        max(0, min(record.rect.y, size[1] - pixels.height)),
-        pixels.width,
-        pixels.height,
-    )
-    if policy is not None and policy.avoid_side_panels is True:
-        rect = recover_record_titlebar_in_current_area(record, rect=rect, resize_policy=policy)
+    if policy is not None and policy.fill_area is True:
+        from .fill_layout import fill_window_geometry
+        from .titlebar_recovery import WebTitlebarContainerRect
+
+        geometry = fill_window_geometry(
+            policy,
+            scale_factor=record.scale_factor,
+            container=WebTitlebarContainerRect(0.0, 0.0, float(size[0]), float(size[1])),
+            area_key=key,
+        )
+        if geometry is None:
+            return record
+        rect, viewport = geometry
+        pixels = expected_web_window_pixel_size(viewport, record.scale_factor)
+    else:
+        viewport = WebViewportSize(
+            max(1, min(record.viewport.width, math.floor((size[0] - 16) / record.scale_factor))),
+            max(1, min(record.viewport.height, math.floor((size[1] - 16) / record.scale_factor))),
+        )
+        pixels = expected_web_window_pixel_size(viewport, record.scale_factor)
+        rect = WebWindowRect(
+            max(0, min(record.rect.x, size[0] - pixels.width)),
+            max(0, min(record.rect.y, size[1] - pixels.height)),
+            pixels.width,
+            pixels.height,
+        )
+        if policy is not None and policy.avoid_side_panels is True:
+            rect = recover_record_titlebar_in_current_area(record, rect=rect, resize_policy=policy)
     if record.rect == rect and record.viewport == viewport:
         return record
     port = GatewayWebHostTitlebarRecoveryPort()

@@ -14,7 +14,9 @@ from ..contracts.window import (
     WebAreaTarget,
     WebBackingPixelSize,
     WebViewportSize,
+    WebWindowPlacement,
     WebWindowRect,
+    WebWindowSize,
     WebWindowSpec,
 )
 from . import local_clients as _local_clients
@@ -111,6 +113,7 @@ _PROVIDER_OPERATIONS = (
             "window_open",
             "window_open_targets",
             "window_exists",
+            "window_set_layout",
             "window_visibility",
         }
     )
@@ -350,60 +353,13 @@ def _dispatch_window(operation: str, payload: object) -> object:
 
         return dispatch_visibility(payload)
     data = _payload_dict(payload)
-    if operation == "window_open":
-        plugin_id = _required_text(data, "plugin_id")
-        client_key = _required_text(data, "client_key")
-        window_key = _required_text(data, "window_key")
-        _require_window_owner_if_present(
-            plugin_id=plugin_id,
-            client_key=client_key,
-            window_key=window_key,
-        )
-        area_key = data.get("area_key")
-        container_rect = data.get("container_rect")
-        return windowing._open_window_local(
-            windowing.WebWindowOpenOptions(
-                logical_window_key=None,
-                plugin_id=plugin_id,
-                client_key=client_key,
-                window_key=window_key,
-                spec=_required_type(data, "spec", WebWindowSpec),
-                edge_resize=_edge_resize_intent(data),
-                default_root=_optional_root(data.get("default_root")),
-                area_key=cast("WebHostAreaKey | tuple[int, int] | None", area_key),
-                container_rect=cast("WebHostPlacementRect | tuple[float, float, float, float] | None", container_rect),
-                replace_existing=_required_bool(data, "replace_existing"),
-                display_scale_multiplier=_required_float(data, "display_scale_multiplier")
-                if "display_scale_multiplier" in data
-                else 1.0,
-            )
-        )
-    if operation == "window_open_targets":
-        return windowing._open_window_targets_local(
-            windowing.WebWindowOpenOptions(
-                plugin_id=_required_text(data, "plugin_id"),
-                client_key=_required_text(data, "client_key"),
-                logical_window_key=None,
-                window_key=_required_text(data, "window_key"),
-                spec=_required_type(data, "spec", WebWindowSpec),
-                edge_resize=_edge_resize_intent(data),
-                default_root=_optional_root(data.get("default_root")),
-                replace_existing=_required_bool(data, "replace_existing"),
-                display_scale_multiplier=_required_float(data, "display_scale_multiplier")
-                if "display_scale_multiplier" in data
-                else 1.0,
-            ),
-            target=_required_type(data, "target", WebAreaTarget),
-        )
+    if operation in {"window_open", "window_open_targets"}:
+        return _dispatch_window_open(operation, data)
     if operation == "window_close":
         plugin_id = _required_text(data, "plugin_id")
         client_key = _required_text(data, "client_key")
         window_key = _required_text(data, "window_key")
-        _require_window_owner_if_present(
-            plugin_id=plugin_id,
-            client_key=client_key,
-            window_key=window_key,
-        )
+        _require_window_owner_if_present(plugin_id=plugin_id, client_key=client_key, window_key=window_key)
         return windowing._close_window_local(
             plugin_id=plugin_id,
             window_key=window_key,
@@ -416,7 +372,78 @@ def _dispatch_window(operation: str, payload: object) -> object:
             logical_window_key=_required_text(data, "logical_window_key"),
             reason=_required_text(data, "reason"),
         )
+    if operation == "window_set_layout":
+        return _dispatch_window_set_layout(data)
     return _dispatch_window_query(operation, data)
+
+
+def _dispatch_window_open(operation: str, data: dict[str, object]) -> object:
+    from .. import windowing
+
+    plugin_id = _required_text(data, "plugin_id")
+    client_key = _required_text(data, "client_key")
+    window_key = _required_text(data, "window_key")
+    scale_multiplier = _required_float(data, "display_scale_multiplier") if "display_scale_multiplier" in data else 1.0
+    if operation == "window_open":
+        _require_window_owner_if_present(plugin_id=plugin_id, client_key=client_key, window_key=window_key)
+        return windowing._open_window_local(
+            windowing.WebWindowOpenOptions(
+                logical_window_key=None,
+                plugin_id=plugin_id,
+                client_key=client_key,
+                window_key=window_key,
+                spec=_required_type(data, "spec", WebWindowSpec),
+                edge_resize=_edge_resize_intent(data),
+                default_root=_optional_root(data.get("default_root")),
+                area_key=cast("WebHostAreaKey | tuple[int, int] | None", data.get("area_key")),
+                container_rect=cast(
+                    "WebHostPlacementRect | tuple[float, float, float, float] | None", data.get("container_rect")
+                ),
+                replace_existing=_required_bool(data, "replace_existing"),
+                display_scale_multiplier=scale_multiplier,
+            )
+        )
+    return windowing._open_window_targets_local(
+        windowing.WebWindowOpenOptions(
+            plugin_id=plugin_id,
+            client_key=client_key,
+            logical_window_key=None,
+            window_key=window_key,
+            spec=_required_type(data, "spec", WebWindowSpec),
+            edge_resize=_edge_resize_intent(data),
+            default_root=_optional_root(data.get("default_root")),
+            replace_existing=_required_bool(data, "replace_existing"),
+            display_scale_multiplier=scale_multiplier,
+        ),
+        target=_required_type(data, "target", WebAreaTarget),
+    )
+
+
+def _dispatch_window_set_layout(data: dict[str, object]) -> object:
+    from ..host.window.layout_update import update_web_window_layout
+
+    raw_size = data.get("size")
+    size: WebWindowSize | tuple[int, int] | None
+    if raw_size is None:
+        size = None
+    elif isinstance(raw_size, WebWindowSize):
+        size = raw_size
+    elif isinstance(raw_size, tuple) and len(cast(tuple[object, ...], raw_size)) == 2:
+        size = cast(tuple[int, int], raw_size)
+    else:
+        raise WebSessionError(WebSessionErrorCode.INVALID_SIZE, "Nexus Web window layout size is invalid.")
+    raw_placement = data.get("placement")
+    placement = None if raw_placement is None else _required_type(data, "placement", WebWindowPlacement)
+    raw_edge = data.get("edge_resize")
+    edge_resize = None if raw_edge is None else _required_bool(data, "edge_resize")
+    return update_web_window_layout(
+        plugin_id=_required_text(data, "plugin_id"),
+        client_key=_required_text(data, "client_key"),
+        window_key=_required_text(data, "window_key"),
+        size=size,
+        placement=placement,
+        edge_resize=edge_resize,
+    )
 
 
 def _require_window_owner_if_present(*, plugin_id: str, client_key: str, window_key: str) -> None:

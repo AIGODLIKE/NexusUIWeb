@@ -25,6 +25,7 @@ from ._public_conversion import (
     web_window_open_failure,
     web_window_open_result,
 )
+from ._window_layout_facade import set_window_layout as _set_window_layout
 from ._window_target_conversion import (
     web_window_target_close_failure,
     web_window_target_close_result,
@@ -35,7 +36,7 @@ from .client_context import WebClientContext, create_client_context, normalize_t
 from .contracts.browser import WebBrowserOperationKind
 from .contracts.drag import WebDragPreview, WebDragState, WebDragValidator
 from .contracts.errors import RECOVERABLE_EXCEPTIONS, ignore_exception
-from .contracts.window import WebAreaTarget, WebWindowSpec
+from .contracts.window import WebAreaTarget, WebWindowPlacement, WebWindowSize, WebWindowSpec
 from .public import (
     WebBridge,
     WebBridgeActionHandler,
@@ -283,16 +284,9 @@ class WebPlugin:
             normalized_window_key = _app_inputs.normalize_window_key(window_key)
             self._require_active(operation=f"open Web window '{normalized_window_key}'")
             if target is None:
-                return self._open_single_window(
-                    normalized_window_key,
-                    spec,
-                    replace_existing=replace_existing,
-                )
+                return self._open_single_window(normalized_window_key, spec, replace_existing=replace_existing)
             return self._open_target_windows(
-                normalized_window_key,
-                spec,
-                target=target,
-                replace_existing=replace_existing,
+                normalized_window_key, spec, target=target, replace_existing=replace_existing
             )
         except RuntimeError as exc:
             if target is not None:
@@ -341,7 +335,6 @@ class WebPlugin:
 
     def close_window(self, window_key: str, *, reason: str = "window_close") -> WebWindowCloseResult:
         """Close one Web window owned by this plugin client."""
-
         normalized_window_key = _app_inputs.failure_window_key(window_key)
         try:
             normalized_window_key = _app_inputs.normalize_window_key(window_key)
@@ -357,14 +350,10 @@ class WebPlugin:
             )
         except RuntimeError as exc:
             return web_window_close_failure(normalized_window_key, exc)
-        return web_window_close_result(
-            result=cast("WebHostLifecycleResult", result),
-            window_key=normalized_window_key,
-        )
+        return web_window_close_result(result=cast("WebHostLifecycleResult", result), window_key=normalized_window_key)
 
     def close_windows(self, logical_window_key: str, *, reason: str = "window_close") -> WebWindowCloseResult:
         """Close every Web window instance in one logical-window group."""
-
         normalized_logical_key = _app_inputs.failure_window_key(logical_window_key)
         try:
             normalized_logical_key = _app_inputs.normalize_window_key(logical_window_key)
@@ -381,6 +370,16 @@ class WebPlugin:
         except RuntimeError as exc:
             return web_window_target_close_failure(normalized_logical_key, exc)
         return web_window_target_close_result(cast("WebWindowTargetCloseResult", result))
+
+    def set_window_layout(
+        self,
+        window_key: str,
+        *,
+        size: WebWindowSize | tuple[int, int] | None = None,
+        placement: WebWindowPlacement | None = None,
+    ) -> WebWindowState:
+        """Update an open Web window's size, fill mode, or placement in place."""
+        return _set_window_layout(self, window_key, size=size, placement=placement)
 
     def browser(self, window_key: str) -> WebBrowser:
         """Return browser controls for one plugin-owned Web window."""

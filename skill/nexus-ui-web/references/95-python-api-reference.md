@@ -1,5 +1,5 @@
 # 95 API Quick Reference
-<!-- source-sha256: f4f83e59ac6710b1f2ced38f3e9afe3b051881346607a349209b94e71ad8de61 -->
+<!-- source-sha256: fc06e9e8136471a36688d6fb103cf6650ba674191debd7a1aedcecd21f30eff2 -->
 
 ## When to use
 
@@ -26,6 +26,7 @@ web.local_app(path, *, root=None, auto_reload=False)   # Local page (trusted; br
 web.dev_server(url)                                     # Loopback development-server page (bridge not injected)
 web.remote_page(url)                                    # Open a non-loopback HTTPS website (no Blender bridge)
 web.window_size(initial, *, minimum=None, maximum=None, resizable=False, auto_fit=False)
+web.window_fill(*, minimum=None, maximum=None, avoid_side_panels=False)
 web.window_placement(placement, *, margin=0, offset=(0, 0), padding=8, overflow="shift", stick=False)
    # placement: top_left/top/top_right/left/center/right/bottom_left/bottom/bottom_right
 web.window_position(x, y, *, padding=8, overflow="shift", stick=False)
@@ -43,6 +44,7 @@ web.window(app, *, size, title=None, placement=None, browser_state=None,
 
 ```text
 open_window(window_key, spec, *, target=None, replace_existing=False) -> WebWindowOpenResult
+set_window_layout(window_key, *, size=None, placement=None) -> WebWindowState
 close_window(window_key) / close_windows(logical_window_key) -> WebWindowCloseResult
 browser(window_key) -> WebBrowser      # state()/navigate(url)/back()/forward()/reload()/stop() -> WebWindowState
 bridge() -> WebBridge
@@ -241,6 +243,7 @@ class WebPlugin:
   open_window(self, window_key: 'str', spec: 'WebWindowSpec', *, target: 'WebAreaTarget | None' = None, replace_existing: 'bool' = False) -> 'WebWindowOpenResult'
   @property plugin_id(self) -> 'str'
   @property root(self) -> 'Path | None'
+  set_window_layout(self, window_key: 'str', *, size: 'WebWindowSize | tuple[int, int] | None' = None, placement: 'WebWindowPlacement | None' = None) -> 'WebWindowState'
   show_window(self, window_key: 'str') -> 'bool'
 
 WebResourceFileKind = typing.Literal['binary', 'text']
@@ -406,6 +409,8 @@ def resource_io(*, imports: 'WebResourceImportsSpec | None' = None, exports: 'We
 
 def window(app: 'WebWindowApp', *, size: 'WebWindowSize', title: 'str | None' = None, placement: 'WebWindowPlacement | None' = None, browser_state: 'WebBrowserStateSpec | None' = None, transparent: 'bool | None' = None, external_files: 'WebExternalFilesSpec | None' = None, resource_io: 'WebResourceIOSpec | None' = None, debug_label: 'str | None' = None) -> 'WebWindowSpec'
 
+def window_fill(*, minimum: 'tuple[int, int] | None' = None, maximum: 'tuple[int, int] | None' = None, avoid_side_panels: 'bool' = False) -> 'WebWindowSize'
+
 def window_placement(placement: 'str', *, margin: 'int | float | tuple[int | float, int | float]' = 0, offset: 'tuple[int | float, int | float]' = (0, 0), padding: 'int | float' = 8, overflow: 'WebWindowOverflowMode' = 'shift', stick: 'bool' = False) -> 'WebWindowPlacement'
 
 def window_position(x: 'int | float', y: 'int | float', *, padding: 'int | float' = 8, overflow: 'WebWindowOverflowMode' = 'shift', stick: 'bool' = False) -> 'WebWindowPlacement'
@@ -530,13 +535,14 @@ WebWindowPlacementMode = typing.Literal['placement', 'position']
 WebWindowPlacementName = typing.Literal['top_left', 'top', 'top_right', 'left', 'center', 'right', 'bottom_left', 'bottom', 'bottom_right']
 
 class WebWindowSize (dataclass frozen slots):
-  __init__(initial: 'tuple[int, int]', minimum: 'tuple[int, int] | None' = None, maximum: 'tuple[int, int] | None' = None, resizable: 'bool' = False, auto_fit: 'bool' = False, avoid_side_panels: 'bool | None' = None) -> None
+  __init__(initial: 'tuple[int, int]', minimum: 'tuple[int, int] | None' = None, maximum: 'tuple[int, int] | None' = None, resizable: 'bool' = False, auto_fit: 'bool' = False, avoid_side_panels: 'bool | None' = None, fill_area: 'bool | None' = None) -> None
   initial: tuple[int, int]
   minimum: tuple[int, int] | None = None
   maximum: tuple[int, int] | None = None
   resizable: bool = False
   auto_fit: bool = False
   avoid_side_panels: bool | None = None
+  fill_area: bool | None = None
 
 class WebWindowSpec (dataclass frozen slots):
   __init__(app: 'WebWindowApp', size: 'WebWindowSize', title: 'str | None' = None, placement: 'WebWindowPlacement | None' = None, browser_state: 'WebBrowserStateSpec | None' = None, transparent: 'bool | None' = None, external_files: 'WebExternalFilesSpec | None' = None, resource_io: 'WebResourceIOSpec | None' = None, debug_label: 'str | None' = None) -> None

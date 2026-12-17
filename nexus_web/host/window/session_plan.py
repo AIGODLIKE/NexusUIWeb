@@ -422,21 +422,36 @@ __all__ = ["WebWindowSessionPlan", "plan_web_window_session"]
 
 def fit_web_window_plan(plan: WebWindowSessionPlan, container: WebHostPlacementRect | None) -> WebWindowSessionPlan:
     policy = plan.resize_policy
-    if policy is None or not policy.auto_fit:
+    if policy is None or (not policy.auto_fit and policy.fill_area is not True):
         return plan
     record = plan.record
-    geometry = fit_window_geometry(
-        record,
-        policy,
-        WebViewportSize(*policy.initial),
-        scale_factor=record.scale_factor,
-        container=None if container is None else resize_container_for_area(record.area_key, container, policy),
-    )
-    if geometry is None:
-        raise WebSessionError(
-            WebSessionErrorCode.INVALID_WEB_WINDOW_PLAN,
-            "An auto-fit window requires an available target editor region.",
+    if policy.fill_area is True:
+        from .fill_layout import fill_window_geometry
+
+        geometry = fill_window_geometry(
+            policy,
+            scale_factor=record.scale_factor,
+            container=container,
+            area_key=record.area_key,
         )
+        if geometry is None:
+            raise WebSessionError(
+                WebSessionErrorCode.INVALID_WEB_WINDOW_PLAN,
+                "A window_fill() window requires an available target editor region.",
+            )
+    else:
+        geometry = fit_window_geometry(
+            record,
+            policy,
+            WebViewportSize(*policy.initial),
+            scale_factor=record.scale_factor,
+            container=None if container is None else resize_container_for_area(record.area_key, container, policy),
+        )
+        if geometry is None:
+            raise WebSessionError(
+                WebSessionErrorCode.INVALID_WEB_WINDOW_PLAN,
+                "An auto-fit window requires an available target editor region.",
+            )
     rect, viewport = geometry
     pixels = expected_web_window_pixel_size(viewport, record.scale_factor)
     return replace(

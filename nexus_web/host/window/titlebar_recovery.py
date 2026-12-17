@@ -621,6 +621,8 @@ __all__ = [
 
 def _uses_titlebar_recovery(registry: WebWindowRegistry, record: WebWindowRecord) -> bool:
     policy = registry.resize_policy(record)
+    if policy is not None and policy.fill_area is True:
+        return False
     return _record_allows_recovery(record) and not (
         policy is not None and policy.auto_fit and record.auto_display_scale
     )

@@ -80,6 +80,10 @@ const SITE_API_WINDOWS = {
           )}。
         </p>
         <p>avoid_side_panels 按窗口设置。True 避开与编辑区重叠的 T 工具栏和 N 面板，False 使用完整的编辑器窗口区域。省略或传 None 时，固定窗口沿用原来的位置规则，可拖边或自动适配的窗口沿用原来的避让规则。此选项只改变可用范围，窗口大小和边距仍由原声明决定。</p>
+        ${definition("window_fill")}
+        <p>
+          window_fill 声明铺满目标编辑区的尺寸策略，默认 avoid_side_panels=False 且紧贴编辑区显示，不与 placement、resizable=True 或 auto_fit=True 混用。全屏切换、调整区域大小、开关侧栏和缩放变化都会在原地更新窗口视口，不关闭或重载页面。
+        </p>
         ${types(["WebWindowSize"])}
       </section>
       <section class="article-section">
@@ -309,6 +313,16 @@ const SITE_API_WINDOWS = {
             "entry-points",
             SITE_I18N.text("选择界面打开入口"),
           )}。
+        </p>
+      </section>
+      <section class="article-section">
+        <h2 id="layout">set_window_layout：原地调整窗口布局</h2>
+        <p>
+          <code>plugin.set_window_layout(window_key, *, size=None, placement=None)</code>
+          在不关闭、不重载页面的前提下更新已打开窗口的布局，返回更新后的 WebWindowState。size 和 placement 至少传入一项。
+        </p>
+        <p>
+          size 可传 (宽, 高) 元组、web.window_size(...) 或 web.window_fill(...)；用于原地改大小、换位置，或在浮动窗口与铺满编辑区之间无缝互切。处于铺满模式时，须传入 web.window_size(...) 才能切回浮动窗口，不能单独应用元组尺寸或 placement。
         </p>
       </section>
       <section class="article-section">

@@ -32,6 +32,7 @@ export const exampleNotes = [
   ["现有面板的绘制方法", "在现有 Blender 面板内先绘制运行组件提示，再增加调用本插件开关窗口操作的按钮。", "Draw the runtime notice in the existing Blender panel, then add the button that invokes the add-on's window toggle operation."],
   ["声明右上角窗口", "选择本地网页、窗口标题和透明背景；初始尺寸 640 × 420，最小 360 × 260，并在右上角留出边距。", "Choose a local page, window title and transparent background. Start at 640 × 420, with a 360 × 260 minimum and an inset from the top-right corner."],
   ["替换窗口声明中的 size", "将初始尺寸设为 960 × 640、最小尺寸设为 640 × 400；同时启用自动适配和手动调整大小。", "Use an initial size of 960 × 640 and a minimum of 640 × 400. Enable automatic fitting and manual resizing."],
+  ["声明铺满当前编辑区的窗口", "使用铺满编辑区策略打开本地网页，设置最小尺寸 640 × 400，且默认不避开侧栏，由框架跟随编辑区和全屏变化原地调整视口。", "Open a local page with the fill-area size policy, a 640 × 400 minimum, and avoid_side_panels=False so the host tracks editor and fullscreen resizes in place."],
   ["在多个编辑器区域打开窗口", "以同一窗口键和声明打开窗口。选择同类型区域为目标，并复用目标内已有的窗口。", "Open the declared window with a stable key. Target areas of the same type and reuse an existing window in the target."],
   ["放入本地页面的工具外壳", "标记圆角外壳和可拖动标题栏。标题栏里的关闭按钮要排除拖动；把其余控件放在内容区，最后加载处理按钮的脚本。", "Mark the rounded shell and draggable header. Exclude its close button from dragging, put other controls in the content region and load the button handler after the markup."],
   ["检查变换与撤销结果", "检查预览错误数、写入错误数和撤销错误编号。均无错时再检查是否增加撤销记录，并据此提示使用者核对场景。", "Inspect the preview and write error counts and the undo error code. If all are clear, check whether an undo entry was added before reporting the scene result."],

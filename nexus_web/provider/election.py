@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from typing import cast
 
-from ..contracts.provider import PROVIDER_CAPABILITY_ABI, WINDOW_SIDE_PANELS_CAPABILITY
+from ..contracts.provider import (
+    PROVIDER_CAPABILITY_ABI,
+    WINDOW_FILL_AREA_CAPABILITY,
+    WINDOW_LAYOUT_UPDATE_CAPABILITY,
+    WINDOW_SIDE_PANELS_CAPABILITY,
+)
 from ..identity.build_validation import (
     LEGACY_GENERATION,
     LEGACY_RELEASE,
@@ -32,7 +37,12 @@ _BASE_CAPABILITIES = (
     "webui_bridge",
 )
 _REQUIRED_CAPABILITIES = frozenset(_BASE_CAPABILITIES)
-_CAPABILITY_SET = (*_BASE_CAPABILITIES, WINDOW_SIDE_PANELS_CAPABILITY)
+_CAPABILITY_SET = (
+    *_BASE_CAPABILITIES,
+    WINDOW_SIDE_PANELS_CAPABILITY,
+    WINDOW_FILL_AREA_CAPABILITY,
+    WINDOW_LAYOUT_UPDATE_CAPABILITY,
+)
 
 
 def _is_compatible_candidate(candidate: dict[str, object]) -> bool:

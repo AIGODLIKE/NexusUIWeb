@@ -57,6 +57,23 @@ def window_size(
     )
 
 
+def window_fill(
+    *,
+    minimum: tuple[int, int] | None = None,
+    maximum: tuple[int, int] | None = None,
+    avoid_side_panels: bool = False,
+) -> WebWindowSize:
+    """Declare a host-managed Area-filling size policy for a Nexus Web window."""
+
+    return _public_declaration(
+        lambda: _api.window_fill(
+            minimum=minimum,
+            maximum=maximum,
+            avoid_side_panels=avoid_side_panels,
+        )
+    )
+
+
 def window_placement(
     placement: str,
     *,
@@ -286,6 +303,7 @@ __all__ = [
     "resource_imports",
     "resource_io",
     "window",
+    "window_fill",
     "window_placement",
     "window_position",
     "window_size",

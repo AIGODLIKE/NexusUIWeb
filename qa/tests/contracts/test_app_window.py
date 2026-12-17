@@ -821,3 +821,67 @@ def test_plugin_reports_unsupported_side_panel_option_before_open(
     result = plugin.open_window("main", spec, target=web.area_target() if targeted else None)
     assert not result.ok and result.error is WebErrorKind.INVALID_INPUT
     assert "avoid_side_panels" in result.message
+
+
+def test_window_fill_declaration_and_conflict_validation() -> None:
+    size = web.window_fill(minimum=(320, 240), maximum=(2048, 1536), avoid_side_panels=True)
+    assert size.fill_area is True
+    assert size.avoid_side_panels is True
+    assert size.resizable is False
+    assert size.auto_fit is False
+    assert size.minimum == (320, 240)
+    assert size.maximum == (2048, 1536)
+    default_fill = web.window_fill()
+    assert default_fill.fill_area is True
+    assert default_fill.avoid_side_panels is False
+
+    with pytest.raises(WebOperationError, match="placement"):
+        web.window(
+            web.local_app("index.html"),
+            size=web.window_fill(),
+            placement=web.window_placement("center"),
+        )
+    with pytest.raises(WebOperationError, match="avoid_side_panels must be a boolean"):
+        web.window_fill(avoid_side_panels=cast(bool, "yes"))
+
+
+def test_plugin_rejects_window_fill_and_set_window_layout_on_legacy_provider(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    from nexus_web import provider as web_provider
+
+    _use_web_app_state(monkeypatch, request)
+    plugin = bind("plugin.legacy.fill", root=tmp_path)
+    provider = web_provider.require_current_provider()
+    monkeypatch.setattr(type(provider), "capability_set", ("window_host", "window_side_panels"))
+
+    def unexpected_call(*_args: object) -> None:
+        pytest.fail("unsupported operation sent")
+
+    monkeypatch.setattr(type(provider), "call", unexpected_call)
+    fill_result = plugin.open_window("main", web.window(web.local_app("index.html"), size=web.window_fill()))
+    assert not fill_result.ok and fill_result.error is WebErrorKind.INVALID_INPUT
+    assert "window_fill" in fill_result.message
+
+    with pytest.raises(WebOperationError) as exc_info:
+        plugin.set_window_layout("main", size=(640, 480))
+    assert exc_info.value.kind is WebErrorKind.RUNTIME_INCOMPATIBLE
+
+
+def test_set_window_layout_validates_arguments_before_provider_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    _use_web_app_state(monkeypatch, request)
+    plugin = bind("plugin.layout.validation", root=tmp_path)
+
+    with pytest.raises(WebOperationError) as empty_exc:
+        plugin.set_window_layout("main")
+    assert empty_exc.value.kind is WebErrorKind.INVALID_INPUT
+
+    with pytest.raises(WebOperationError) as conflict_exc:
+        plugin.set_window_layout("main", size=web.window_fill(), placement=web.window_placement("center"))
+    assert conflict_exc.value.kind is WebErrorKind.INVALID_INPUT
+
+    with pytest.raises(WebOperationError) as bad_type_exc:
+        plugin.set_window_layout("main", size=cast(tuple[int, int], "640x480"))
+    assert bad_type_exc.value.kind is WebErrorKind.INVALID_INPUT

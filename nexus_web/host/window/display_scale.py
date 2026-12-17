@@ -137,6 +137,17 @@ def set_web_window_scale_multiplier(
     ensure_web_host_display_scale_watcher(state=active_state)
 
 
+def display_scale_multiplier_for_session(
+    session_id: str,
+    *,
+    state: WebHostDisplayScaleState | None = None,
+) -> float:
+    """Return the active display-scale multiplier for ``session_id``."""
+
+    active_state = _process_display_scale_state if state is None else state
+    return active_state.multipliers.get(session_id, 1.0)
+
+
 def multiplied_display_scale(display_scale: float, multiplier: float) -> float:
     """Use the same scale composition for the first frame and later updates."""
 
@@ -217,7 +228,7 @@ def _changed_display_target(
     multiplier: float,
 ) -> tuple[float, WebWindowRect, WebViewportSize] | None:
     policy = registry.resize_policy(record)
-    if record.hidden and policy is not None and policy.auto_fit:
+    if record.hidden and policy is not None and (policy.auto_fit or policy.fill_area is True):
         return None
     target = scale_for_window(None if record.area_key is None else record.area_key.window_pointer)
     if target is None or not math.isfinite(target) or target <= 0.0:
@@ -242,6 +253,12 @@ def _target_geometry(
     registry: WebWindowRegistry, record: WebWindowRecord, scale: float
 ) -> tuple[WebWindowRect, WebViewportSize] | None:
     policy = registry.resize_policy(record)
+    if policy is not None and policy.fill_area is True:
+        from .fill_layout import fill_window_geometry
+        from .titlebar_recovery import _current_container_rect
+
+        container = None if record.area_key is None else _current_container_rect(record.area_key)
+        return fill_window_geometry(policy, scale_factor=scale, container=container, area_key=record.area_key)
     if policy is not None and policy.auto_fit:
         from .placement import fit_window_geometry
         from .titlebar_recovery import record_recovery_container
@@ -481,6 +498,7 @@ __all__ = [
     "GatewayWebHostDisplayScaleGeometryPort",
     "WebHostDisplayScaleGeometryPort",
     "WebHostDisplayScaleState",
+    "display_scale_multiplier_for_session",
     "ensure_web_host_display_scale_watcher",
     "sync_auto_display_scale_windows",
     "uninstall_web_host_display_scale_watcher",

@@ -299,6 +299,9 @@ class VisibleSurfaceTransactions:
             self.visible_state.remove(session_id)
 
     def request_runtime_release(self, *, immediate: bool) -> NativeTeardownStatus:
+        from ...webui.resource.async_cleanup import flush_async_resource_cleanup
+
+        flush_async_resource_cleanup(timeout_seconds=0.5)
         return self._lifecycle.request_runtime_release(immediate=immediate)
 
     def prepare_visible_draw_ids(self, session_ids: tuple[str, ...] | None) -> tuple[str, ...]:

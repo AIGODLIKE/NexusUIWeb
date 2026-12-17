@@ -8,6 +8,8 @@ PROVIDER_REGISTRY_SCHEMA = 2
 PROVIDER_CAPABILITY_ABI = 5
 PROVIDER_ENDPOINT_ABI = 2
 WINDOW_SIDE_PANELS_CAPABILITY = "window_side_panels"
+WINDOW_FILL_AREA_CAPABILITY = "window_fill_area"
+WINDOW_LAYOUT_UPDATE_CAPABILITY = "window_layout_update"
 
 PROVIDER_HAS_NATIVE_RESPONSIBILITIES_OPERATION = "host_has_native_responsibilities"
 PROVIDER_TRANSITION_WAKE_NAMESPACE = "nexus_web.provider"
@@ -23,6 +25,8 @@ def require_provider_int_field(data: dict[str, object], field: str) -> int:
 
 
 __all__ = [
+    "WINDOW_FILL_AREA_CAPABILITY",
+    "WINDOW_LAYOUT_UPDATE_CAPABILITY",
     "WINDOW_SIDE_PANELS_CAPABILITY",
     "PROVIDER_CAPABILITY_ABI",
     "PROVIDER_ENDPOINT_ABI",

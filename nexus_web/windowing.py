@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Literal, cast
 
 from .area_targets import WebResolvedArea, resolve_area_targets, validate_area_target
 from .contracts.errors import WebSessionError, WebSessionErrorCode
-from .contracts.provider import WINDOW_SIDE_PANELS_CAPABILITY
+from .contracts.provider import WINDOW_FILL_AREA_CAPABILITY, WINDOW_SIDE_PANELS_CAPABILITY
 from .contracts.window import WebAreaTarget, WebWindowSpec
 from .public import WebAreaSummary, WebWindowInstanceAction
 
@@ -131,6 +131,10 @@ def call_window_provider(
     if spec.size.avoid_side_panels is not None and WINDOW_SIDE_PANELS_CAPABILITY not in provider.capability_set:
         raise WebSessionError(
             WebSessionErrorCode.INVALID_SIZE, "The active Nexus Web provider does not support avoid_side_panels."
+        )
+    if spec.size.fill_area is True and WINDOW_FILL_AREA_CAPABILITY not in provider.capability_set:
+        raise WebSessionError(
+            WebSessionErrorCode.INVALID_SIZE, "The active Nexus Web provider does not support window_fill()."
         )
     return provider.call(operation, {**context, "spec": spec, "edge_resize": spec.size.resizable})
 
@@ -269,7 +273,14 @@ def _plan_window_open(options: WebWindowOpenOptions) -> WebPlannedWindowOpen:
         area_key=resolved_area_key,
     )
     size = options.spec.size
-    if options.edge_resize or size.auto_fit or size.avoid_side_panels is not None:
+    if (
+        options.edge_resize
+        or size.auto_fit
+        or size.fill_area is True
+        or size.avoid_side_panels is not None
+        or size.minimum is not None
+        or size.maximum is not None
+    ):
         plan = replace(plan, resize_policy=replace(size, resizable=options.edge_resize))
     if options.display_scale_multiplier != 1.0:
         from .host.window.session_plan import with_web_window_scale_multiplier
@@ -486,45 +497,25 @@ def _preflight_slot_capacity(*, needed_slots: int) -> None:
 
 
 def _raise_slot_limit(*, needed_slots: int, available_slots: int) -> None:
-    raise WebSessionError(
-        WebSessionErrorCode.SLOT_LIMIT_REACHED,
-        f"WebWindow target needs {needed_slots} new slot(s), but only {available_slots} slot(s) are available.",
-    )
+    msg = f"WebWindow target needs {needed_slots} new slot(s), but only {available_slots} slot(s) are available."
+    raise WebSessionError(WebSessionErrorCode.SLOT_LIMIT_REACHED, msg)
 
 
 def _target_instance_opened(item: WebResolvedArea, *, session: WebSessionInfo) -> WebWindowTargetInstanceResult:
     return WebWindowTargetInstanceResult(
-        ok=True,
-        logical_window_key=item.logical_window_key,
-        window_key=item.window_key,
-        target_index=item.target_index,
-        target=item.target,
-        action="opened",
-        session=session,
+        True, item.logical_window_key, item.window_key, item.target_index, item.target, "opened", session=session
     )
 
 
 def _target_instance_reused(item: WebResolvedArea, *, session: WebSessionInfo) -> WebWindowTargetInstanceResult:
     return WebWindowTargetInstanceResult(
-        ok=True,
-        logical_window_key=item.logical_window_key,
-        window_key=item.window_key,
-        target_index=item.target_index,
-        target=item.target,
-        action="reused",
-        session=session,
+        True, item.logical_window_key, item.window_key, item.target_index, item.target, "reused", session=session
     )
 
 
 def _target_instance_failed(item: WebResolvedArea, *, error: BaseException) -> WebWindowTargetInstanceResult:
     return WebWindowTargetInstanceResult(
-        ok=False,
-        logical_window_key=item.logical_window_key,
-        window_key=item.window_key,
-        target_index=item.target_index,
-        target=item.target,
-        action=None,
-        error=error,
+        False, item.logical_window_key, item.window_key, item.target_index, item.target, None, error=error
     )
 
 

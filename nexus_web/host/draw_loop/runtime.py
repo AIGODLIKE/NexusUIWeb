@@ -113,6 +113,10 @@ def draw_web_host_area(
         tick = WebHostDrawLoopTick(active_session_ids=(), draw_result_count=0, pumped_messages=0)
         _remember_tick(active_state, tick)
         return tick
+    if area_key is not None:
+        from ..window.fill_layout import observe_fill_windows_in_draw
+
+        observe_fill_windows_in_draw(area_key=area_key, records=active_records, registry=active_registry)
 
     display_refresh_hz = web_host_display_refresh_hz(active_backend, area_key=area_key)
     pump_result = pump_web_host_events(
@@ -126,16 +130,10 @@ def draw_web_host_area(
     if area_key is not None:
         from ..input.events.pointer_adapter import flush_pending_web_pointer_move_for_draw
 
-        flush_pending_web_pointer_move_for_draw(
-            area_key=area_key,
-            display_refresh_hz=display_refresh_hz,
-        )
+        flush_pending_web_pointer_move_for_draw(area_key=area_key, display_refresh_hz=display_refresh_hz)
     try:
         draw_results = _draw_visible_sessions_with_blend(
-            active_runtime,
-            session_ids=active_session_ids,
-            display_refresh_hz=display_refresh_hz,
-            backend=backend,
+            active_runtime, session_ids=active_session_ids, display_refresh_hz=display_refresh_hz, backend=backend
         )
     except RuntimeError as exc:
         failed_draw = True

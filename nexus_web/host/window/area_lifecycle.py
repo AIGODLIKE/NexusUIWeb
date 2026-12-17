@@ -348,6 +348,11 @@ def _retarget_record(
     updated = registry.update_area_key(plugin_id=record.plugin_id, window_key=record.window_key, area_key=area_key)
     pointer_runtime = dependencies.pointer_runtime or GatewayWebHostPointerPort()
     sync_helper_surface_geometry(pointer_runtime, updated, owner_label="WebHostAreaLifecycle")
+    policy = registry.resize_policy(updated)
+    if policy is not None and policy.fill_area is True:
+        from .fill_layout import schedule_fill_layout_sync
+
+        schedule_fill_layout_sync(updated)
     return updated
 
 

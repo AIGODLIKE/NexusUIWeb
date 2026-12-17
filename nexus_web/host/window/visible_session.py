@@ -175,7 +175,7 @@ def _apply_open_placement(
     container_rect: WebHostPlacementRect | None,
     policy: WebWindowSize | None,
 ) -> tuple[WebWindowRecord, WebSessionRequest, WebWindowPlacementResult | None]:
-    if container_rect is None:
+    if container_rect is None or (policy is not None and policy.fill_area is True):
         return (record, request, None)
     placement = None
     rect = record.rect

@@ -32,6 +32,7 @@ from ..input.cleanup import (
 from ..window.auto_reload import uninstall_web_host_auto_reload_watcher
 from ..window.display_refresh import uninstall_web_host_display_refresh_watcher
 from ..window.display_scale import uninstall_web_host_display_scale_watcher
+from ..window.fill_layout import uninstall_web_host_fill_layout_watcher
 from ..window.registry import (
     WebHostAreaKey,
     WebWindowRecord,
@@ -133,11 +134,7 @@ def close_web_window(
             runtime=GatewayWebHostLoopPort() if runtime is None else runtime,
             input_dependencies=input_dependencies,
         )
-        _unregister_loop_if_idle(
-            active_registry,
-            backend=loop_backend,
-            draw_loop_state=draw_loop_state,
-        )
+        _unregister_loop_if_idle(active_registry, backend=loop_backend, draw_loop_state=draw_loop_state)
         _reconcile_event_operator_records(active_registry)
     _remember_result(result)
     return result
@@ -185,11 +182,7 @@ def sync_web_host_lifecycle(
     )
     result = _merge_results(result, detached)
     if unregister_loop:
-        _unregister_loop_if_idle(
-            active_registry,
-            backend=active_backend,
-            draw_loop_state=draw_loop_state,
-        )
+        _unregister_loop_if_idle(active_registry, backend=active_backend, draw_loop_state=draw_loop_state)
     _reconcile_event_operator_records(active_registry)
     _remember_result(result)
     return result
@@ -613,6 +606,7 @@ def _unregister_loop(
     uninstall_web_host_auto_reload_watcher()
     uninstall_web_host_display_refresh_watcher()
     uninstall_web_host_display_scale_watcher()
+    uninstall_web_host_fill_layout_watcher()
     uninstall_web_host_titlebar_recovery_watcher()
     try:
         unregister_web_host_draw_loop(backend=backend, state=draw_loop_state)

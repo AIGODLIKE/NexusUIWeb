@@ -124,6 +124,18 @@ def validate_window_size(size: WebWindowSize) -> WebWindowSize:
             WebSessionErrorCode.INVALID_SIZE,
             "Web window size must be created with web.window_size((width, height)).",
         )
+    _validate_window_size_flags(size)
+    initial_width, initial_height = validate_integer_pair(size.initial, label="window_size.initial", owner="Web")
+    if initial_width * initial_height > MAX_WEB_WINDOW_AREA:
+        raise WebSessionError(
+            WebSessionErrorCode.INVALID_SIZE,
+            f"Web initial area must be at most {MAX_WEB_WINDOW_AREA} pixels, got {initial_width * initial_height}.",
+        )
+    _validate_window_size_bounds(size, initial_width=initial_width, initial_height=initial_height)
+    return size
+
+
+def _validate_window_size_flags(size: WebWindowSize) -> None:
     validate_bool(
         cast(object, size.resizable),
         label="window_size.resizable",
@@ -137,19 +149,26 @@ def validate_window_size(size: WebWindowSize) -> WebWindowSize:
             owner="Web",
             error_code=WebSessionErrorCode.INVALID_SIZE,
         )
-    initial = size.initial
+    if size.fill_area is not None:
+        validate_bool(
+            cast(object, size.fill_area),
+            label="window_size.fill_area",
+            owner="Web",
+            error_code=WebSessionErrorCode.INVALID_SIZE,
+        )
     validate_bool(
         cast(object, size.auto_fit),
         label="window_size.auto_fit",
         owner="Web",
         error_code=WebSessionErrorCode.INVALID_SIZE,
     )
-    initial_width, initial_height = validate_integer_pair(initial, label="window_size.initial", owner="Web")
-    if initial_width * initial_height > MAX_WEB_WINDOW_AREA:
-        raise WebSessionError(
-            WebSessionErrorCode.INVALID_SIZE,
-            f"Web initial area must be at most {MAX_WEB_WINDOW_AREA} pixels, got {initial_width * initial_height}.",
-        )
+    if size.fill_area is True and size.resizable:
+        raise WebSessionError(WebSessionErrorCode.INVALID_SIZE, "window_fill() cannot be combined with resizable=True.")
+    if size.fill_area is True and size.auto_fit:
+        raise WebSessionError(WebSessionErrorCode.INVALID_SIZE, "window_fill() cannot be combined with auto_fit=True.")
+
+
+def _validate_window_size_bounds(size: WebWindowSize, *, initial_width: int, initial_height: int) -> None:
     if size.minimum is not None:
         minimum_width, minimum_height = validate_integer_pair(size.minimum, label="window_size.minimum", owner="Web")
         if minimum_width > initial_width or minimum_height > initial_height:
@@ -170,10 +189,14 @@ def validate_window_size(size: WebWindowSize) -> WebWindowSize:
                 WebSessionErrorCode.INVALID_SIZE,
                 "Web window_size.minimum must not exceed window_size.maximum.",
             )
-    return size
 
 
 def validate_auto_fit_placement(size: WebWindowSize, placement: WebWindowPlacement | None) -> None:
+    if size.fill_area is True and placement is not None:
+        raise WebSessionError(
+            WebSessionErrorCode.INVALID_SIZE,
+            "window_fill() cannot be combined with placement.",
+        )
     if size.auto_fit and placement is not None and placement.overflow == "none":
         raise WebSessionError(
             WebSessionErrorCode.INVALID_SIZE,
